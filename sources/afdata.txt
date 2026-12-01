@@ -1,0 +1,327 @@
+---
+language:
+- en
+license: other
+size_categories:
+- 1M<n<10M
+task_categories:
+- audio-text-to-text
+tags:
+- synthetic
+- audio-llm
+- audio-question-answering
+- reasoning
+- speech
+- sound
+- music
+paper: https://huggingface.co/papers/2507.08128
+code: https://github.com/NVIDIA/audio-flamingo
+configs:
+- config_name: default
+  data_files:
+  - split: wavtext5k
+    path: audioskills_xl/WavText5K.json
+  - split: sonniss
+    path: audioskills_xl/SONNISS.json
+  - split: musiccaps
+    path: audioskills_xl/MusicCaps.json
+  - split: bbc_sound_effects
+    path: audioskills_xl/BBC_Sound_Effects.json
+  - split: audioset
+    path: audioskills_xl/AudioSet.json
+  - split: musicbench
+    path: audioskills_xl/MusicBench.json
+  - split: youtube8m
+    path: audioskills_xl/YouTube8M.json
+  - split: macs
+    path: audioskills_xl/MACS.json
+  - split: esc50
+    path: audioskills_xl/ESC-50.json
+  - split: counting_qa
+    path: audioskills_xl/CountingQA.json
+  - split: magnatagattune
+    path: audioskills_xl/MagnaTagATune.json
+  - split: fsd50k
+    path: audioskills_xl/FSD50k.json
+  - split: voxceleb2
+    path: audioskills_xl/VoxCeleb2.json
+  - split: fma
+    path: audioskills_xl/FMA.json
+  - split: urbansound8k
+    path: audioskills_xl/UrbanSound8K.json
+  - split: sounddescs
+    path: audioskills_xl/SoundDescs.json
+  - split: medley_solos_db
+    path: audioskills_xl/Medley-solos-DB.json
+  - split: medley_pitch_db
+    path: audioskills_xl/Medley-Pitch-DB.json
+  - split: gtzan
+    path: audioskills_xl/GTZAN.json
+  - split: clotho_v2
+    path: audioskills_xl/Clotho-v2.json
+  - split: freesound
+    path: audioskills_xl/Freesound.json
+  - split: cochlescene
+    path: audioskills_xl/CochlScene.json
+  - split: wavcaps
+    path: audioskills_xl/WavCaps.json
+  - split: msd
+    path: audioskills_xl/MSD.json
+  - split: vggsound
+    path: audioskills_xl/VGG.json
+  - split: tut_urban
+    path: audioskills_xl/TUT_Urban.json
+  - split: soundbible
+    path: audioskills_xl/SoundBible.json
+  - split: audioset_sl
+    path: audioskills_xl/AudioSet_SL.json
+---
+
+# AudioSkills-XL Dataset
+
+[Project page](https://research.nvidia.com/labs/adlr/AF3/) | [Paper](https://huggingface.co/papers/2507.08128) | [Code](https://github.com/NVIDIA/audio-flamingo)
+
+## Dataset Description
+
+**AudioSkills-XL** is a large-scale audio question-answering (AQA) dataset designed to develop (large) audio-language models on expert-level reasoning and problem-solving tasks over short audio clips (≤30 seconds). It expands upon the original AudioSkills collection by adding approximately **4.5 million new QA pairs**, resulting in a total of **~10 million** diverse examples. The release includes the full dataset, including AudioSkills and AudioSkills-XL. The dataset is partitioned into subsets based on each audio’s source dataset:
+
+1.  **WavText5K (`WavText5K.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: https://github.com/microsoft/WavText5K
+
+2.  **SONNISS (`SONNISS.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: https://sonniss.com/
+
+3.  **MusicCaps (`MusicCaps.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: https://huggingface.co/datasets/google/MusicCaps
+
+4.  **BBC Sound Effects (`BBC_Sound_Effects.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: [NA](https://sound-effects.bbcrewind.co.uk/)
+
+5.  **AudioSet (`AudioSet.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: https://research.google.com/audioset/ Can also be downloaded from https://github.com/JishengBai/AudioSetCaps
+
+6.  **MusicBench (`MusicBench.json`)**  
+    - Domain: Music  
+    - Link to original dataset: https://huggingface.co/datasets/amaai-lab/MusicBench
+
+7.  **YouTube-8M (`YouTube8M.json`)**  
+    - Domain: Sound, Speech  
+    - Link to original dataset: https://research.google.com/youtube8m/. Can also be downloaded from https://github.com/JishengBai/AudioSetCaps.
+
+8.  **MACS (`MACS.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: https://zenodo.org/records/5114771
+
+9. **ESC-50 (`ESC-50.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: https://github.com/karolpiczak/ESC-50
+
+10. **CountingQA (`CountingQA.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: [Google Drive](https://drive.google.com/file/d/163YvlQ6gzDt7pskMa3pKGZ0vg422Je2F/view?usp=sharing)
+    - Additional Note: This split has both counting and temporal QAs.
+
+11. **MagnaTagATune (`MagnaTagATune.json`)**  
+    - Domain: Music  
+    - Link to original dataset: http://mirg.city.ac.uk/codeapps/the-magnatagatune-dataset
+
+12. **FSD50k (`FSD50k.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: https://zenodo.org/records/4060432
+
+13. **VoxCeleb2 (`VoxCeleb2.json`)**  
+    - Domain: Speech  
+    - Link to original dataset: https://www.robots.ox.ac.uk/~vgg/data/voxceleb/
+    - Note: Audio paths follow the pattern `voxceleb-2/dev/aac/id07175/GDQK8Nu5-cA/combined.wav`. In each folder (`voxceleb-2/dev/aac/id07175/`), all WAV files were merged in chronological order to create the final combined file (`combined.wav`).
+    
+14. **FMA (`FMA.json`)**  
+    - Domain: Music  
+    - Link to original dataset: https://github.com/mdeff/fma
+
+15. **Music4ALL (`Music4ALL.json`)**  
+    - Domain: Music  
+    - Link to original dataset: https://github.com/amaai-lab/Music4All
+    - Additional Note: Please email the corresponding authors with approved license for access to this JSON.
+
+16. **UrbanSound8K (`UrbanSound8K.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: https://urbansounddataset.weebly.com/urbansound8k.html
+
+17. **SoundDescs (`SoundDescs.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: https://github.com/akoepke/audio-retrieval-benchmark
+
+18. **Medley-solos-DB (`Medley-solos-DB.json`)**  
+    - Domain: Music  
+    - Link to original dataset: https://zenodo.org/records/3464194
+
+19. **Medley-Pitch-DB (`Medley-Pitch-DB.json`)**  
+    - Domain: Music  
+    - Link to original dataset: https://zenodo.org/records/3464194
+
+20. **GTZAN (`GTZAN.json`)**  
+    - Domain: Music  
+    - Link to original dataset: https://github.com/chittalpatel/Music-Genre-Classification-GTZAN
+
+21. **Clotho-v2 (`Clotho-v2.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: https://zenodo.org/records/4783391
+
+22. **Freesound (`Freesound.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: https://freesound.org. Can also be downloaded from https://github.com/XinhaoMei/WavCaps
+
+23. **CochlScene (`CochlScene.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: https://github.com/cochlearai/cochlscene
+
+24. **WavCaps (`WavCaps.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: https://github.com/XinhaoMei/WavCaps
+
+25. **Million Song Dataset (`MSD.json`)**  
+    - Domain: Music  
+    - Link to original dataset: http://millionsongdataset.com/. 
+
+26. **VGGSound (`VGG.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: https://github.com/amirabd/vggsound
+
+27. **TUT_Urban (`TUT_Urban.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: https://dcase-repo.github.io/dcase_datalist/datasets/scenes/tut_asc_2018_mobile_eval.html
+
+28. **SoundBible (`SoundBible.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: http://soundbible.com
+
+29. **AudioSet_SL (`AudioSet_SL.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: https://research.google.com/audioset/ Can also be downloaded from https://github.com/JishengBai/AudioSetCaps
+
+
+By releasing AudioSkills-XL, researchers can train models on a broad spectrum of audio reasoning tasks. **Please note that we only provide the text QA annotations. Due to licensing constraints, we do not host the original audio files. Users are responsible for retrieving the corresponding audio clips from their original sources (e.g., YouTube8M, LibriSpeech, Music4All) using the wav file name from the "sound" tag in the JSONs and dowloading the dataset from the URLs mentioned.**
+
+## Sample Usage
+To download the dataset files, you can use `git lfs`:
+```bash
+git lfs install
+git clone git@hf.co:datasets/nvidia/AudioSkills-XL
+```
+
+## Dataset Owner(s)
+NVIDIA Corporation
+
+## Dataset Creation Date
+2025/07/10
+
+## License / Terms of Use
+The use of AudioSkills-XL is governed by the [NVIDIA OneWay Noncommercial License](licenses/NVIDIA-OneWay-Noncommercial-License_22Mar2022-research.docx).  
+Synthetic data generation may be subject to OpenAI’s [Terms of Use](https://openai.com/policies/terms-of-use). Additionally, audios may be governed by its own dataset license, which users should review before downloading or using the audio content.
+
+## Intended Usage
+AudioSkills-XL (and AudioSkills) is intended to support:
+- Training and fine-tuning (large) audio-language models for expert-level reasoning over audio.  
+
+## Dataset Characterization
+AudioSkills-XL focuses on seven primary skills for sounds and music:
+- **Temporal Reasoning:** Understanding temporal relationships in audio (order, attribute changes, referring, grounding).  
+- **Attribute Identification:** Recognizing specific event properties (e.g., loudness, speaker gender).  
+- **Counting:** Quantifying occurrences of target sounds at varying difficulty levels.  
+- **Contextual Sound Event Reasoning:** Inferring the purpose or cause of a sound in its acoustic context.  
+- **Contextual Speech Event Reasoning:** Explaining spoken utterances in relation to surrounding sounds or dialogue.  
+- **Information Extraction:** Pulling out detailed facts, entities, or responses from audio content.  
+- **General Reasoning:** Addressing complex questions that combine multiple reasoning skills.  
+
+and 6 primary skills for speech:
+
+- **Sarcasm Identification:** Inferring sarcasm from speech by analyzing content, tone, and emotional cues.  
+- **Emotional State Reasoning:** Identifying a speaker’s emotion, reasoning about its cause, and explaining any emotion flips.  
+- **Topic Relationship Reasoning:** Determining how two ideas or topics relate within the conversation.  
+- **Information Extraction (IE):** Needle QA, Causal QA, Response QA, and Topic QA for extracting specific facts, causes, responses, or main topics.  
+- **Summarization:** Producing a concise summary of the speech content.  
+- **Order:** Temporal Order, Temporal Attribute, Temporal Referring, and Temporal Grounding to locate and sequence topics over time.  
+
+Each example is a pair of a short audio clip (≤30 s) and a corresponding QA item. Audio encompasses environmental sounds, speech (primarily English), and music. Audios are sourced from open-source datasets (see Table 6 in paper appendix). Text QA is generated using a variety of methods mentioned in the paper. Metadata from the original datasets (if available) is used to for QA generation.
+
+## Data Curation Method
+  - Audio is drawn from several open-source datasets. Some audios are synthetically generated.  
+  - Available metadata (e.g., captions, transcripts, etc.) from respective datasets is curated. Additional meta-data (if required) is generated (see paper for details). 
+  - LLMs are used to generate QA pairs from the meta-data using expert-designed reasoning prompts.  
+  - Dataset curation had human-in-the-loop, where prompts and data sources were iteratively refined based on model outputs.
+
+## Data Collection Method
+Hybrid: Human, Synthetic and Automated
+
+## Labeling Method
+Synthetic
+
+## Dataset Format
+- **Modality**: Audio (WAV/MP3/FLAC) + Text (JSON)  
+- **JSON Schema Example**:
+```json
+[
+  {
+    "id": "ID",
+    "sound": "Name of the wav file.",
+    "duration": "The duration in floating point.",
+    "conversations": [
+      {
+        "from": "human",
+        "value": "<sound>
+The Question."
+      },
+      {
+        "from": "gpt",
+        "value": "The Answer."
+      }
+    ]
+  },
+]
+```
+
+**Note:** While the `duration` field is accurate in most cases, it may be incorrect in some files and should be treated as a placeholder. If your code relies on audio durations, we recommend recalculating them. Please also note that all QA pairs are intended to correspond to the entire audio clip, not just a segment.
+
+## Reference(s):
+- Audio Flamingo 3
+```
+@misc{goel2025audioflamingo3advancing,
+      title={Audio Flamingo 3: Advancing Audio Intelligence with Fully Open Large Audio Language Models}, 
+      author={Arushi Goel and Sreyan Ghosh and Jaehyeon Kim and Sonal Kumar and Zhifeng Kong and Sang-gil Lee and Chao-Han Huck Yang and Ramani Duraiswami and Dinesh Manocha and Rafael Valle and Bryan Catanzaro},
+      year={2025},
+      eprint={2507.08128},
+      archivePrefix={arXiv},
+      primaryClass={cs.SD},
+      url={https://arxiv.org/abs/2507.08128}, 
+}
+```
+- Audio Flamingo
+```
+@inproceedings{kong2024audio,
+  title={Audio Flamingo: A Novel Audio Language Model with Few-Shot Learning and Dialogue Abilities},
+  author={Kong, Zhifeng and Goel, Arushi and Badlani, Rohan and Ping, Wei and Valle, Rafael and Catanzaro, Bryan},
+  booktitle={International Conference on Machine Learning},
+  pages={25125--25148},
+  year={2024},
+  organization={PMLR}
+}
+```
+
+- Audio Flamingo 2
+```
+@article{ghosh2025audio,
+  title={Audio Flamingo 2: An Audio-Language Model with Long-Audio Understanding and Expert Reasoning Abilities},
+  author={Ghosh, Sreyan and Kong, Zhifeng and Kumar, Sonal and Sakshi, S and Kim, Jaehyeon and Ping, Wei and Valle, Rafael and Manocha, Dinesh and Catanzaro, Bryan},
+  journal={arXiv preprint arXiv:2503.03983},
+  year={2025}
+}
+```
+## Ethical Considerations:
+NVIDIA believes Trustworthy AI is a shared responsibility and we have established policies and practices to enable development for a wide array of AI applications.  When downloaded or used in accordance with our terms of service, developers should work with their internal model team to ensure this model meets requirements for the relevant industry and use case and addresses unforeseen product misuse.   
+
+Please report security vulnerabilities or NVIDIA AI Concerns [here](https://www.nvidia.com/en-us/support/submit-security-vulnerability/).

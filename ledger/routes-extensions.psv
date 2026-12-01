@@ -1,0 +1,33 @@
+@usm|A|Google USM / Gemma 4 小型号 · 不跨代借成本|USM 原文研究 2B Conformer 的 SSL 和 ASR 分支；Gemma 4 E2B/E4B 只明确采用 USM 系结构。结构同族不等于使用同一检查点或完整训练集。
+USM 的 SSL / 可选 MOST|YT-NTL-U 12M h、300+ 语种用于 BEST-RQ；可选 MOST 可用无配对文本（Web-NTL 28B 句）、转写对和无标语音|随机码，无需转写；MOST 增加有配对 ASR、文本注入等监督|2B Conformer，用 16 码本预测；MOST 是多目标中间阶段，不是与通用生成 LLM 联训|MOST 起初 20k 步，加入纯文本再 100k 步|usmtpu|usm@2 usm@9 usm@10|§1、§2.5–2.7
+USM 下游；Gemma 的有塔对照|USM 的 YT-SUP+ 配方含 90k h 标注与 100k h 英语伪标，另有公开分支；Gemma E2B/E4B 的专属塔造塔小时未知|转写；不同 USM 下游使用 CTC、LAS 或 RNN-T。Gemma 输入包括音频、图文与文本|USM-CTC / LAS 各自微调，补全特定任务。另一个系统 Gemma E2B/E4B 取 305M、12 层 USM 系塔，预训练冻塔，送连续表征|USM-CTC / LAS 100k 步，批 2,048；Gemma 整机 E2B/E4B 分别为 4,096/6,144 TPUv6e 芯片，不是音频塔用量|usmtpu|usm@2 usm@10 gemtrv|USM §2.7；Gemma §2.2，表 2
+@llama|E|LLaMA-Omni · Whisper 直接接入，另训语音输出|这是一条实测过的小规模适配路线。输出侧也有 CTC，但不应据此归类为 CTC 训练输入 encoder。
+输入 SFT|InstructS2S-200K，约 200k 条语音指令—文本/语音回复；合成问句和口语风格答案|问题语音与答案文本，来源含 Alpaca / UltraChat，利用 LLM 和 TTS 生成问答的语音版本|冻 Whisper-large-v3 encoder，五帧压一次，训练 adapter 与 Llama-3.1-8B-Instruct，预测答案文本|3 epoch，batch 32，lr 2e−5；右列为两阶段合计，不重复计费|llama65|llamaomni@5 llamaomni@6|§3–4.1
+输出头（仅作边界对照）|同一批互动样本；作者描述语音解码器约 1k h|回复语音的离散 unit（HuBERT 特征 + k-means）|冻结已训部分，仅训非自回归语音 decoder，以 CTC 对齐回复单位；不重训输入 Whisper|步数与 S1 相同；lr 2e−4|llama65|llamaomni@4 llamaomni@6 llamaomni|§2.5、§4.1；65 h 不能全给 S1
+@step|E|阶跃星辰 · Step-Audio 2|厂商给出整段训练日数但没给卡数。8M h 是系统真/合成音频规模，不是独立 encoder 的数据规模。
+造塔与接入|造塔语音/通用音频规模未单列；联合预训的首段是 100B ASR tokens|转写、年龄/性别、事件等；对齐时为 ASR|预训练多任务 encoder（25 Hz），联合训练期间一直冻结；adapter 再降采样至 12.5 Hz，首段 LLM 也冻结，只训 adapter|接入 12k 步，序列 8,192；耗时只知整段|step21|step2@6 step2@7|§3.1–3.2
+联合预训后续三段|分别为 256B（文本/音频各 128B）、800B、200B 混合 tokens；加首段合计 1.356T。报告总体 8M h 真实+合成音频|ASR/TTS、翻译、双向对话、交错续写，绝非全是声学输入标签|打开语言模型等，音频 encoder 仍冻结；末段用高质量数据降学习率|预训练四段合在一起 21 天；逐段日数与卡数未列|step21|step2@3 step2@7|§3.2；总日数不可分摊
+多任务 SFT|4B 文本/音频 tokens，1 epoch|增加 11 项副语言/环境属性描述、事件、转写、译文及对话等|按指令生成目标；冻结输入塔的总体策略不变|后训练不包含在预训练的 21 天中|nd|step2@8|§3.3；另有偏好/RL 优化，不计为造塔
+@speechgpt|G|复旦 · SpeechGPT · 语义离散单元|mHuBERT + 聚类是实实在在的输入 encoder。其输出作为词表中的新符号，不是把连续隐状态投影过去。
+S1 语音模态适配|Libri-Light 60k h 英语有声书；不是 mHuBERT 的造塔预算|预训练 mHuBERT 离散单元，连续重复码合并；不需人工逐字稿|在扩展词表上训练 LLaMA-13B 预测下一个 unit；不反传到外部提取器|900 步，batch 768|gpt96|speechgpt@4 speechgpt@6 speechgpt@13|§3–5.1，附表 3
+S2 跨模态指令|GigaSpeech、Common Voice、LibriSpeech 合计 9M unit–text 对，另混 MOSS 文本|ASR / TTS 方向模板（GPT-4 生成任务表达）；语音单位和转写配对|13B LLM 全参数继续训练，按指令预测目标文本或单位|2,100 步，batch 1,536|gpt96|speechgpt@4 speechgpt@6 speechgpt@13|§3.1、§5.1
+S3 模态链指令|37,969 个语音指令、文本指令、文本答复、语音答复四元组；来自 MOSS 短回答|用 text-to-unit 生成指令与答复单元；不是 37,969 h|仅 LoRA（约 6M 可训），学不同输入/输出形式|4,200 步，batch 128|gpt8|speechgpt@4 speechgpt@6 speechgpt@13|§3.2、§5.1、附表 3
+@moshi|G|Kyutai · Mimi → Moshi|为听说同时发生而保留音色与时序。每秒 12.5 个时间步、每步多码本，不能把 12.5 误作所有离散 ID 的总数。
+Mimi 神经 codec|语音；独立去重造码器时长未由所引模型卡给出。可复算采样量≠唯一音频量|波形自身、判别器特征、WavLM-Large 教师给首层的语义目标|因果 encoder + 分流残差量化，语义蒸馏、对抗/特征损失；8 码本×2,048、12.5 Hz，约 1.1 kb/s|4M 步，batch 128×12 s 随机窗|nd|moshi@11 moshi@12 mimi|§3.3、Mimi 模型卡；深 codec 在部署时仍需运行
+单流预训练 → 模拟双流|7M h 以英语为主的音频，Whisper-v3 自动转写。下一步用 PyAnnote 划分说话人从同一库构造双流|Mimi 离散码与时间对齐文本；不是把 7M h 全部人工转写|Helium 文本 LM 初始化时间主干，另训深度 Transformer；预测并行文本与码，两个阶段均混入纯文本批|单流 1M 步（音频批 16h）；双流 100k（8h）；H100，数量/墙钟未列|moshih|moshi@8 moshi@18 moshi@20|表 1、§4.2–4.4；不把 Helium 500k 纯文本步混进来
+真实双流 → 指令交互|Fisher 2,000 h 双声道，后用 >20k h 合成对话；170 h 真对话用于训练合成链路而非直接训 Moshi|独立声道、主说话人转写、合成对话；语义时间流与声学流|两步面向对话的后训练，时间/深度主干共同建模说听|Fisher 10k 步，最后 30k；各段无独立墙钟|moshih|moshi@8 moshi@18 moshi@21|表 1、§4.2–4.4
+@mel|H|微软 · Mel-LLM 与 MSP|推理没有深塔，浅卷积/投影仍然存在。语音 LoRA 可继承 Phi-4-MM，因而「无塔」也不等于「没有过上游多模态训练」。
+Mel-LLM / 直接转写|公开英语 ASR 约 64k h、31M 句；另有 10× 内部扩容变体|语音与转写文本|去深层 Conformer；保留浅卷积、投影和 Phi-4-MM 的 LoRA；LLM 基础权重冻结，文本端自回归预测|公开配方 3 遍，batch 512；内部扩容跑 1 遍|mel16|melv|§III–IV-B、表 I–IV；1.57× 是训练速度，不是端到端推理速度
+MSP 元数据预训练|约 10k h 有说话人 ID 的录音，另混转写集（元数据例:ASR 例=3:1）；可选另用 1M h ASR 做初始化，不是基础消融设置|ID、情绪/性别、语言、转写；缺失项用模型伪标，VoxCeleb 缺稿用 Whisper-v3|前端、投影与 LoRA 更新；主干冻结，串接多个语段、模拟交叠与静音|80k 步、每卡 8,192 语音+文本 token|msp16|mspv|§3.1；卡型为原文实报 H200
+MSP 下游（分支）|说话人归属 ASR 约 10k h 多人语音；另一听觉理解任务集合约 10k h。各自训练，不能认作一份 20k h 新库|带说话人转写，或属性/事件等指令|继续训浅前端、投影、LoRA，无 encoder 端额外说话人解码损失|分支步数和独立时间未披露|nd|mspv|§3.2、表 1
+Mel-LLM / 直接理解（可选 ASR 初始化对照）|55.3M 加权样本；包括英语 ASR、口语 QA、音频/音乐指令、说话人和情绪，非独立音频小时|问题与答案、属性标签、转写；不同长度动态组批|同一浅前端与投影，语言主干冻、LoRA 可训。表 VI 的 Mel-LLM 与 Mel-LLM + ASR init. 是两种初始化，前者不要求先完成独立 LLM ASR 阶段|公共设置 3 遍、batch 512；两种初始化未分别报告墙钟|mel16|melv|§IV-B/C、§V-C 表 VI，不把独立 TTS 的输出 VAE 算作听觉输入
+@direct|H|IBM DOTA / Apple RichASR / NTT 模态专家|三个不同的无塔识别实验；都不自动具有通用声音问答能力。和保留塔的系统比较时须核对是否同数据同主干。
+DOTA 双向前缀 634M|93k h 英语公开配对语音，含 MLS / People's Speech 等；每例最多 30 s|ASR 转写|80 维 log-Mel 分别 12 帧/8 帧堆叠，经线性映射直接接单一 decoder；两行是两个独立模型|1M 步、batch 128、BF16；12× 和 8× 的时长不要对调|dota12,dota8|dota_v|§2.2–2.4，表 2
+RichASR（dMel）|LS 960 h；比较 258M 模型在同一英语 ASR 集上的三种输入|转写与固定 Mel 强度量化；对照是学习型 HuBERT+KM、SpeechTokenizer|dMel 直接交给 LM 式主干，不是神经 codec 后验；语音输出的 RichTTS 是另一实验|ASR 80k 步；原文 8 卡 <1 天，列 A100/H100 80GB 未逐 run 分型|rich8|dmelv|表 7、附 E.2；不挪用 TTS 的 2–4 天
+NTT decoder-only Conformer|LS 960 h；另有 Common Voice 16.1 五语验证划分，本文不把语种数换算为时长|转写；语音位置有辅助 CTC，文本位置标签平滑 CE|4× 卷积后输入共享 17 层 Conformer；主干内按模态路由专家，从零训练。非预训练 LLM + 专用塔|LS 50 epoch，CV 30；batch 50 音频分钟|nd|ntt|§3.4、§4.1–4.4
+@card|H|Essex · CARD · 训练用塔、上线去塔|冻结 CLAP 只当教师。它的预训练、离线推理以及各阶段学生训练都不是免费，但部署图里不再有教师。
+跨组件蒸馏|WavCaps 140,750、Auto-ACD 82,268、AudioCaps 45,178、Clotho 3,839、MACS 3,930；合计 275,965 音频样本 + 50k 纯文本指令|音频描述和教师中间表征；不需要为蒸馏重新逐帧人工标注|48 kHz / 10 s→64 维 Mel→13.2M 卷积投影，Qwen3-4B LoRA；CLAP 浅/深目标分别约束投影和语言主干|1 epoch、batch 64、lr 2e−4|card2|cardv|§III–IV、表 I
+下游描述（分库）|AudioCaps 225,890 或 Clotho 95,975 个提示扩展样本；AQA 另列 21,114，非新录音数|目标 caption / 问答文本|不用教师监督；接续 projector，旧 LoRA 合并，新 LoRA 微调；部署只留投影和合并后的主干|1 epoch，lr 2e−5|card2|cardv|§IV，表 I–II
+@native|H|Gemma 4 12B Unified / Inkling-Small（初代正式版）|产业无塔输入路径可证实；公开资源不足以还原音频专属训练预算。比不同整机不能推出去塔的净收益。
+Gemma 4 12B|文本、代码、图像、音频混训；音频独立小时和人/机标比例未披露|具体音频训练标注分解未披露，不用评测集代替|16 kHz 原波形每 40 ms、640 点直投共享主干，送 25 位置/s；E2B/E4B 是有独立塔的不同型号|报告给 12B 整机预训练 12,288 TPUv4 芯片；无音频分项|gem12|gemtrv gemma gemconfig|§2.2–2.4、表 2；26B/31B 不支持音频输入
+Inkling-Small 正式版|音频与其他模态；音频训练量、逐段数据配方未披露（模型卡建议单段音频 <2 min）|没有足以复算的音频标签或小时拆分|16 kHz、80 通道 dMel、16 档强度，100 ms 窗 / 50 ms 步，20 位置/s；42 层稀疏 MoE（276B 总参、256 选 6 + 2 共享专家、12B 激活），非波形直投|官方说在 GB300 NVL72 系统上训练，不能由系统名倒推出卡数|inksys|ink inkr inkconfig inkprocessor|模型卡、正式发布与音频处理配置；不要跨用 Inkling 2 Small（不支持音频）

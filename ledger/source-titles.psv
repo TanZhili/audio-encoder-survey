@@ -1,0 +1,103 @@
+# Resource short names used as citation labels and in the evidence package.
+fire2|FireRedASR2S 技术报告（FireRedASR2 模块）
+fire1|FireRedASR 初代技术报告（继承的配方）
+faed_card|FireRedASR2-AED 官方权重卡
+fllm_card|FireRedASR2-LLM 官方权重卡
+firecfg|FireRedASR2-LLM 随包 Qwen2-7B-Instruct 配置
+fire_repo|FireRedASR2S 官方实现说明
+seed|Seed-ASR：LUISE、上下文与序列风险训练
+rwth|Schmitt 等：LLMs and Speech: Integration vs. Combination
+rwthpdf|Schmitt 等：原排版 PDF
+wenet|WeNet U2：联合 CTC/AED
+joint|Kim 等：Joint CTC-Attention Based End-to-End Speech Recognition
+integrate|日语实验：An Integration of Pre-Trained Speech and Language Models for End-to-End Speech Recognition
+wavllm_repo|WavLLM 官方仓库与复合任务示例
+omni25|Qwen2.5-Omni 技术报告（Thinker-Talker 流式全模态）
+spirit|SPIRIT LM：语音—文本词级交错语言模型与表现力单元
+qwen1|Qwen-Audio 初代技术报告
+qwen2|Qwen2-Audio 技术报告
+qwen|Qwen3-Omni 技术报告
+q3asr|Qwen3-ASR 技术报告
+q3asr_card|Qwen3-ASR-1.7B 官方模型卡
+newq|Qwen-Audio-3.0-ASR 技术报告
+whisper|Whisper：Robust Speech Recognition via Large-Scale Weak Supervision
+wh3_card|OpenAI Whisper large-v3 模型卡
+owsm|OWSM v3.1：开放 E-Branchformer 训练对照
+wav2vec|wav2vec 2.0：对比式自监督语音预训练
+hubert|HuBERT：Self-Supervised Speech Representation Learning by Masked Prediction of Hidden Units
+wavlm|WavLM：Full Stack Speech Processing
+speechverse|SpeechVerse：多任务语音理解课程
+usm|Google USM：Universal Speech Model
+slam|SLAM-ASR：An Embarrassingly Simple Approach for LLM with Strong ASR Capacity
+wavllm|WavLLM：双语音编码器与提示感知适配
+beats|BEATs：Audio Pre-Training with Acoustic Tokenizers
+salmonn|SALMONN：听语音、声音与音乐（ICLR 配置）
+af2|Audio Flamingo 2（arXiv，附训练成本）
+af2final|Audio Flamingo 2（ICML 2025 / PMLR 正式版）
+af3|Audio Flamingo 3（arXiv PDF，带逐数据集附表）
+af3html|Audio Flamingo 3（arXiv HTML 表格）
+af3final|Audio Flamingo 3（NeurIPS 2025 正式记录）
+af_card|Audio Flamingo 3 官方模型卡与许可
+af_repo|Audio Flamingo 系列官方仓库说明
+afwh_card|AF3 随包 sound_tower 的 Whisper 配置（非临时训练 decoder）
+afs1|AF3 固定提交：Stage 1 脚本
+afs2|AF3 固定提交：Stage 2 脚本
+afs3|AF3 固定提交：Stage 3 脚本
+afs35|AF3 固定提交：Stage 3.5 脚本
+afs4|AF3 固定提交：Stage 4 脚本
+afdata|AudioSkills-XL 发布数据卡
+aflong|LongAudio-XL 发布数据卡
+afthink|AF-Think 发布数据卡
+afchat|AF-Chat 发布数据卡
+granite|Granite-speech 首发技术报告
+granite_card|IBM Granite Speech 3.3 8B 官方权重卡
+freeze|Freeze-Omni：冻结文本 LLM 的双工系统
+mert|MERT：面向音乐理解的自监督训练
+mertcard|MERT-v1-330M 模型卡/许可证
+mullama|Music Understanding LLaMA：音乐问答与描述
+murepo|MU-LLaMA 官方训练与制标说明
+mupre|MusicQA 原始预训练索引（JSON，约 15 MB）
+muft|MusicQA 原始微调索引（JSON，约 23 MB）
+llamaomni|LLaMA-Omni：输入与输出两阶段
+step2|Step-Audio 2 技术报告
+speechgpt|SpeechGPT：离散语音指令课程
+moshi|Moshi：实时语音—文本基础模型
+mimi|Kyutai Mimi 官方模型卡
+melv|Mel-LLM v4：去塔与随机塔/预训练塔的消融
+mspv|Teaching LLMs to Hear Who Spoke What：MSP
+cardv|CARD：跨组件蒸馏的无塔声音描述
+dota_v|IBM DOTA：Decoder-only Transformer ASR
+dmelv|Apple dMel / RichASR：离散化 log-Mel
+ntt|NTT：带模态专家的 decoder-only Conformer
+gemtrv|Gemma 4 技术报告 v2
+gemma|Gemma 4 12B IT 模型卡
+gemconfig|Gemma 4 12B IT 模型配置
+ink|Inkling-Small 官方模型卡（276B 总 / 12B 激活 MoE）
+inkr|Inkling-Small 初代正式发布
+inkconfig|Inkling-Small 模型配置
+inkprocessor|Inkling-Small 声音处理器配置
+ink2site|Inkling 2 Small 发布说明
+implv|Harwath 等：无塔多模态模型的冻结声音表征探测
+probev|Gemma 的音素与说话人逐层探测
+nemopage|NVIDIA Nemotron-3 Nano-Omni 模型卡
+mimopage|小米 MiMo-V2.5 模型卡
+openai4o|OpenAI GPT-4o 发布说明
+v100|NVIDIA V100 数据表（PCIe、SXM2、V100S 分列）
+a100|NVIDIA A100 规格
+h100|NVIDIA H100 规格
+h200|NVIDIA H200 规格（SXM / NVL）
+l40sheet|NVIDIA L40 数据表，稠密与稀疏分列
+atlas|天翼云 PAK3：Ascend 910B2 实例单卡 FP16 规格
+clap|LAION-CLAP：音频—文本对比学习
+vita|VITA-1.5 技术报告
+wh3release|Whisper large-v3 发布公告（OpenAI / jongwook）
+pasad|Pasad 等：wav2vec 2.0 各层的声学、音素及词汇表征探测
+qvae|Qwen-Audio-VAE Technical Report（连续声学 VAE）
+vvasr|VibeVoice-ASR Technical Report（双连续编码器与带说话人的转写）
+midasp|MiDashengLM-Spatial：通用语义塔与 Spatial-Dasheng 空间塔
+audsp|SpheraAudio：Any Channel Count, One Token Stream
+aura|AURA：从冻结通用 codec 学习双耳空间问答
+afnext|Audio Flamingo Next：长音频描述与时间定位推理
+dasheng|Dasheng：Scaling up masked audio encoder learning for general audio classification
+midalm|MiDashengLM：Efficient Audio Understanding with General Audio Captions
+vvoice|VibeVoice Technical Report（声学与语义 tokenizer 上游）

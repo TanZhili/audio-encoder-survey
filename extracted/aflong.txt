@@ -1,0 +1,278 @@
+---
+language:
+- en
+license: other
+size_categories:
+- 1M<n<10M
+task_categories:
+- audio-text-to-text
+tags:
+- synthetic
+- audio-llm
+- audio-question-answering
+- reasoning
+- long-audio
+configs:
+- config_name: default
+  data_files:
+  - split: daily_talk
+    path: longaudio_xl/DailyTalk_LongAudio.json
+  - split: iemocap
+    path: longaudio_xl/IEMOCAP_LongAudio.json
+  - split: multidialogue
+    path: longaudio_xl/MultiDialog_LongAudio.json
+  - split: librispeech
+    path: longaudio_xl/LibriSpeech_LongAudio.json
+  - split: voxpoupuli
+    path: longaudio_xl/VoxPopuli_LongAudio.json
+  - split: switchboard
+    path: longaudio_xl/Switchboard_LongAudio.json
+  - split: europarl
+    path: longaudio_xl/Europarl_LongAudio.json
+  - split: fisher
+    path: longaudio_xl/Fisher_LongAudio.json
+  - split: miradata
+    path: longaudio_xl/MiraData_LongAudio.json
+  - split: gigaspeech
+    path: longaudio_xl/GigaSpeech_LongAudio.json
+  - split: af_next_general
+    path: longaudio_xl/General_AFNext_LongAudio.json
+  - split: af_next_longvale
+    path: longaudio_xl/LongVale_AFNext_LongAudio.json
+  - split: af_next_time
+    path: longaudio_xl/YouTube_AFNext_LongAudio.json
+---
+
+# LongAudio-XL Dataset
+
+[Paper](https://huggingface.co/papers/2507.08128) | [Project Page](https://research.nvidia.com/labs/adlr/AF3/) | [Code](https://github.com/NVIDIA/audio-flamingo)
+
+🚨 Note: This repository now also contains the datasets for our the latest model in the Audio Flamingo series, Audio Flamingo Next.    
+
+## Dataset Description
+
+**LongAudio-XL** is a large-scale **long** audio question-answering (AQA) dataset designed to develop (large) audio-language models on long audio reasoning and problem-solving tasks over long audio clips (30 seconds - 10 mins). It expands upon the original LongAudio collection by adding approximately **1 million new QA pairs** for long speech, resulting in a total of **~1.25 million** diverse examples. The release included the full dataset, including LongAudio and LongAudio-XL. The dataset is partitioned into subsets based on each audio’s source dataset:
+
+1.  **DailyTalk (`DailyTalk_LongAudio.json`)**  
+    -   Domain: Speech  
+    -   Link to original dataset: https://github.com/keonlee9420/DailyTalk
+    -   Additional Note: The entire non-segmented original wav files are treated as the corresponding audios.
+
+2.  **IEMOCAP (`IEMOCAP_LongAudio.json`)**  
+    -   Domain: Speech  
+    -   Link to original dataset: https://sail.usc.edu/iemocap/
+    -   Additional Note: The entire non-segmented original wav files are treated as the corresponding audios.
+
+3.  **MELD (`MELD_LongAudio.json`)**  
+    -   Domain: Speech  
+    -   Link to original dataset: https://github.com/declare-lab/MELD
+    -   Additional Note: The entire non-segmented original episodes are treated as the corresponding audios.
+
+4.  **MultiDialog (`MultiDialog_LongAudio.json`)**  
+    -   Domain: Speech  
+    -   Link to original dataset: https://huggingface.co/datasets/IVLLab/MultiDialog
+    -   Additional Note: The entire original dialogues are treated as the corresponding audios.
+
+5.  **LibriSpeech (`LibriSpeech_LongAudio.json`)**  
+    -   Domain: Speech  
+    -   Link to original dataset: https://www.openslr.org/12/
+    -   Additional Note: Combine each audio in the list in the exact order for the corresponding audio.
+
+6.  **VoxPopuli (`VoxPopuli_LongAudio.json`)**  
+    -   Domain: Speech  
+    -   Link to original dataset: https://github.com/facebookresearch/voxpopuli
+    -   Additional Note: Combine each audio in the list in the exact order for the corresponding audio.
+
+7.  **Switchboard (`Switchboard_LongAudio.json`)**  
+    -   Domain: Speech  
+    -   Link to original dataset: https://catalog.ldc.upenn.edu/LDC97S62
+    -   Additional Note: Combine each audio in the list in the exact order for the corresponding audio.
+
+8.  **Europarl (`Europarl_LongAudio.json`)**  
+    -   Domain: Speech  
+    -   Link to original dataset: https://www.statmt.org/europarl/
+    -   Additional Note: Combine each audio in the list in the exact order for the corresponding audio.
+
+9.  **Fisher (`Fisher_LongAudio.json`)**  
+    -   Domain: Speech  
+    -   Link to original dataset: https://catalog.ldc.upenn.edu/LDC2004T19
+    -   Additional Note: Each audio file is named in te format `file_start_end.wav`. Segment the original wav by the start and end time for the corresponding audio.
+
+10. **MiraData (`MiraData_LongAudio.json`)**  
+    -   Domain: Sound and Music 
+    -   Link to original dataset: https://github.com/mira-space/MiraData
+    -   Follow instructions on original GitHub to obtained audios from YouTube.
+
+11. **Recap_LongAudio (`Recap_LongAudio.json`)**  
+    -   Domain: Sound and Music 
+    -   Link to original dataset: https://github.com/md-mohaiminul/VideoRecap
+    -   Follow instructions on original GitHub to obtained audios from [EGO4D](https://ego4d-data.org/)
+
+12. **GigaSpeech_LongAudio (`GigaSpeech_LongAudio.json`)**  
+    -   Domain: Speech  
+    -   Link to original dataset: https://github.com/SpeechOcean/GigaSpeech    
+    -   Additional Note: Download the original dataset. The entire non-segmented original files are treated as the corresponding audio.    
+    
+13. **LongAudioBench (`Bench_LongAudio.json`)**  
+    -   Domain: Speech, Sounds and Music  
+    -   Additional Note: Please contact the corresponding authors for this dataset.    
+
+14. **LongAudioXXL (`MiraData_AFNext_LongAudio.json`)**  
+    -   Domain: Speech, Sounds and Music  
+    -   Link to original dataset: https://github.com/mira-space/MiraData    
+    -   Follow instructions on original GitHub to obtained audios from YouTube.    
+
+15. **LongAudioXXL (`LongVila_AFNext_LongAudio.json`)**  
+    -   Domain: Speech, Sounds and Music  
+    -   Link to original dataset: https://huggingface.co/datasets/LongVILA/longvila_sft_dataset    
+
+16. **LongAudioXXL (`LongVale_AFNext_LongAudio.json`)**  
+    -   Domain: Speech, Sounds and Music  
+    -   Link to original dataset: https://huggingface.co/datasets/ttgeng233/LongVALE    
+
+17. **LongAudioXXL (`MMTrail_AFNext_LongAudio.json`)**  
+    -   Domain: Speech, Sounds and Music  
+    -   Link to original dataset: https://huggingface.co/datasets/litwell/MMTrail-20M    
+
+18. **LongAudioXXL (`General_Emotion_AFNext_LongAudio.json`)**  
+    -   Domain: Speech, Sounds and Music  
+    -   Same as `MMTrail_AFNext_LongAudio.json` but with additional emotional information in captions.
+    -   The audios need to downloaded from YouTube (using the corresponding YouTube IDs in "id" key).    
+
+19. **LongAudioXXL (`General_Time_AFNext_LongAudio.json`)**  
+    -   Domain: Speech, Sounds and Music  
+    -   Same as `MMTrail_AFNext_LongAudio.json` but based QAs based on time grounding.   
+    -   The audios need to downloaded from YouTube (using the corresponding YouTube IDs in "id" key).     
+
+20. **LongAudioXXL (`YouTube_AFNext_LongAudio.json`)**  
+    -   Domain: Speech, Sounds and Music  
+    -   Time-stamped captions.
+    -   The audios need to downloaded from YouTube (using the corresponding YouTube IDs in "id" key).   
+
+By releasing LongAudio-XL, researchers can train models on a broad spectrum of audio reasoning tasks. **Please note that we only provide the text QA annotations. Due to licensing constraints, we do not host the original audio files. Users are responsible for retrieving the corresponding audio clips from their original sources (e.g., YouTube8M, LibriSpeech, Music4All) using the wav file name from the "sound" tag in the JSONs and dowloading the dataset from the URLs mentioned. Next, the audio files need to be either sliced or combined (see Additional Note for each dataset). We acknowledge this process may be complex, and request you to please raise an issue or contact the corresponding authors for any issues.**
+
+## Dataset Owner(s)
+NVIDIA Corporation
+
+## Dataset Creation Date
+2025/07/10
+
+## Last Update
+2026/04/03
+
+## License / Terms of Use
+The use of LongAudio-XL is governed by the [NVIDIA OneWay Noncommercial License](licenses/NVIDIA-OneWay-Noncommercial-License_22Mar2022-research.docx).  
+Synthetic data generation may be subject to OpenAI’s [Terms of Use](https://openai.com/policies/terms-of-use). Additionally, audios may be governed by its own dataset license, which users should review before downloading or using the audio content.
+
+## Intended Usage
+LongAudio-XL (and LongAudio) is intended to support:
+- Training and fine-tuning (large) audio-language models for understanding and reasoning over long audios.  
+
+## Dataset Characterization
+LongAudio-XL focuses on seven primary skills for sounds and music:
+-   **Captioning:** Generate comprehensive descriptions of long audio, capturing key events and the overall context.  
+-   **Plot QA:** Answer questions about the audio’s narrative or storyline, reasoning over temporal and causal relationships.  
+-   **Temporal QA:** Identify when events occur and how they relate in time, including sequencing, overlap, and attribute changes.  
+-   **Needle QA:** Locate and reason about a specific “needle” segment within a longer audio “haystack,” ensuring answers reference that segment.  
+-   **Subscene QA:** Answer questions about a distinct subscene in the audio, requiring focus on localized events and details.  
+-   **General QA:** Address broad, open-ended questions spanning multiple events or themes, demonstrating overall comprehension.  
+
+and 6 primary skills for speech:
+
+-   **Sarcasm Identification:** Inferring sarcasm from speech by analyzing content, tone, and emotional cues.  
+-   **Emotional State Reasoning:** Identifying a speaker’s emotion, reasoning about its cause, and explaining any emotion flips.  
+-   **Topic Relationship Reasoning:** Determining how two ideas or topics relate within the conversation.  
+-   **Information Extraction (IE):** Needle QA, Causal QA, Response QA, and Topic QA for extracting specific facts, causes, responses, or main topics.  
+-   **Summarization:** Producing a concise summary of the speech content.  
+-   **Order:** Temporal Order, Temporal Attribute, Temporal Referring, and Temporal Grounding to locate and sequence topics over time.  
+
+Each example is a pair of a long clip  and a corresponding QA item. Audio encompasses environmental sounds, speech (primarily English), and music. Audios are sourced from open-source datasets (see Table 9 and 10 in paper appendix). Text QA is generated using a variety of methods mentioned in the paper. Metadata from the original datasets (if available) is used to for QA generation.
+
+## Data Curation Method
+  - Audio is drawn from several open-source datasets. Some audios are synthetically generated.  
+  - Available metadata (e.g., captions, transcripts, etc.) from respective datasets is curated. Additional meta-data (if required) is generated (see paper for details). 
+  - LLMs are used to generate QA pairs from the meta-data using expert-designed reasoning prompts.  
+  - Dataset curation had human-in-the-loop, where prompts and data sources were iteratively refined based on model outputs.
+
+
+## Data Collection Method
+Hybrid: Human, Synthetic and Automated
+
+## Labeling Method
+Synthetic
+
+
+## Dataset Format
+-   **Modality**: Audio (WAV/MP3/FLAC) + Text (JSON)  
+-   **JSON Schema Example**:
+```json
+[
+  {
+    "id": "ID",
+    "sound": "Name of the wav file.",
+    "duration": "The duration in floating point.",
+    "conversations": [
+      {
+        "from": "human",
+        "value": "<sound>
+The Question."
+      },
+      {
+        "from": "gpt",
+        "value": "The Answer."
+      }
+    ]
+  },
+]
+```
+
+## Reference(s):
+- Audio Flamingo Next
+```
+@misc{ghoshaudioflamingonext,
+      title={Audio Flamingo Next: Next-Generation Open Audio-Language Models for Speech, Sound, and Music}, 
+      author={Sreyan Ghosh and Arushi Goel and Kaousheik Jayakumar and Lasha Koroshinadze and Nishit Anand and Zhifeng Kong and Siddharth Gururani and Sang-gil Lee and Jaehyeon Kim and Aya Aljafari and Chao-Han Huck Yang and Sungwon Kim and Ramani Duraiswami and Dinesh Manocha and Mohammad Shoeybi, Bryan Catanzaro and Ming-Yu Liu and Wei Ping},
+      year={2026},
+      eprint={},
+      archivePrefix={arXiv},
+      primaryClass={cs.SD},
+      url={}, 
+}
+```
+- Audio Flamingo 3
+```
+@misc{goel2025audioflamingo3advancing,
+      title={Audio Flamingo 3: Advancing Audio Intelligence with Fully Open Large Audio Language Models}, 
+      author={Arushi Goel and Sreyan Ghosh and Jaehyeon Kim and Sonal Kumar and Zhifeng Kong and Sang-gil Lee and Chao-Han Huck Yang and Ramani Duraiswami and Dinesh Manocha and Rafael Valle and Bryan Catanzaro},
+      year={2025},
+      eprint={2507.08128},
+      archivePrefix={arXiv},
+      primaryClass={cs.SD},
+      url={https://arxiv.org/abs/2507.08128}, 
+}
+```
+- Audio Flamingo
+```
+@inproceedings{kong2024audio,
+  title={Audio Flamingo: A Novel Audio Language Model with Few-Shot Learning and Dialogue Abilities},
+  author={Kong, Zhifeng and Goel, Arushi and Badlani, Rohan and Ping, Wei and Valle, Rafael and Catanzaro, Bryan},
+  booktitle={International Conference on Machine Learning},
+  pages={25125--25148},
+  year={2024},
+  organization={PMLR}
+}
+```
+- Audio Flamingo 2
+```
+@article{ghosh2025audio,
+  title={Audio Flamingo 2: An Audio-Language Model with Long-Audio Understanding and Expert Reasoning Abilities},
+  author={Ghosh, Sreyan and Kong, Zhifeng and Kumar, Sonal and Sakshi, S and Kim, Jaehyeon and Ping, Wei and Valle, Rafael and Manocha, Dinesh and Catanzaro, Bryan},
+  journal={arXiv preprint arXiv:2503.03983},
+  year={2025}
+}
+```
+
+## Ethical Considerations:
+NVIDIA believes Trustworthy AI is a shared responsibility and we have established policies and practices to enable development for a wide array of AI applications.  When downloaded or used in accordance with our terms of service, developers should work with their internal model team to ensure this model meets requirements for the relevant industry and use case and addresses unforeseen product misuse.   
+
+Please report security vulnerabilities or NVIDIA AI Concerns [here](https://www.nvidia.com/en-us/support/submit-security-vulnerability/).

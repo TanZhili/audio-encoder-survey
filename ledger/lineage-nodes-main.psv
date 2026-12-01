@@ -1,0 +1,57 @@
+# id | natural row | phase column 0–3 | visual class | stage label | checkpoint/step | task/gradient | stage-specific data (not lifetime) | resource ids | model-stage ids | scope note
+w3|1|0|tower|监督 AED · 可独立使用|Whisper large-v3|多语转写、语音→英语翻译|100 万 h 弱标＋400 万 h 伪标|nd|af3-1|上游 ASR/翻译模型，训练 2 遍；后继系统只取 encoder。不是 AF3 的问答阶段。
+afw|1|1|middle|二次 AED · encoder 产物|AF-Whisper|给语音、环境声、音乐写描述|13,246,961 对音频—描述；5 轮|af512|af3-2|继承 Whisper large-v3 encoder，用临时文本 decoder 学描述；训练后丢弃此 decoder。到这里还不是 Audio Flamingo 3。
+af3base|1|2|join|接 Qwen2.5-7B · S1–S3.5|Audio Flamingo 3|从识别到短音频 QA、长音频推理|S3 技能 QA 约 800 万对（正文）|af128|af3-3 af3-4 af3-5 af3-6|先只训连接器 P，再训 E+P，再全调 E+P+L，最后只训 LLM LoRA。S3.5 后称 AF3。图上 800 万仅是 AudioSkills-XL 的正文口径，不是整个 LLM 课程的数据量。
+afchat|1|3|post|可选 · S4|AF3-Chat|多音频、多轮对话；恢复全调|AF-Chat 约 7.5 万对话，另混语料|af128|af3-7|在 AF3 基础上训练；表 11 还列 VoiceAssistant400K 约 47 万对。128 张指并行规模，不是前面每段另加 128 张。
+q2audio|2|2|join|直接接语言模型 · 非 AF-Whisper|Qwen2-Audio|转写、环境声分析、音乐理解|预训练约 52 万 h：37＋1＋14 万|nd|q12-2|三项分别为语音、声音、音乐小时；此处未见另加临时描述 AED 的环节。
+q2post|2|3|post|指令与偏好对齐|Qwen2-Audio-Instruct|音频分析、语音聊天；SFT→DPO|逐阶段对话数、偏好对数未披露|nd|q12-3|偏好样本是条件相同的好/坏回复对，不等于新增音频小时。
+llamain|3|2|join|冻 encoder · 输入 SFT|LLaMA-Omni|语音指令→文本答案；训 P+L|InstructS2S 约 20 万条|llama65|llama-1|下列 4×L40 / 65 h 是含输出头的两个阶段合计，不能当作输入 SFT 独立耗时。
+llamaout|3|3|side|输出侧 · 非输入塔|LLaMA-Omni 语音头|CTC 预测回复语音单位|复用指令集；输出端约 1,000 h|llama65|llama-2|仅训练语音输出 decoder，并非以 CTC 重训 Whisper。原卡与墙钟同前，是同一笔两阶段预算。
+whv2|5|0|tower|监督 AED · 上游版本|Whisper large-v2|多语转写与翻译|约 68 万 h 弱监督；非 v3 的 500 万|nd|wh-1|与 large-v3 分成独立节点：SALMONN、WavLLM 使用 v2，不画成 v3 或 AF-Whisper 的后继。
+q1audio|5|2|join|接 Qwen-7B · 初代|Qwen-Audio / Chat|先冻 L 训 E，再冻 E 调 L|ASR 3 万 h、音乐描述 2.5 万 h 等|nd|q12-1|以上为两个代表任务，并非总量；多任务预训 500k 步、Chat 8k 步。不是 Qwen2-Audio 的前置 checkpoint。
+beats|6|0|tower|声音 SSL＋事件监督|BEATs（有监督微调版）|掩码预测声学单位，学声音事件|上游 AudioSet 约 200 万片段|beatsdev|salmonn-1|所给 16 卡对应 AS-2M 模型预训练栏，不代表后续监督微调也用 16 卡。
+salmonn|6|2|join|双塔合流 · Q-Former＋LoRA|SALMONN|语音、音乐、环境声问答|S2 约 4,400 h / 230 万例|nd|salmonn-2 salmonn-3 salmonn-4|两根入线均需：Whisper-large-v2 和 fine-tuned BEATs 各自编码，固定两塔与 Vicuna-13B 主权重。S1 对齐、S2 指令、S3 仅 12 个故事。
+wavlm-base|7|0|tower|语音 SSL · Base|WavLM Base|掩码去噪，保留说话人线索|960 h；不是 Base+ 的 9.4 万 h|wavlmdev|roots-5|此支取 Base：32×V100，后面 WavLLM 的 32×V100 是独立适配作业。
+wavllm|7|2|join|双塔合流 · 冻两端|WavLLM|ASR、翻译、情绪与说话人问答|单任务约 7,745 任务 h；复合约 2,900 h|wavllm32|wavllm-1 wavllm-2|并用 WavLM-Base 与 Whisper-large-v2，而非让前者微调后者。小时是任务统计，不宜按唯一音频相加。
+luise|10|0|tower|语音 SSL · 迭代掩码预测|LUISE（Seed-ASR CN）|无人工转写学习连续语音表征|中文系多域语音 770 万 h|nd|seed-1|随机投影、再聚类；监督 CTC 探针选层不等于 CTC 训练主塔。多语 ML 是另一条线。
+seed-llm|10|2|join|转写 SFT · 冻结 LLM|Seed-ASR CN|训练 encoder＋连接器，预测转写|约 56.2 万 h 配对语音|nd|seed-2|与无转写阶段的 770 万小时分开；并非全量更新语言模型。
+seed-ctx|10|3|post|上下文 SFT → 序列风险|Seed-ASR CN（后训练）|利用上下文和关键词减少错词|上下文三元组 / 优质转写；量未报|nd|seed-3|不把后两段的量或计算开销默认设为首个 SFT 阶段的规模。
+luise-ml|11|0|tower|语音 SSL · 多语版本|LUISE（Seed-ASR ML）|对多语言无标语音做遮帧预测|多语 1,240 万 h|nd|seed-1|多语 ML 与 CN 分模型计量。
+seed-ml|11|2|join|多语 ASR · 冻结 LLM|Seed-ASR ML|从声学表征生成多语转写|31.4 万 h 配对语音|nd|seed-2|不把 CN 的上下文与风险优化配置无条件迁移到 ML。
+w2b|12|0|tower|对比 SSL · 基础模型|wav2vec 2.0 BASE|从原波形分辨量化的遮盖目标|LibriSpeech 960 h（无转写）|w2base|roots-1|仅指 BASE 的 SSL 作业。该模型不是在这里已经与 LLM 联训。
+w2bl|12|1|side|监督微调 · 非 LLM|wav2vec 2.0 BASE＋CTC|用少量转写作 ASR|标注预算：10 分钟至 960 h 分档|g8or24|roots-3|不同监督预算为平行实验；不把 CTC 微调加入所有后继系统。
+w2l|13|0|tower|对比 SSL · 两个独立 run|wav2vec 2.0 LARGE|学习上下文语音表征|LS 960 h 或 LV 处理后 5.32 万 h|w2ls w2lv|roots-2|卡数均为 128 V100；两次作业分别约 2.3 / 5.2 天，不相加。
+hux|14|0|tower|SSL · 掩码预测离线簇|HuBERT X-Large|按遮盖帧预测语音簇 ID|Libri-Light 6 万 h|hubert-dev|roots-4|仅标 XL 的 256 GPU；没有逐作业型号和墙钟。BASE 和 LARGE 成本应分别看原卡片。
+slctc|14|1|middle|监督转写适配|HuBERT XL（LS-960 FT）|先用转写监督微调 SSL 塔|LibriSpeech 已标注 960 h|nd|slam-1|SLAM-ASR 选用经过 LS-960 转写微调的 HuBERT XL；不把最终投影 4 卡×4 h 计入此阶段。
+slam-llm|14|2|join|冻塔＋冻 Vicuna-7B|SLAM-ASR|只训练投影，输出英语转写|再次使用 LS 960 h|slam-run|slam-1|拿到既有权重后的增量训练约 16 原卡时；未核实卡型，不折到 H200/910B。
+jphu|15|0|tower|日语 SSL|Japanese HuBERT|学习日语语音表征；可预调 CTC|ReazonSpeech；上游曝光未单列|nd|jphubert-1|后续 ASR 实验的 1.9 万小时不等于逐段 SSL 独立曝光。
+jpgpt|15|2|join|GPT-NeoX-3.6B · 可调两端|日语 HuBERT＋GPT|日语 ASR；比较全调与冻结策略|1.9 万 h 语料，留出开发/测试句|jp-run|jphubert-2|5 轮单次实验约 56 h（4 张 A100）；不含初始权重训练。
+wavlm-l|16|0|tower|语音 SSL · Large|WavLM Large|掩码预测、去噪、说话人表征|9.4 万 h；700k 更新|wavlmdev|roots-5|此支专指 Large，64 张 V100。不要与 WavLLM 采用的 Base 混淆。
+sv-wlm|16|2|join|WavLM Large 版本|SpeechVerse（WLM）|Flan-T5：转写、翻译、情绪等|ASR 子集：LS 960 h、CV 约 1,400 h 等|sv-cluster|speechverse-2 speechverse-3|冻 encoder/LLM 主权重，先训桥，再桥＋LoRA。此版本用 WavLM；BEST-RQ 是替代方案，不是第二个必需输入。
+svbrq|17|0|tower|语音 SSL · BEST-RQ|SpeechVerse 内部声学塔|掩码预测固定随机量化码|无转写英语 30 万 h；500k 步|nd|speechverse-1|此为内部 BEST-RQ，不继承 WavLM 的作业预算。
+sv-rq|17|2|join|BEST-RQ 版本|SpeechVerse（BRQ）|语义及副语言指令任务|转写对齐后多任务；翻译含 426 h|sv-cluster|speechverse-2 speechverse-3|该路线和 WLM 版本互为替代，两根线不汇入一台双塔机器。
+usmssl|18|0|tower|多语 SSL · BEST-RQ|Google USM|掩码预测；可选语音—文本 MOST|1,200 万 h 无标语音；300+ 语种|usmtpu|usm-1|2B Conformer；仅凭 USM 系结构不能认定 Gemma E2B/E4B 继承同一 checkpoint。
+usmft|18|1|side|监督适配 · 非通用 LLM|USM-CTC / USM-LAS|下游多语言识别、翻译等|YT-SUP+：9 万 h 标注＋10 万 h 伪标|usmtpu|usm-2|任务专用 CTC、LAS 等是可选输出，表中不是 LLM 融合训练。
+gemma-small|19|2|join|有独立深塔 · USM 系|Gemma 4 E2B / E4B|预训练冻 305M 音频 encoder|专属音频训练量未披露|nd|usm-2|整机预训练分别使用 4,096 / 6,144 个 TPUv6e 芯片。结构相似，不画 USM-2B → Gemma 的权重箭头。
+hybrid|21|0|tower|监督 CTC＋AED · 同训共享塔|Schmitt 等：Conformer|同一转写，两种损失更新 encoder|LS 960 h 或 Loquacious 2.5 万 h|nd|rw-1|实际训练的 406M 共享 encoder；WeNet U2 是方法参照，不是此处的来源权重。
+rw-llm|21|2|join|取上述塔 · 接 Qwen2|Schmitt 等：前缀语音 LLM|联合更新声学塔；L 全调或 LoRA|各自复用 960 h / 2.5 万 h 的语料|rwdev|rw-2|1 轮降采样对照约 28.1–32.1 h；该对照训练卡数不详，不能填成完整配置的卡时。
+fr-aed|23|0|tower|监督 AED · 基础识别器|FireRedASR2-AED|中英、方言、混说与唱词识别|约 20 万 h 监督音频|nd|fire-1|先训练完整 AED。下游共享 encoder 权重；两条出线是不同用途。
+fr-ts|24|1|side|时间戳旁路 · 不进 LLM|AED 的后置 CTC 头|冻 encoder/decoder，只训对齐头|单独用于训练 CTC 的量未披露|nd|fire-2|用于将 AED 转写对齐到音频时间。它不更新声学塔，也不作为 FireRedASR2-LLM 的前置步骤。
+fr-llm|23|2|join|取 AED encoder · 接 Qwen2|FireRedASR2-LLM|训 E、P 和 LLM LoRA；转写|复用同一约 20 万 h 的语料|nd|fire-3|不是另加 20 万 h 新录音；不经过 CTC 时间戳头。
+gran-ctc|26|0|tower|纯 CTC · 非 AED|Granite 的字符 CTC 塔|英语 ASR；中间层和末层 CTC|约 6.05 万 h（非星号行小计）|nd|gran-1|首发版；此数是表 I 语料名义行之和，非唯一录音数。
+gran-llm|26|2|join|冻塔 · Q-Former＋LoRA|Granite Speech 3.3|英语转写、英语→七语翻译|转写＋合成译文；逐目标总量未报|gran32|gran-2|首发报告，32 张 H100、660k 更新。新版卡片的更深塔不能反推旧版配方。
+freeze-ctc|27|0|tower|纯 CTC · 中文和英文|Freeze-Omni 声学塔|根据转写训练输入塔|11 万 h 中英语音对|fr8|freeze-1|8 GPU 是论文实验设备口径，不是独立给各段报告的墙钟。
+freeze-j|27|2|join|接冻结 Qwen2-7B|Freeze-Omni · ASR 对齐|训练输入塔、桥与特殊 token|复用 11 万 h 配对语音|fr8|freeze-1|此步语言主干不更新。
+freeze-p|27|3|post|语音对话适配|Freeze-Omni · 对话|两端均冻，只训提示嵌入|6 万条多轮问答，经 TTS 构造|fr8|freeze-2|不把输出侧合成训练的 3,000 h 加到输入塔。
+owsm|28|0|tower|监督 ASR 参照 · 独立终点|OWSM v3.1 medium|多语言识别/翻译；不接通用 LLM|18 万 h；151 语种|owsmm|wh-2|64×A100 40GB，作者估计 24,600 原卡时；不是 Whisper 的实耗。
+q3tower|30|0|tower|多任务监督 AED|AuT（Qwen3-Omni）|中英/多语转写与音频理解|2,000 万 h；80/10/10 数据混合|nd|q3-1|此为 Omni 报告的约 650M 塔。ASR 小模型报告另记约 4,000 万 h。
+q3omni|30|2|join|声学对齐 → 全参数|Qwen3-Omni|语音指令、长音视频理解|S2 约 2T 混合 token；音频栏 0.77T|nd|q3-2|还包括长上下文与 Thinker 指令、蒸馏、GSPO 后训练，不把 Talker 生成端的预算计作造塔。
+q3asr-t|31|0|tower|监督 AED · 小模型版 AuT|AuT（Qwen3-ASR）|预测转写；180M 或 300M 塔|约 4,000 万 h 伪标 ASR|nd|q3-3|与 Qwen3-Omni 的 2,000 万 h 不跨版本求和。
+q3asr|31|2|join|Omni 预训 → ASR SFT / RL|Qwen3-ASR|多语转写、流式与上下文识别|3T 混合 token；RL 约 5 万句|nd|q3-3 q3-4|SFT 数据量未明确；GSPO 的 5 万句不可换成预训练小时。
+q30ssl|32|0|tower|BEST-RQ · 自监督|Qwen-Audio-3.0-ASR 前端|无转写语音预测随机量化码|此段与后续 AED 合计数千万 h|nd|q30-1|可兼容的编码层从语言模型权重初始化。本段没有独立的小时数。
+q30aed|32|1|middle|SSL 之后再做监督 AED|SenseVoice 系输入 encoder|多识别器伪标后学转写，弃 decoder|上两段共数千万 h；不重复相加|nd|q30-1|同一声学塔先 SSL 再 AED；这里不是从 Whisper encoder 接着训练。
+q30join|32|2|join|冻 encoder · 桥＋MoE LLM|Qwen-Audio-3.0-ASR|多语 ASR、交错音文；再冷却|约 2,000 万 h → 高质量约 100 万 h|nd|q30-2|两段皆为配合 LLM 的训练，而非上游 encoder 的独立训练。
+q30rl|32|3|post|SFT → GRPO|3.0-ASR 指令可控转写|SFT 开塔，语言模型用 LoRA|SFT 数千万 h；RL 样本量未核实|qrl|q30-3|32×A100、一天内只计 RL；16 张采样与 16 张优化。不是全部 SFT 或全生命周期的预算。
+stepenc|33|0|tower|多任务监督|Step-Audio 2 音频塔|ASR、年龄/性别、声音事件|造塔阶段小时未单列|nd|step-1|多任务 encoder 输出 25 Hz；联合阶段一直冻结。
+stepjoin|33|2|join|先训桥，再训 LLM|Step-Audio 2|识别、TTS、语音对话、交错续写|四段合计 1.356T 混合 tokens|step21|step-1 step-2|21 天为累计四段预训墙钟；没有原卡数，不能反推卡时。
+stepsft|33|3|post|多任务指令微调|Step-Audio 2 · SFT|学习对话与副语言指令|4B 混合 tokens；1 轮|nd|step-3|不在 21 天预训练总时间内。

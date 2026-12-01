@@ -1,0 +1,366 @@
+=== PDF PAGE 1 ===
+          Scaling up masked audio encoder learning for general audio classification
+
+
+                Heinrich Dinkel, Zhiyong Yan, Yongqing Wang, Junbo Zhang, Yujun Wang, Bin Wang
+
+                                AI Lab, Xiaomi Corporation, China
+          {dinkelheinrich,yanzhiyong, wangyongqing3, zhangjunbo1, wangyujun, wangbin11}@xiaomi.com
+
+
+                         Abstract                                                                                          Capabilities on the HEAR Benchmark                                           Dasheng-1.2BCED-Base
+                                                                                                                                                                                                                                                                                                                                                                 Whisper-base                                                                                                                                                                                                                                                                                              BeijingBeijing OperaOpera PercussionPercussion
+                                                                                                                                                                                                                                                                                                                             AudioMAE                                                                                                                                                                                                                                     CREMA-D                                                                                                                                                                                                                                                                                                                    Wav2Vec2            Despite progress in audio classification, a generalization gap                                                      VoxLingua107 Top10
+            remains between speech and other sound domains, such as en-                                             Vocal Imitations           88.7         96.6         81.6         DCASE16
+            vironmental sounds and music. Models trained for speech tasks                                                   22.7                                             94.2
+             often fail to perform well on environmental or musical audio                         Speech Commands Full                                                                       ESC-50
+              tasks, and vice versa. While self-supervised (SSL) audio rep-                                          97.9                                                              96.7
+             resentations offer an alternative, there has been limited explo-
+                                                                                                                                                                                     Speech Commands 5hr97.1                                                                       65.5  FSD50K2024      ration of scaling both model and dataset sizes for SSL-based
+            general audio classification. We introduce Dasheng, a simple
+
+                                                                                                                                                                                                      74.4                                                                       88.8         SSL audio encoder, based on the efficient masked autoencoder                       NSynth Pitch 5hr                                                                                                                                                                                                                                                      GTZAN GenreJun     framework.  Trained with 1.2 billion parameters on 272,356
+            hours of diverse audio, Dasheng obtains significant perfor-                                          85.6                                                              97.7
+          mance gains on the HEAR benchmark. It outperforms previous                            NSynth Pitch 50hr                                                          GTZAN Music Speech13                                                                                                                                                                                                    96.5                                             99.1
+           works on CREMA-D, LibriCount, Speech Commands, VoxLin-
+            gua, and competes well in music and environment classification.                                      Mridangam Tonic          97.4         43.3         79.6    Gunshot Triangulation
+          Dasheng features inherently contain rich speech, music, and en-                                                   Mridangam Stroke                         LibriCount
+            vironmental information, as shown in nearest-neighbor classifi-                                                              MAESTRO 5hr
+             cation experiments.
+                                                                             Figure 1: Graph showcasing Dasheng’s capability on the HEAR
+           Index Terms:  Audio classification, General audio feature,
+                                                                        benchmark, compared to expert models CED-Base (Environ-[cs.SD]     Transformer, Masked auto encoder                                                                             ment, Music) and Whisper-base (Speech), as well as baselines
+                                                             AudioMAE and Wav2Vec2. Best viewed in color.
+                           1. Introduction
+
+            In recent years, machine learning applications, especially in
+              text and vision processing, have experienced significant ad-       segments of data are randomly erased (zeroed) and the model is
+            vancements, primarily driven by the pretraining of large mod-       tasked to predict the masked tokens from a provided context.
+              els on extensive datasets. For instance, in the field of vision,        Finally, in bootstrap your own latent (BYOL) [7, 8], a student
+           ImageNet is widely acknowledged as the standard pretraining      model is tasked to predict hidden representations of a teacher
+              dataset. Models trained on ImageNet in a supervised manner       model.
+             find widespread applicability in various classification and sepa-          However, to the best of our knowledge, there has been little
+             ration tasks within the vision domain. However, this transfer ca-       emphasis on scaling up the SSL representation encoder models
+              pability of vision models across tasks is not currently observed       (beyond 300M [9]) by increasing the parameter size. One of
+             in the domain of audio classification. For example, in [1] au-        the potential reasons is the limited amount of publicly available
+             thors have shown that supervised pretraining on AudioSet (simi-        large-scale general audio datasets.  In recent years, the 5000-
+               lar to ImageNet in audio), yields benefits solely for sound classi-       hour-long AudioSet [10] has been extensively utilized for most
+              fication tasks. Conversely, other tasks such as language classifi-        general representation learning tasks, while larger datasets such
+              cation, speaker recognition, and intent classification were found        as ACAV100M [11] have not been explored before. AnotherarXiv:2406.06992v2
+             to adversely impact performance with supervised AudioSet pre-       hindrance is the computational overhead stemming from enlarg-
+              training.                                                           ing the model parameter size, requiring large clusters of graph-
+               Research aimed at developing comprehensive backbones         ics processing units (GPUs).
+             for general audio classification has also been recently acceler-            In our point of view, the most effective SSL approach
+            ated by benchmarks such as the Holistic evaluation of Audio        for scalable pretraining  is the use of masked autoencoders
+          Embeddings (HEAR) [2].  Results on the HEAR benchmark     (MAE) [4]. These types of models deviate from conventional
+            suggest that self-supervised models (SSLs) are likely to be more      masked learning by removing masked-out data, thereby sub-
+            potent than their supervised counterparts when it comes to gen-         stantially decreasing computational overhead and facilitating
+              eral performance on a variety of audio tasks. Currently, a va-        the scalability of models. Even though MAEs have been pro-
+              riety of self-supervised training paradigms exist.  In the next       posed [9] and improved for the audio domain [6, 12], previous
+            token prediction approaches such as Wav2Vec2 [3], the model      works mainly used 86 M parameter models with the aforemen-
+                is tasked to predict future high-level audio tokens given a con-        tioned AudioSet training data. Thus, this work proposes a gen-
+              text of past tokens. Further, in masked token prediction [4, 5, 6],        eral audio classification back-bone, named Deep Audio-Signal
+=== PDF PAGE 2 ===
+                                                                         Table 1: Training datasets used in this work.
+
+
+                                                                     Dataset          # Samples   Duration (h)     Type
+
+                                               ACAV100M     94,934,272       263,000   General
+                                                               AudioSet         1,904,747         5,100   General
+                                                  VGGSound         176,819          488   General
+                                                     MTG-Jamendo       55,701         3,768    Music
+
+                                                                      All              97,071,539       272,356   General
+
+
+
+                                                                  than adopting the more conventional time-frequency “patch”
+                                                                      representation seen in earlier methods.
+
+Figure 2: The Dasheng training framework. Four consecutive
+Mel-spectrogram frames are “chunkified” into a single token.                       3. Experiments
+Following a linear transformation and the addition of a posi-
+                                                                            3.1. Datasets
+tional embedding, 75% of these chunked representations are
+discarded. The resulting tokens V are then fed into Dasheng,        3.1.1. Training datasets
+which extracts high-dimensional embeddings. During training,
+                                                       To enable generalization for speech, music, and environmen-these embeddings are further fed into a small decoder respon-
+                                                                                     tal sounds, our work utilizes general audio datasets being Au-sible for predicting those chunks that were initially excluded.
+                                                                   dioSet [10], ACAV100M [11], and VGGSound [15]. AudioSet,
+                                                    VGGSound, and ACAV100M encompass audio clips sourced
+                                                           from YouTube videos, offering a high diversity of general au-
+Holistic Embeddings (Dasheng).  Dasheng is an MAE-style
+                                                                          dio.  Each audio clip in VGGSound and AudioSet is identi-
+pre-trained encoder model, that has been scaled to 1.2 billion
+                                                                            fied solely by the presence of sound/visual event tags. In con-
+parameters and trained on 272,356 hours of publicly available
+                                                                                       trast, ACAV100M comprises 100 million videos that have been
+data, showing impressive performance across a variety of audio
+                                                                                filtered from a larger superset by strong audio-visual correla-
+classification tasks (Figure 1). While our primary focus lies in
+                                                                               tion, i.e., sounds and visual cues are likely synchronized. Due
+exploring classification performance, it is important to note that
+                                                                         to partial unavailability and difficulties acquiring the above-
+MAE’s can also be used for audio generation [13] and super-
+                                                             mentioned datasets, we provide in-depth information about our
+resolution [14] tasks, boasting state-of-the-art (SOTA) perfor-
+                                                           downloaded dataset in Table 1.  Only the audio contained
+mance in both domains.
+                                                                         in each video is used in this work. We also added MTG-
+                                                        Jamendo [16] as a source to further enhance performance for
+                  2. Approach                         music tasks. During training, we discard any labels present in
+                                                      MTG-Jamendo, VGGSound, and AudioSet, and for each epoch,Dasheng is based on the MAE framework, which is composed
+                                                 we evaluate on the held-out test subset of VGGSound in regardsof a transformer-based asymmetric encoder-decoder, where
+                                                                         to MSE performance.only the decoder operates on the entire input sequence, en-
+abling efficient encoder training. Given a Mel-spectrogram of
+size Xmel ∈RT×F, where T represents the number of frames        3.1.2. Downstream datasets
+and F the number of filterbanks, we first proceed to split the                                                       The study primarily evaluates its results on the HEAR bench-
+time-axis into equally sized chunks and project each chunk by                                                       mark [2]. HEAR comprises 19 tasks, broadly categorized into
+a linear transformation to a specified dimension as: Xmel 7→                                                               Speech, Music, and Environment. The tasks within the Speech
+V ∈RN×D, where N represents the number of chunks or “to-                                                                  category include SpeechCommands (SPC) 5h/Full, Voxlingua
+kens” and D is the model’s embedding dimension. We further                                                               (VL), LibriCount (LiCt), Vocal Imitations (VI), and CREMA-
+add absolute learnable positional embeddings P ∈RN×D to                                       D (CD). In the Music category, tasks encompass Beijing Opera
+V. Then, we mask M ∈{0, 1} and discard 75% of the tokens                                                                        (BJ), GTZAN Genre (GZ-Gen), GTZAN Music/Speech (GZ-
+and feed the unmasked tokens Xencoder = V ⊙(1 −M) to an                                                              M/S), Mridangam Tonic (Mri-T), Mridangam Stroke (Mri-S),
+encoder, which predicts embeddings Encoder(Xencoder) 7→E ∈                                          MEASTRO 5h (MST) and NSynth (NS) Pitch 5h/50h. Lastly,
+RNunmask×D.  Then, we obtain Xdecoder by appending a learn-                                                                       tasks related to the Environment include Beehive, DCASE16
+able mask token to E, for each position that has been masked.                                                                 (D16), ESC-50 (E50), and FSD50k (F50k).  Further one can
+The decoder predicts dec(Xdecoder) 7→ˆXmel. Finally, we calcu-                                                                     divide these tasks into 17 clip-level and two frame-level (D16,
+late the normalized mean square error (MSE) loss between the                                                MST) classification tasks. The HEAR benchmark trains a shal-
+predicted masked tokens and the “chunkified” ground truth [4]                                                          low multi-layer perceptron (MLP) classifier on top of frozen
+spectrogram. The entire training framework is depicted in Fig-                                                              embeddings.  For further information regarding the datasets,
+ure 2. After training, we freeze all parameters of the encoder                                                                    please refer to [2].  Following previous works [21], we dis-
+and evaluate its embeddings on a variety of downstream tasks.                                                                  card the “Beehive” subtask due to its overly long utterances and
+   Dasheng differentiates  itself from previous MAE-based                                                                  small sample size, leading to inconsistent results.
+works [9], through several key differences. Notably, Dasheng
+incorporates learnable absolute positional embeddings, pro-                                                                            3.1.3. Embedding extraction
+duces frame-level embeddings at a higher frequency of 25 Hz
+(compared to the 6.25 Hz used in prior approaches), and oper-       For all downstream tasks, we use the output of the last layer
+ates on consecutive chunks of Mel-spectrogram frames rather        as the representative embedding, extracted at 25 Hz. In cases
+=== PDF PAGE 3 ===
+Table 2: Main results on the HEAR benchmark dataset across 18 tasks. “HEAR SOTA” signifies the leading result on the HEAR
+leaderboard, primarily achieved through individual models. Boldface indicates surpassing the best HEAR model and higher is better
+for all values. Models marked with ⋆have been evaluated from a publicly available checkpoint and results in gray have been trained
+on the respective dataset. Models displayed in red have been trained in supervised fashion and blue represent SSL-based approaches.
+
+
+ Model             BJ   CD   D16   E50   F50k  GZ-Gen  GZ-M/S   Gun   LiCt  MST   Mri-S   Mri-T   NS-50   NS-5   SPC-5   SPC-F   VI   VL
+
+ CED-Base [17]       96.6   69.1   92.2   96.7   65.5     88.6       94.4     89.3    67.9   14.8    97.4     96.6     82.8    68.2    86.9     89.7    22.7   38.6
+ Whisper-base⋆[18]   94.5   71.3    9.2    77.1   43.1     81.0       95.3     80.4    63.9    0.0     96.5     89.5     59.3    36.8    96.8     97.9    19.7   88.7
+
+ BYOL-S [2]          95.3   65.7   64.2   80.5   50.9     83.7       93.9     85.7    78.5    0.8     97.3     92.9     71.2    39.6    91.4     94.8    16.0   45.8
+ HuBERT-FUSE [2]   94.9   75.2   82.6   74.4   41.3     79.6       93.6     92.9    68.3   16.6    97.4     90.9     68.8    38.2    94.7     95.7    18.5   71.4
+ Sony-VIT [2]         92.8   44.1   66.8   40.1    0.0      68.1       89.9     86.6    48.8   23.9    88.0     73.0     79.5    69.2    47.9     53.1     6.8    22.4
+ Wav2Vec2 [2]        90.7   65.6   66.3   56.1   34.2     78.0       94.6     84.8    69.2    3.3     94.3     82.8     65.3    40.2    83.8     87.9     8.0    49.3
+ MSM-MAE [6]       94.9   73.4    0.0    85.6   52.2     86.1       99.2     96.4    77.8    0.0     97.5     98.3     81.2        -          -       86.4    18.3   50.0
+ AudioMAE⋆[9]      96.2   68.3   70.8   73.2   39.3     74.3       90.5     63.4    58.9    0.1     87.3     83.8     81.7    67.4    24.7     29.6    16.0   34.6
+ Data2Vec⋆[19]       85.6   54.2   43.3   34.9   17.9     57.3       96.1     67.0    55.4    0.2     86.0     74.0     23.9    12.8    91.9     94.2     8.7    42.9
+  BeatsIter1 ⋆[5]         95.8   68.1   43.0   81.9   51.4     87.0       98.5     90.5    74.6    0.0     96.1     96.0     82.0    68.6    88.2     91.5    13.5   43.8
+  BeatsIter3+ ⋆[5]        96.2   71.3   39.6   94.5   63.6     90.0       96.8     95.2    76.4    0.1     96.8     94.7     81.4    64.2    83.9     86.7    18.4   37.8
+ ATST-Frame [20]     95.8   76.7   95.7   89.0   55.7     88.3      100.0     94.3    78.1   24.4    97.5     94.1        -      68.6    92.6     95.1    22.3   66.9
+ ATST-Clip [20]       95.3   76.0   93.7   91.2   59.5     87.7       99.2     98.8    78.2   18.9    97.7     96.7        -      67.8    93.1     95.5    18.5   53.9
+
+ HEAR SOTA         97.5   76.7   95.7   96.7   65.5     96.7      100.0    100.0   78.5   46.9    97.7     96.7     90.0    87.8    97.6     97.8    22.7   72.2
+
+ Dasheng-Base        93.6   78.7   93.9   82.9   51.0     89.2       99.2     92.9    76.6   43.9    96.1     94.9     83.3    71.8    95.9     97.1    16.7   69.9
+ Dasheng-0.6B        94.9   81.2   94.4   85.9   53.9     88.6       97.6     97.6    80.7   43.5    96.6     96.2     85.8    74.6    97.0     97.5    17.8   74.7
+ Dasheng-1.2B        96.2   81.6   94.2   85.3   54.2     88.8       97.7     99.1    79.6   43.3    96.8     96.1     85.6    74.4    97.1     97.9    19.4   78.7
+
+
+where a single clip-level embedding is required, we mean-pool       Table 3: Model setups used in this study. “Depth” represents
+those frame-level embeddings.                                        the number of blocks in the model, “Embed” refers to the em-
+                                                              bedding dimension, “MLP” to the dimension of each block’s
+                                                                      multi-layer perceptron and “#Heads” stands for the number of
+3.2. Setup                                                                independent attention mechanisms.
+
+In regards to data processing, we resample all datasets to 16 kHz
+and extract 64-dimensional log-Mel spectrograms every 10 ms       Model     # Param   Depth  Embed  MLP   #Heads
+with a window size of 32 ms for clips of length 10 s. During                                                            Base         86 M      12     768   3072       12
+training, we adopt a grouped masking strategy to address the is-                                                             0.6B        600 M      32    1024   4096       16
+sue that the last frame of a mel-spectrogram incorporates infor-                                                             1.2B       1200 M      40    1536   6144       24
+mation from future frames, specifically, the next three frames                                                     Dec-25M     25 M       8     512   2048       16
+in our case. To enhance overall training stability, we system-                                                     Dec-56M     56 M       8     768   3072       24
+atically discard at least two consecutive chunks (equivalent to
+80 ms of audio) during training. Model training uses an 8-bit
+AdamW optimizer [22] with a cosine decay scheduler, starting
+from a learning rate of 0.0003 and a weight decay of 0.01. The                          4. Results
+larger 1.2B model uses a learning rate of 0.0002 and no weight
+                                                                            4.1. HEARdecay. A training epoch involves sampling 15,000 batches, and
+the training duration spans 100 epochs, equivalent to 4 full data                                                       The results regarding the HEAR benchmark can be seen in Ta-
+epochs on our training dataset. A batch size of 32 per GPU                                                                      ble 2. Furthermore, we present top-line results achieved through
+is utilized across eight A100 GPUs and training takes approxi-                                                                   supervised pretraining approaches, specifically utilizing CED-
+mately four days to finish for the 1.2B model. We incorporate a                                                           Base [17] for environment/music tasks and Whisper-base [18]
+3-epoch warm-up for the learning rate, followed by a decay to                                                                         for speech.  Additionally, we incorporate a range of current
+10% of its maximal value over the training period. Dasheng can                                                                             state-of-the-art SSL embeddings [20, 5] along with commonly
+process a maximum of 10 s of audio at once. In downstream                                                              used audio representations like Wav2Vec2 and BYOL. Dasheng
+evaluation scenarios involving longer inputs, we segment the                                                           1.2B achieves impressive performance on the majority of tasks,
+audio into 10 s chunks.  These segments are then forwarded                                                                    scoring over 80 on 13 out of 18. Notably excelling in Emo-
+through the model individually, and the resulting embeddings                                                                         tion Recognition (CD), Language Identification (VL), and Key-
+are concatenated. The neural network back-end is implemented                                                        word Spotting (SPC), while Dasheng 0.6B stands out in Speaker
+in Pytorch [23] and the source code with pretrained checkpoints                                                             Counting (LiCt). For Emotion Recognition, Dasheng 1.2B sig-
+is publicly available1.                                                                           nificantly outperforms previous attempts (76.7 →81.6). Partic-
+   To showcase the scaling capabilities of MAEs, we train        ularly noteworthy is its 78.7% accuracy in Language Identifica-
+three differently-sized models, seen in Table 3. Dasheng-Base         tion, surpassing Wav2Vec2, trained on 100k hours of multilin-
+represents the most commonly used model parameter size in       gual speech. It’s worth highlighting that the best-reported result
+literature, to which we add a 0.6B and 1.2B parameter model.      on VL (Whisper, 88.7%) involved the use of 650 k hours of
+All models share the setup with common vision transformers       supervised multilingual speech training data. Another notable
+(ViT) [24], using pre-norm and GeLU activations. During the         result is in pitch estimation on NS-50, where the proposed mod-
+training phase, we attach Dec-25M to the Base and 0.6B en-         els can achieve a score of up to 85. This is slightly below the
+coders, while the larger Dec-56M is used for the 1.2B model.          current SOTA score of 90, achieved by a dedicated pitch esti-
+                                                                    mator. In frame-level classification tasks, the proposed models
+                                                                         excel, achieving results of 94.4 in D16 and 43.9 in MST, just
+  1https://github.com/RicherMans/Dasheng               below the SOTA performances of 95.7 and 46.9, respectively.
+=== PDF PAGE 4 ===
+For a visual representation of capabilities across HEAR, refer        uation on VoxCeleb1, achieving 82.5%, 89.4%, and 92.5% for
+to Figure 1.                                                          the Base, 0.6B, 1.2B models, respectively.  In the future, we
+                                                         aim to conduct further experiments with Dasheng, specifically
+4.2. Cross-domain capabilities                                    focusing on speech recognition and speaker identification.
+
+In this section, we summarize our findings from Table 2 into
+                                                                 Table 5: Evaluation using a k-NN classifier where values repre-three audio categories: Environment (Env), Speech, and Music,
+                                                                       sent accuracy on each task’s test-set and k = 10. Best in bold.by averaging scores for each subtask, and results are presented
+in Table 4. Notably, in environment classification, Dasheng is
+surpassed by CED-Base, which, however, performs poorly in                                              Dasheng                                                      Domain   Task       AudioMAE
+speech classification. Dasheng excels in speech-related tasks,                                          Base   0.6B   1.2B
+surpassing Whisper-Base and Wav2Vec2. Lastly, likely due to               ESC50          53.1       61.9   66.6   68.6
+the amount of music-related training data, all proposed models       Env     FSDK18         43.4       70.3   72.1   72.1
+significantly outperform previous works in music-related tasks.               US8k           58.2       73.9   75.9   77.7
+On average, the proposed models outperform previous works,        Music     NSInst           67.2       70.0   70.9   71.2
+demonstrating versatility across the audio domain.                        SPC1           56.9       93.6   93.4   95.9
+                                                           SPC2             5.9        86.0   87.3   90.9
+Table 4: Performance regarding Environment (Env), Speech,        Speech   VoxCeleb1       2.9        34.2   37.8   39.4
+and Music tasks within the HEAR benchmark. The best results             RAVDESS       28.7       58.1   61.8   61.9
+per category are highlighted in bold and higher is better.                   FSC              7.6        52.3   57.6   62.4
+
+
+   Model          Env   Speech   Music   Average
+   CED-Base      85.90    62.47    79.91     76.09             4.4. Impact of scaling to performance
+   Whisper-Base   52.45    73.06    69.10     64.87                                                           Here we evaluate the impact of scaling dataset and model size in
+   Wav2Vec2      60.35    60.63    68.65     63.21           regards to performance. In this experiment, we conduct training
+  MSM-MAE     78.07    61.18    69.65     69.63         on AudioSet for 30 epochs using the settings outlined in Sec-
+   AudioMAE     61.66    38.68    72.66     57.67            tion 3.2. The outcomes are presented in Table 6. As we can see,
+   Data2Vec       40.77    57.87    54.48     51.04            increasing model size consistently improves performance when
+     BeatsIter1        66.68    63.28    78.00     69.32            training on AS. Nevertheless, jointly increasing both dataset
+     BeatsIter3+       73.23    62.40    77.52     71.05            size and model size results in significantly enhanced results, im-
+   ATST-Frame    83.68    71.95    71.09     75.57           proving average performance by 6.37, 8.69, and 8.45 points for
+   ATST-Clip      85.80    69.20    70.41     75.14            the Base, 0.6B, and 1.2B models, respectively.
+
+   Dasheng-Base   80.15    72.48    84.01     78.88
+                                                                 Table 6: Impact of training data size on performance. Results
+   Dasheng-0.6B   82.38    74.89    84.04     80.44
+                                                                     represent Average HEAR scores across three domains. “AS”
+   Dasheng-1.2B   83.20    75.71    84.86     81.25
+                                                                      represents AudioSet and “Ours” uses data described in Table 1.
+
+4.3. Classification with k-nearest neighbors
+                                                                                        Training data
+                                                                Model                    Difference
+In this section, we are interested in further exploring the per-                   AS     Ours
+formance of the embeddings without parameterized, supervised
+                                                                      Base   70.43   78.88       +8.45
+fine-tuning, and thus, we perform simple k-nearest neighbor (k-
+                                                                       0.6B   71.75   80.44       +8.69
+NN) classification on nine tasks. We specifically use the Flu-
+                                                                       1.2B   74.87   81.25       +6.37
+ent Speech Commands (FSC) [25], UrbanSound8k (US8k) [26],
+NSynth Instrument (NSInst) [27], VoxCeleb1 [28], RAVDESS-
+Speech [29], FSDKaggle2018 [30] (FSDK18), Speechcom-                       5. Conclusion
+mands 1 and 2 (10/35 class) and ESC-50 [31].  All tasks are
+assessed at the clip-level by mean-pooling all frame-level repre-     We introduced Dasheng, a general model for audio classifica-
+sentations, employing a consistent setting with k = 10 for eval-        tion tasks. Dasheng is based on the efficient MAE framework,
+uation, and accuracy serves as the primary metric. Performance      which made training a 1.2 billion parameter model on 272,356
+for RAVDESS, US8k, and ESC-50 is assessed through k-fold       hours of data with limited access to large GPU clusters, feasible.
+cross-validation, while other tasks use the held-out test set. For     MLP evaluation results on the HEAR benchmark show strong
+comparison, we include an AudioMAE [9] baseline. The results       performance across 18 tasks, while also outperforming previ-
+in Table 5 indicate that Dasheng embeddings are inherently       ous attempts on four tasks. Notably, Dasheng achieves excel-
+potent representations for general audio classification tasks.        lent performance in keyword spotting, language identification,
+Notably, for both keyword spotting tasks (SPC1/2), Dasheng       speaker counting, and emotion classification while at the same
+1.2B achieves an impressive accuracy of 95% and 90.7%, re-       time being capable of music note and genre classification and
+spectively, significantly outperforming the AudioMAE base-       competitive in environment sound event classification. Further
+line. Also, instrument classification on NS achieves an accu-      k-NN evaluation reveals that Dasheng features can directly be
+racy of 71.2%, indicating strong capabilities in music classifica-       used without parameterization for classification tasks across a
+tion. Surprisingly, results for speaker recognition (VoxCeleb1)        variety of downstream tasks. Most importantly, this paper pro-
+suggest that speaker information is present in Dasheng, achiev-       vides empirical evidence that large-scale pretraining for audio
+ing an accuracy of up to 39.4%, significantly outperforming the        representations using the MAE framework results in substantial
+baseline. This surprising result prompted us to run a linear eval-       performance improvements.
+=== PDF PAGE 5 ===
+                 6. References                                [15] H. Chen, W. Xie, A. Vedaldi, and A. Zisserman, “Vggsound: A
+                                                                                       large-scale audio-visual dataset,” in ICASSP 2020-2020 IEEE In-
+ [1] H. Dinkel, Z. Yan, Y. Wang,  J. Zhang, and Y. Wang, “An                                                                                     ternational Conference on Acoustics, Speech and Signal Process-
+     empirical study of weakly supervised audio tagging embeddings                                                                                 ing (ICASSP).  IEEE, 2020, pp. 721–725.
+      for general audio representations,” in Odyssey 2022: The Speaker
+                                                                             [16] D. Bogdanov, M. Won, P. Tovstogan, A. Porter, and X. Serra,     and Language Recognition Workshop, 28 June - 1 July 2022,
+                                                                     “The mtg-jamendo dataset for automatic music tagging,”  in      Beijing, China, T. F. Zheng, Ed.  ISCA, 2022, pp. 390–395.
+                                                                     Machine Learning for Music Discovery Workshop, International      [Online]. Available: https://doi.org/10.21437/Odyssey.2022-54
+                                                                           Conference on Machine Learning (ICML 2019), Long Beach,
+ [2]  J. Turian, J. Shier, H. R. Khan, B. Raj, B. W. Schuller, C. J. Stein-           CA, United States, 2019. [Online]. Available: http://hdl.handle.
+     metz, C. Malloy, G. Tzanetakis, G. Velarde, K. McNally et al.,             net/10230/42015
+     “Hear: Holistic evaluation of audio representations,” in NeurIPS         [17] H. Dinkel, Y. Wang, Z. Yan, J. Zhang, and Y. Wang, “Ced: Con-
+     2021 Competitions and Demonstrations Track. PMLR, 2022, pp.                sistent ensemble distillation for audio tagging,” in ICASSP 2024-
+     125–145.                                                         2024 IEEE International Conference on Acoustics, Speech and
+ [3] A. Baevski, Y. Zhou, A. Mohamed, and M. Auli, “wav2vec              Signal Processing (ICASSP), 2024.
+      2.0: A framework for self-supervised learning of speech repre-         [18] A. Radford, J. W. Kim, T. Xu, G. Brockman, C. McLeavey, and
+      sentations,” Advances in neural information processing systems,                    I. Sutskever, “Robust speech recognition via large-scale weak su-
+      vol. 33, pp. 12 449–12 460, 2020.                                               pervision,” in International Conference on Machine Learning.
+                                                          PMLR, 2023, pp. 28 492–28 518.
+ [4] K. He, X. Chen, S. Xie, Y. Li, P. Doll´ar, and R. Girshick, “Masked
+                                                                             [19] A. Baevski, W.-N. Hsu, Q. Xu, A. Babu, J. Gu, and M. Auli,     autoencoders are scalable vision learners,” in Proceedings of the
+                                                                             “Data2vec: A general framework for self-supervised learning in    IEEE/CVF Conference on Computer Vision and Pattern Recogni-
+                                                                                 speech, vision and language,” in International Conference on Ma-      tion, 2022, pp. 16 000–16 009.
+                                                                                chine Learning.  PMLR, 2022, pp. 1298–1312.
+ [5]  S. Chen, Y. Wu, C. Wang, S. Liu, D. Tompkins, Z. Chen, and         [20] X. Li, N. Shao, and X. Li, “Self-supervised audio teacher-student
+      F. Wei, “Beats:  Audio pre-training with acoustic tokenizers,”              transformer for both clip-level and frame-level tasks,” IEEE/ACM
+     arXiv preprint arXiv:2212.09058, 2022.                                     Transactions on Audio, Speech, and Language Processing, 2024.
+ [6] D. Niizumi, D. Takeuchi, Y. Ohishi, N. Harada, and K. Kashino,         [21]  J. Anton, H. Coppock, P. Shukla, and B. W. Schuller, “Audio
+    “Masked spectrogram modeling using masked autoencoders for             barlow twins: Self-supervised audio representation learning,” in
+      learning general-purpose audio representation,” in HEAR: Holis-           ICASSP 2023 - 2023 IEEE International Conference on Acous-
+       tic Evaluation of Audio Representations (NeurIPS 2021 Compe-                  tics, Speech and Signal Processing (ICASSP), 2023, pp. 1–5.
+       tition), ser. Proceedings of Machine Learning Research, vol. 166.         [22]  T. Dettmers, M. Lewis, S. Shleifer, and L. Zettlemoyer, “8-bit op-
+    PMLR, 13–14 Dec 2022, pp. 1–24.                                             timizers via block-wise quantization,” 9th International Confer-
+                                                                           ence on Learning Representations, ICLR, 2022. [7]  J.-B.  Grill,  F.  Strub,  F.  Altch´e,  C.  Tallec,  P. Richemond,
+     E. Buchatskaya, C. Doersch, B. Avila Pires, Z. Guo, M. Ghesh-         [23] A. Paszke, S. Gross, F. Massa, A. Lerer, J. Bradbury, G. Chanan,
+      laghi Azar et al., “Bootstrap your own latent-a new approach to               T. Killeen, Z. Lin, N. Gimelshein, L. Antiga, A. Desmaison,
+      self-supervised learning,” Advances in neural information pro-            A. Kopf, E. Yang, Z. DeVito, M. Raison, A. Tejani, S. Chil-
+     cessing systems, vol. 33, pp. 21 271–21 284, 2020.                           amkurthy, B. Steiner, L. Fang,  J. Bai, and S. Chintala, “Py-
+                                                                                Torch: An Imperative Style, High-Performance Deep Learning
+ [8] D. Niizumi, D. Takeuchi, Y. Ohishi, N. Harada, and K. Kashino,               Library,” in Advances in Neural Information Processing Systems
+    “BYOL for Audio: Exploring pre-trained general-purpose audio              32, H. Wallach, H. Larochelle, A. Beygelzimer, F. Alch´e-Buc,
+      representations,” IEEE/ACM Transactions on Audio,  Speech,              E. Fox, and R. Garnett, Eds.  Curran Associates, Inc., 2019, pp.
+     and Language Processing, vol. 31, p. 137–151, 2023. [Online].            8026–8037.
+      Available: http://dx.doi.org/10.1109/TASLP.2022.3221007
+                                                                             [24] A. Kolesnikov, A. Dosovitskiy, D. Weissenborn, G. Heigold,
+ [9]  P.-Y. Huang, H. Xu,  J. Li, A. Baevski, M. Auli, W. Galuba,                  J. Uszkoreit, L. Beyer, M. Minderer, M. Dehghani, N. Houlsby,
+      F. Metze, and C. Feichtenhofer, “Masked autoencoders that lis-               S. Gelly, T. Unterthiner, and X. Zhai, “An image is worth 16x16
+      ten,” Advances in Neural Information Processing Systems, vol. 35,             words: Transformers for image recognition at scale,” 2021.
+     pp. 28 708–28 720, 2022.                                               [25] L. Lugosch, M. Ravanelli, P. Ignoto, V. S. Tomar, and Y. Ben-
+                                                                                          gio, “Speech model pre-training for end-to-end spoken language
+[10]  J. F. Gemmeke, D. P. Ellis, D. Freedman, A. Jansen, W. Lawrence,
+                                                                                  understanding,” arXiv preprint arXiv:1904.03670, 2019.
+     R. C. Moore, M. Plakal, and M. Ritter, “Audio set: An ontology
+     and human-labeled dataset for audio events,” in 2017 IEEE inter-         [26]  J. Salamon, C. Jacoby, and J. P. Bello, “A dataset and taxonomy
+     national conference on acoustics, speech and signal processing               for urban sound research,” in Proceedings of the 22nd ACM inter-
+     (ICASSP).  IEEE, 2017, pp. 776–780.                                       national conference on Multimedia, 2014, pp. 1041–1044.
+                                                                             [27]  J. Engel, C. Resnick, A. Roberts, S. Dieleman, M. Norouzi,
+[11]  S. Lee, J. Chung, Y. Yu, G. Kim, T. Breuel, G. Chechik, and
+                                                                       D. Eck, and K. Simonyan, “Neural audio synthesis of musical
+     Y. Song, “Acav100m: Automatic curation of large-scale datasets                                                                                 notes with wavenet autoencoders,” in International Conference on
+      for audio-visual video representation learning,” in Proceedings                                                                     Machine Learning.  PMLR, 2017, pp. 1068–1077.
+      of the IEEE/CVF International Conference on Computer Vision,
+     2021, pp. 10 274–10 284.                                               [28] A.  Nagrani,   J.  S. Chung,  and A.  Zisserman,  “Voxceleb:
+                                                                             a  large-scale  speaker  identification  dataset,”  arXiv  preprint
+[12] D. Niizumi, D. Takeuchi, Y. Ohishi, N. Harada, and K. Kashino,             arXiv:1706.08612, 2017.
+    “Masked modeling duo: Learning representations by encouraging                                                                             [29]  S. R. Livingstone, K. Peck, and F. A. Russo, “Ravdess: The ryer-
+     both networks to model the input,” in ICASSP 2023-2023 IEEE                                                                          son audio-visual database of emotional speech and song,” in An-
+      International Conference on Acoustics, Speech and Signal Pro-                                                                             nual meeting of the canadian society for brain, behaviour and
+     cessing (ICASSP).  IEEE, 2023, pp. 1–5.                                      cognitive science, 2012, pp. 205–211.
+[13] H. Liu, Q. Tian, Y. Yuan, X. Liu, X. Mei, Q. Kong, Y. Wang,         [30] E. Fonseca, J. Pons Puig, X. Favory, F. Font Corbera, D. Bog-
+    W. Wang, Y. Wang, and M. D. Plumbley, “Audioldm 2: Learning             danov, A. Ferraro, S. Oramas, A. Porter, and X. Serra, “Freesound
+      holistic audio generation with self-supervised pretraining,” arXiv               datasets: a platform for the creation of open audio datasets,” in
+      preprint arXiv:2308.05734, 2023.                                         Proceedings of the 18th ISMIR Conference, p. 486-93.   Interna-
+                                                                                          tional Society for Music Information Retrieval (ISMIR), 2017.
+[14]  S.-B. Kim, S.-H. Lee, H.-Y. Choi, and S.-W. Lee, “Audio super-
+                                                                             [31] K. J. Piczak, “Esc: Dataset for environmental sound classifica-      resolution with robust speech representation learning of masked
+     autoencoder,” IEEE/ACM Transactions on Audio, Speech, and                tion,” in Proceedings of the 23rd ACM international conference
+                                                                     on Multimedia, 2015, pp. 1015–1018.     Language Processing, vol. 32, pp. 1012–1022, 2024.

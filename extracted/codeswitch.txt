@@ -1,0 +1,286 @@
+=== PDF PAGE 1 ===
+     A Comparative Study of LLM-based ASR and Whisper in Low Resource and
+                          Code Switching Scenario
+
+
+                       Zheshu Song, Ziyang Ma, Yifan Yang, Jianheng Zhuo, Xie Chen†
+
+                     MoE Key Lab of Artificial Intelligence, AI Institute
+                 X-LANCE Lab, Department of Computer Science and Engineering,
+                               Shanghai Jiao Tong University, Shanghai, China
+                                     {songzheshu, chenxie95}@sjtu.edu.cn
+                         Abstract                            and audio events. Qwen-Audio [10] relies on Whisper as its
+                                                                          speech encoder and enhances model performance across vari-
+           Large Language Models (LLMs) have showcased exceptional                                                                         ous audio tasks through structured task directives. SLAM-ASR
+           performance across diverse NLP tasks, and their integration                                                                                       [9] adopts a linear layer as the projector module achieving a new
+            with speech encoder is rapidly emerging as a dominant trend in                                                                                           state-of-the-art performance on the 960-hour LibriSpeech [20]
+             the Automatic Speech Recognition (ASR) field. Previous works                                                                             English task. Seed-ASR [12] employs its own powerful self-
+           mainly concentrated on leveraging LLMs for speech recogni-                                                                               supervised audio encoder and adopts multi-stage training strat-
+             tion in English and Chinese. However, their potential for ad-                                                                                   egy, resulting in significant improvements over end-to-end mod-
+            dressing speech recognition challenges in low resource settings2024                                                                                   els on comprehensive evaluation sets.
+            remains underexplored. Hence, in this work, we aim to explore
+                                                                    The above researches primarily focus on speech recogni-
+             the capability of LLMs in low resource ASR and Mandarin-
+                                                                                       tion for Chinese and English. Beyond these mainstream lan-
+            English code switching ASR. We also evaluate and compare the
+                                                                              guages, low resource speech recognition remains a crucial areaDec     recognition performance of LLM-based ASR systems against
+                                                                                          that cannot be overlooked. Building on the promising results
+1     Whisper model. Extensive experiments demonstrate that LLM-        of previous studies, we aim to further explore the potential of
+           based ASR yields a relative gain of 12.8% over the Whisper
+                                                                LLM-based ASR models in low resource and code switching
+          model in low resource ASR while Whisper performs better in
+                                                                                     scenario. Additionally, a comprehensive comparison between
+           Mandarin-English code switching ASR. We hope that this study
+                                                                LLM-based ASR models and Whisper is conducted to evaluate
+            could shed light on ASR for low resource scenarios.
+                                                                                            their recognition performance. From our experiments, we draw
+           Index Terms: speech recognition, LLM-based ASR, Whisper,
+                                                                                   the following key conclusions: (1) In languages where Whisper
+           low resource, code switching[cs.AI]                                                                    performs poorly, LLM-based ASR shows certain advantages.
+                                                                               Conversely, Whisper outperforms in tasks such as Mandarin-
+                           1. Introduction                          English code switching ASR. (2) For LLM-based ASR systems,
+                                                                                   the performance of the ASR model is positively correlated with            In recent years, the scaling of model parameters has prevailed
+                                                                                   the LLM’s proficiency in the specific language being recog-           and proven effective in a range of areas, including language
+                                                                                    nized. We hope that our study can facilitate the research on              [1, 2], vision [3, 4], as well as speech processing [5–7].  In
+                                                    ASR in low resource scenarios and provide valuable insights             the realm of Automatic Speech Recognition (ASR), large-scale
+                                                                                       for the LLM-based ASR community.           speech recognition models generally fall into two categories.
+         One type is the classic end-to-end speech recognition model,
+            exemplified by Whisper [5], which is a Transformer sequence-                         2. Methods
+            to-sequence model trained on various speech processing tasks
+                                                                            This section primarily focuses on comparing the model ar-           and large-scale speech datasets, showing excellent performance
+                                                                                     chitectures and  underlying  differences between two ASR             in multilingual speech recognition and speech translation. With
+                                                                            paradigms: Whisper and LLM-based ASR.             the advent of Large Language Models (LLMs), ASR research
+            has increasingly shifted focus toward utilizing these models,
+                                                                                          2.1. Whisper            leading to the emergence of LLM-based ASR. This approach
+            harnesses the rich text knowledge and the reasoning ability of       Whisper [5] is an encoder-decoder Transformer model that isarXiv:2412.00721v1    LLMs to improve speech recognition performance.                  capable of multiple speech tasks, including multilingual speech
+                 Currently, a wealth of impressive work [8–18] has emerged        recognition, speech translation, language identification, and
+             in the field of LLM-based ASR. These approaches typically em-       voice activity detection. The architecture of Whisper is shown
+            ploy a speech encoder network and a trainable adapter to pro-        in Figure 1 (a). The input to Whisper is an 80-dimensional log-
+            cess speech and generate embeddings, which are then passed      Mel spectrogram of 30 seconds length X = [x1, x2, · · · , xT ]
+             to a decoder-only LLM. This framework seeks to strengthen the      where T denotes the context length. The encoder blocks encode
+            connection between acoustic features and linguistic context, en-        the input speech feature into hidden representations H and the
+            abling LLMs to better process speech input. Through a series       decoder blocks decode the hidden representations into text to-
+            of studies, the paradigm of enhancing speech foundation mod-       kens ˆy recursively conditioned on previous tokens and special
+              els with LLMs via projector modules has become the dominant       prompts p. In formal terms, this process can be illustrated as
+           approach in current LLM-based speech recognition research.        follows:
+              Specifically, SALMONN [8] leverages Whisper extract seman-                                         H = AudioEncoder(X)               (1)
+                tic content and BEATs [19] for audio event information, achiev-
+            ing a comprehensive understanding of human speech, music,                                ˆyt = TextDecoder (p, ˆy1:t−1, H)           (2)
+=== PDF PAGE 2 ===
+                                                                                                    The    cat    eat         ...
+
+
+
+                                                              LLM
+
+
+
+                             EN  The   cat   eat       ...
+                                                                                                        The    cat    eat        ...
+                                                                             Linear                                           next token
+                                              prediction                  Projector
+
+                        cross
+      Whisper       attention     Whisper
+      Encoder                Decoder
+                                                               Speech          LLM
+                                                         Encoder         tokenizer
+
+
+
+                             SOT  EN  The   cat      ...                                  Transcribe speech
+                                                                                            to text
+      Speech                                          Speech          Prompt
+
+               (a) Whisper-finetune                                     (b) LLM-based ASR
+
+
+
+               Figure 1: Model architecture of two ASR paradigms. Left: Whisper-fientune, Right: LLM-based ASR.
+
+
+2.2. LLM-based ASR                                                      3. Experiments
+
+As shown in Figure 1 (b), The LLM-based ASR consists of a        3.1. Dataset
+speech encoder, a linear projector and LLM. For each sample,
+                                                       Our experiments are conducted on GigaSpeech2 dataset [21],
+the given prompt (i.e., transcribe speech to text), the speech ut-
+                                              Common Voice dataset [22] and ASRU 2019 Mandarin-English
+terance, and the corresponding transcript during training are de-
+                                                                 code-switching Challenge dataset [23] as shown in Table 2. In
+noted as P , X, T , respectively.
+                                                                      the low resource ASR experiment, we select Thai, Vietnamese,
+    For the input speech X, we first extract features by passing                                                                   Arabic, and Welsh as representative low resource languages,
+the speech through a speech encoder to obtain speech represen-                                                         drawn from GigaSpeech2 and Common Voice datasets respec-
+tations H, denoted as:                                                                                  tively. The amount of training data for each language varies
+                                                            between 60 and 200 hours. For the code switching ASR exper-
+         H = Encoder(X)                   (3)        iment, approximately 200 hours of Mandarin-English data are
+                                                                            utilized during the training phase.
+Due to the length of speech features is much longer than that
+of text features, it is necessary to downsample them. Then, the          Table 2: Statistics of training and testing data (in hours)
+downsampled speech features are passed through a linear pro-
+jector to obtain a feature sequence Es with the same dimension-
+ality as the input to the LLM, denoted as:                            Experiment         Language      Train   Test
+                                                                                                    Thai(th)        199.5   10.0
+        Es = Projector(DownSample(H))         (4)                                 Vietnamese(vi)    204.2   11.0
+                                                                Low-resource ASR
+                                                                                                  Arabic(ar)       63.71   12.7
+    For the given prompt P and transcription T , We tokenize
+                                                                                          Welsh(cy)       104.2    8.3them using the tokenizer and embedding matrix of the LLM to
+obtain feature sequences Ep and Et as:                            Code-Switching ASR   Mandarin-English   200.0   20.4
+
+        Ep = Embedding(Tokenizer(P ))          (5)
+                                                                            3.2. Training configuration
+
+         Et = Embedding(Tokenizer(T ))          (6)      The architecture of LLM-based ASR consists of three main
+                                                             components: a speech encoder, a projector, and a large language
+Next, we concatenate Ep, Es and Et to obtain the final fea-      model (LLM). In our experiments, the Whisper encoder serves
+ture and pass it to the LLM to obtain the output transcript Y ,        as the speech encoder, while a linear projector is employed to
+denoted as:                                                            align the outputs of the speech encoder with the inputs of the
+           Y = LLM(Ep, Es, Et)                (7)     LLM. For the LLM component, specific models [24–27] are se-
+=== PDF PAGE 3 ===
+                 Table 1: Comparison of Whisper and LLM-based ASR in WER/CER for low resource languages.
+
+
+                                                Lauguage
+            Model                                                                    Average WER
+                                      th               vi            ar            cy
+
+             Whisper              20.44          17.94          15.92          31.86              21.54
+
+           Whisper-finetune          17.08          16.15          12.22          18.06              15.88
+
+         LLM-based ASR          16.13          15.10          13.30          10.88              13.85
+
+
+
+lected based on the target language, as detailed in Table 3. For       guages, resulting in notably higher recognition accuracy on
+example, the Sailor model [24], which is fine-tuned specifically      Welsh compared to Whisper. As for Arabic, the performance
+for Southeast Asian languages, is utilized for Thai and Viet-        of LLM-based ASR is better than Whisper, but slightly inferior
+namese speech recognition.                                             to Whisper-finetune. This may be attributed to the Jais large
+                                                               language model’s relatively limited support for Arabic, as well
+Table 3: Configuration of two components in LLM-based ASR.        as the comparatively small amount of Arabic training data avail-
+                                                                          able.
+
+ Language   Speech Encoder   Large Language Model
+                                                                            3.3.2. Code Switching ASR
+      th                                   Sailor-7b
+      vi                                   Sailor-7b             From Table 4, it can be seen that LLM-based ASR performs
+                 Whisper                                       well in the Mandarin-English code switching task, with MER
+      ar                                     Jais-7b
+                 Encoder                                      reduced to below 8%, which is a 20% relative improvement
+     cy                                 Mixtral-7b             compared to Whisper. Despite that, the performance of LLM-
+    cn-en                           Qwen2.5-7b              based ASR is still far behind that of Whisper-finetune. This is
+                                                               because Whisper demonstrates outstanding recognition perfor-
+                                                       mance in high resource languages such as Chinese and English,
+    For Whisper-finetune, LoRA adaptation [28] is applied to       and is capable of handling Mandarin-English code-switching
+Whisper large-v3 following LoRA-Whisper [29].  In specific,        task with ease after fine-tuning. Therefore, it is a better choice
+low-rank matrices where rank r = 16 are added to the attention        to use Whisper’s fine-tuned model to handle such tasks.
+layer {Wk, Wq, Wv} and fully-connected layer Wfc in each
+transformer layer in both encoder and decoder. In the training
+stage, we fix all the parameters of Whisper and optimize the       Table 4:  Comparison of Whisper and LLM-based ASR in
+LoRA modules with AdamW [30] with a peak learning rate of       Mandarin-English code switching ASR. MER denotes mixed er-
+1e-5. The number of training epochs is set to 10. All models are        ror rate for both Chinese character and English words.
+trained with 4 NVIDIA RTX 3090 24GB GPUs. In the testing
+stage, beam search with beamsize = 5 is employed to decode               Model        CN CER EN WER MER
+the test set.
+                                                                     Whisper              7.85      35.18    10.01    For LLM-based ASR, we fix the parameters of the first 30
+layers of the Whisper encoder, while allowing the parameters of              Whisper-finetune          4.42      22.39    6.12
+the last two layers to remain trainable. As for LLM, low-rank         LLM-based ASR(Ours)       5.97      26.84    7.99
+matrices where rank r = 24 are added to the attention layer
+                                                       LLM-based ASR(Others) [14]    5.13      29.36    7.76{Wq, Wv}.  Similar to the Whisper-finetune approach, only
+the trainable parameters are optimized using AdamW [30] with
+a peak learning rate of 1e-4. The number of training epochs is
+also set to 10.  All models are trained with 2 NVIDIA A800        3.4. Ablation Study
+80GB GPUs. Beam search with beamsize = 5 is applied dur-
+ing the testing stage.                                                 In LLM-based ASR, specific LLM is chosen based on the target
+                                                                  language. To validate the effectiveness of this approach, a series
+3.3. Results and analysis                                           of experiments have been conducted on Welsh and Vietnamese
+                                                                  language.
+3.3.1. Low resource ASR
+                                                                                Specifically, the recognition performance of Welsh and
+As can be seen in Table 1, among the four low resource lan-       Vietnamese  is evaluated using four large language models:
+guages, the LLM-based ASR outperforms both Whisper and        Sailor-7b, Mixtral-7b, Llama3-8b, and Vicuna-7b. The Sailor
+Whisper-finetune in three of them (Thai, Vietnamese, and      model has been specifically fine-tuned for Southeast Asian lan-
+Welsh), with average Word Error Rate (WER) reduced by       guages, making it particularly well-suited for tasks involving
+35.7% and 12.8% compared to Whisper and Whisper-finetune,        these languages.  In contrast, Mixtral is pretrained on a sub-
+respectively.   Specifically, Whisper exhibits limited perfor-         stantial corpus of European languages, thus offering enhanced
+mance in Welsh recognition, with WER of 31.86% on the Welsh       performance for European language tasks. Experimental results
+test set, which improves to 18.06% after LoRA fine-tuning.        are shown in Table 5. It is evident that the model achieves op-
+In contrast, LLM-based ASR demonstrates significantly bet-        timal performance when the large language model is closely
+ter performance. This is due to Mixtral’s incorporation of rich        aligned with the target language, demonstrating the significance
+textual information and its strong support for European lan-        of choosing an appropriate LLM based on the target language.
+=== PDF PAGE 4 ===
+ Table 5: Ablation study of LLM-based ASR on different LLMs         [14]  F. Zhang, W. Geng, H. Huang, C. Yi, and H. Qu, “Boosting
+                                                                               code-switching ASR with mixture of experts enhanced speech-
+                                                                                conditioned LLM,” in arXiv preprint arXiv:2409.15905, 2024.
+                 Performance on different LLMs
+ Language                                                                 [15] W. Yu, C. Tang, G. Sun, X. Chen, T. Tan et al., “Connecting
+            Sailor-7b  Mixtral-7b Llama3-8b Vicuna-7b              speech encoder and large language model for ASR,” in Proc.
+    cy       11.32      10.88       11.74       11.19               ICASSP, Seoul, 2024.
+     vi       15.10      17.11       15.62       17.95            [16] X. Geng, T. Xu, K. Wei, B. Mu, H. Xue et al., “Unveiling the
+                                                                                        potential of LLM-based ASR on Chinese open-source datasets,”
+                                                                                        in arXiv preprint arXiv:2405.02132, 2024.
+                 4. Conclusion                                [17] G.Multimedia-assistedYang, Z. Ma, F. LLM-basedYu, Z. Gao,ASR,”S. Zhangin Proc.et al.,Interspeech,“MaLa-ASR:Kos
+This study presents a comparative analysis of LLM-based ASR               Island, 2024.
+and Whisper in low resource and code switching scenarios.         [18] Y. Gong, H. Luo, A. H. Liu, L. Karlinsky, and J. R. Glass, “Listen,
+Based on extensive experiments, the following key conclusions               think, and understand,” in Proc. ICLR, Vienna, 2024.
+are drawn: (1) In languages where Whisper exhibits limited per-         [19]  S. Chen, Y. Wu, C. Wang, S. Liu, D. Tompkins et al., “BEATs:
+formance, LLM-based ASR demonstrates certain advantages.            Audio pre-training with acoustic tokenizers,” in arXiv preprint
+In contrast, Whisper excels in tasks such as Mandarin-English             arXiv:2212.09058, 2022.
+code-switching ASR. (2) The performance of LLM-based ASR         [20] V. Panayotov, G. Chen, D. Povey, and S. Khudanpur, “Lib-
+model is positively correlated with the proficiency of the LLM               rispeech: An ASR corpus based on public domain audio books,”
+in the specific language being recognized. We hope that our               in Proc. ICASSP, Brisbane, 2015.
+study can facilitate the research on ASR for low resource sce-         [21] Y. Yang, Z. Song, J. Zhuo, M. Cui, J. Li et al., “Gigaspeech 2:
+narios.                                                   An evolving, large-scale and multi-domain ASR corpus for low-
+                                                                                 resource languages with automated crawling, transcription and re-
+                                                                                   finement,” in arXiv preprint arXiv:2406.11546, 2024.
+                 5. References
+                                                                             [22] R. Ardila, M. Branson, K. Davis, M. Henretty, M. Kohler et al.,
+ [1]  J. Kaplan, S. McCandlish, T. Henighan, T. B. Brown, B. Chess          “Common voice: A massively-multilingual speech corpus,” in
+      et al., “Scaling laws for neural language models,” arXiv preprint             arXiv preprint arXiv:1912.06670, 2020.
+     arXiv:2001.08361, 2020.                                                                             [23] X. Shi, Q. Feng, and L. Xie, “The ASRU 2019 Mandarin-English
+ [2]  J. Hoffmann, S. Borgeaud, A. Mensch, E. Buchatskaya, T. Cai             code-switching speech recognition challenge:  Open datasets,
+      et al., “Training compute-optimal large language models,” arXiv                tracks, methods and results,” in arXiv preprint arXiv:2007.05916,
+      preprint arXiv:2203.15556, 2022.                                         2020.
+ [3]  J. Betker, G. Goh, L. Jing, TimBrooks, J. Wang et al., “Improving         [24] L. Dou, Q. Liu, G. Zeng,  J. Guo,  J. Zhou  et  al.,  “Sailor:
+     image generation with better captions,” Computer Science, vol. 2,           Open language models for south-east asia,” in arXiv preprint
+     2023.                                                                   arXiv:2404.03608, 2024.
+ [4] M. Dehghani, J. Djolonga, B. Mustafa, P. Padlewski, J. Heek         [25] A. Q. Jiang, A. Sablayrolles, A. Roux, A. Mensch, B. Savary
+      et al., “Scaling vision transformers to 22 billion parameters,” in                et al., “Mixtral of experts,” in arXiv preprint arXiv:2401.04088,
+     Proc. ICML, Honolulu, 2023.                                             2024.
+                                                                             [26] N. Sengupta, S. K. Sahu, B. Jia, S. Katipomu, H. Li et  al., [5] A. Radford, J. W. Kim, T. Xu, G. Brockman, C. McLeavey et al.,
+                                                                                        “Jais and jais-chat:  Arabic-centric foundation and instruction-     “Robust speech recognition via large-scale weak supervision,” in
+                                                                             tuned open generative large language models,” in arXiv preprint     Proc. ICML, Honolulu, 2023.
+                                                                             arXiv:2308.16149, 2023.
+ [6] Y. Zhang, W. Han, J. Qin, Y. Wang, A. Bapna et al., “Google
+                                                                             [27] Qwen Team,  “Qwen2.5:  A  party  of  foundation  models,”
+    USM: scaling automatic speech recognition beyond 100 lan-
+                                                                        September 2024. [Online]. Available:  https://qwenlm.github.io/
+     guages,” arXiv preprint arXiv:2303.01037, 2023.
+                                                                              blog/qwen2.5/
+ [7] V. Pratap, A. Tjandra, B. Shi, P. Tomasello, A. Babu et al., “Scal-                                                                             [28] E. J. Hu, Y. Shen, P. Wallis, Z. Allen-Zhu et al., “LoRA: Low-
+     ing speech technology to 1,000+ languages,” Journal of Machine                                                                             rank adaptation of large language models,” in arXiv preprint
+     Learning Research, vol. 25, 2024.                                                                             arXiv:2106.09685, 2021.
+ [8] C. Tang, W. Yu, G. Sun, X. Chen, T. Tan et al., “SALMONN:         [29] Z. Song, J. Zhuo, Y. Yang, Z. Ma, S. Zhang et al., “Lora-whisper:
+     Towards generic hearing abilities for large language models,” in               Parameter-efficient and extensible multilingual ASR,” in Proc. In-
+     Proc. ICLR, Vienna, 2024.                                                     terspeech, Kos Island, 2024.
+ [9] Z. Ma, G. Yang, Y. Yang, Z. Gao, J. Wang et al., “An embar-         [30]  I. Loshchilov and F. Hutter, “Decoupled weight decay regulariza-
+      rassingly simple approach for LLM with strong ASR capacity,” in                tion,” in arXiv preprint arXiv:1711.05101, 2019.
+     arXiv preprint arXiv:2402.08846, 2024.
+
+[10] Y. Chu, J. Xu, X. Zhou, Q. Yang, S. Zhang et al., “Qwen-audio:
+     Advancing universal audio understanding via unified large-scale
+     audio-language models,”  in arXiv preprint arXiv:2311.07919,
+     2023.
+
+[11] Y. Chu, J. Xu, Q. Yang, H. Wei, X. Wei et al., “Qwen2-audio
+      technical report,” in arXiv preprint arXiv:2407.10759, 2024.
+
+[12] Y. Bai, J. Chen, J. Chen, W. Chen, Z. Chen et al., “Seed-ASR: Un-
+     derstanding diverse speech and contexts with LLM-based speech
+      recognition,” in arXiv preprint arXiv:2407.04675, 2024.
+
+[13] H. Xue, W. Ren, X. Geng, K. Wei, L. Li et al., “Ideal-LLM: Inte-
+      grating dual encoders and language-adapted LLM for multilingual
+      speech-to-text,” in arXiv preprint arXiv:2409.11214, 2024.

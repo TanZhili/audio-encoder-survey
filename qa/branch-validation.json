@@ -1,0 +1,27 @@
+{
+  "1360": {
+    "offline": true,
+    "node_bounds_passed": true,
+    "interactive": true
+  },
+  "390": {
+    "offline": true,
+    "node_bounds_passed": true,
+    "interactive": true
+  },
+  "graph": {
+    "models_in_ledger": 39,
+    "selectable_paths": 42,
+    "vertices": 79,
+    "model_stage_vertices": 78,
+    "edges": 81,
+    "offline_views": 52,
+    "preview_px": [
+      1980,
+      3239
+    ]
+  },
+  "errors": [],
+  "network": [],
+  "html_sha256": "f10e19314facb6a1389d8a3890fd096bed1d9a2e74a4b5337c32f4488f735842"
+}

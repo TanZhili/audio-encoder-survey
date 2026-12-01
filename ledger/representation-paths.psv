@@ -1,0 +1,38 @@
+# id|group id|combination|chains (; separates required/alternative paths)|representation / task binding
+whisper|wh|single|wave logmel segment asr-train asr-repr asr-output|input=log-Mel;repr=ASR-aligned encoder;task=transcription/translation
+whisper-large|wh|single|wave logmel segment asr-train asr-repr asr-output|input=log-Mel;repr=ASR-aligned encoder;task=transcription/translation
+af-whisper|af3|single|wave logmel segment asr-train asr-repr caption-aed sound-repr|input=log-Mel;repr=description-aware continuous audio encoder;task=speech+sound+music description
+af3|af3|single|wave logmel segment asr-train asr-repr caption-aed sound-repr llm-bridge llm understanding|repr=AF-Whisper;task=audio QA/reasoning
+ours|fire|single|wave logmel segment asr-train asr-repr llm-bridge llm ours-extensions|repr=FireRedASR2-AED encoder;task=self-research non-ASR audio skills;status=private
+q2|q12|single|wave logmel segment asr-train asr-repr llm-bridge llm understanding|repr=Whisper-v3 ASR encoder;task=ASR/sound/music understanding
+llama|llama|single|wave logmel segment asr-train asr-repr llm-bridge llm speech-dialogue|repr=Whisper-v3 ASR encoder;task=speech instruction/dialogue
+q1|q12|single|wave logmel segment asr-train asr-repr llm-bridge llm understanding|repr=Whisper-v2 ASR encoder;task=multi-task audio understanding
+sal|salmonn|AND|wave logmel segment asr-train asr-repr dual-bridge llm understanding;wave logmel segment ssl-train sound-repr dual-bridge llm understanding|repr=Whisper-v2 speech tower + BEATs sound tower;task=audio/music/speech QA
+wavllm|wavllm|AND|wave logmel segment asr-train asr-repr dual-bridge llm understanding;wave logmel segment ssl-train sound-repr dual-bridge llm understanding|repr=Whisper-v2 + WavLM-Base;task=ASR/ST/paralinguistic QA
+seed|seed|single|wave logmel segment ssl-train ssl-repr asr-adapt llm-bridge llm asr-output|repr=LUISE SSL then ASR-adapted continuous encoder;task=ASR/context SFT
+seedml|seed|single|wave logmel segment ssl-train ssl-repr asr-adapt llm-bridge llm asr-output|repr=LUISE multilingual SSL then ASR-adapted continuous encoder;task=multilingual ASR
+rw|rw|single|wave logmel segment asr-train asr-repr llm-bridge llm asr-output|repr=joint CTC+AED Conformer;task=ASR
+firered|fire|OR|wave logmel segment asr-train asr-repr llm-bridge llm asr-output;wave logmel segment asr-train asr-repr asr-output|repr=FireRedASR2-AED encoder;task=LLM ASR or AED ASR/timestamps
+wav2-base|roots|single|wave ssl-train ssl-repr asr-adapt asr-output|repr=wav2vec2 SSL then CTC adaptation;task=ASR
+wav2-large|roots|single|wave ssl-train ssl-repr|repr=wav2vec2 SSL continuous;task=representation/optional ASR FT
+slam|slam|single|wave ssl-train ssl-repr asr-adapt llm-bridge llm asr-output|repr=HuBERT XL SSL→LS960 ASR FT;task=ASR
+jphu|jphubert|OR|wave ssl-train ssl-repr llm-bridge llm asr-output;wave ssl-train ssl-repr asr-adapt llm-bridge llm asr-output|repr=Japanese HuBERT direct or CTC-adapted;task=Japanese ASR
+sv-wav|speechverse|single|wave ssl-train ssl-repr llm-bridge llm understanding|repr=WavLM Large;task=ASR/ST/SLU/PSP
+sv-rq|speechverse|single|wave ssl-train ssl-repr llm-bridge llm understanding|repr=BEST-RQ continuous;task=ASR/ST/SLU/PSP
+usm|usm|single|wave logmel segment ssl-train ssl-repr asr-adapt asr-output|repr=USM BEST-RQ/MOST then ASR adaptation;task=multilingual ASR/ST
+qwen-omni|q3|single|wave logmel segment multi-train multi-repr llm-bridge llm understanding|repr=AuT multi-task ASR/audio representation;task=audio/AV understanding
+qwen-asr|q3|single|wave logmel segment asr-train asr-repr llm-bridge llm asr-output|repr=AuT AED ASR encoder;task=multilingual/dialect ASR
+qwen30|q30|single|wave logmel segment ssl-train ssl-repr asr-adapt asr-repr llm-bridge llm asr-output|repr=BEST-RQ→AED ASR encoder;task=ASR/SFT/GRPO
+step|step|single|wave logmel segment multi-train multi-repr llm-bridge llm speech-dialogue|repr=multi-task ASR/attribute/event encoder;task=audio understanding/generation
+af2|af2|single|wave logmel segment contrast-train sound-repr llm-bridge llm understanding|repr=AF-CLAP HTS-AT semantic sound features;task=sound/music QA
+music|music|single|wave ssl-train sound-repr llm-bridge llm understanding|repr=MERT music SSL features;task=music QA/caption
+sgpt|speechgpt|single|wave ssl-train unit-repr unit-bridge llm speech-dialogue|repr=mHuBERT+k-means semantic units;task=multimodal speech unit modeling
+moshi|moshi|single|wave codec-train unit-repr unit-bridge llm speech-dialogue|repr=Mimi RVQ semantic/acoustic codec units;task=full-duplex speech
+mel|mel|single|wave logmel free-train shallow-repr encoder-free llm asr-output|repr=continuous Mel direct to LLM;task=ASR
+msp|mel|single|wave logmel free-train shallow-repr encoder-free llm understanding|repr=Mel + metadata supervision;task=diarization/paralinguistic
+card|card|AND|wave logmel free-train shallow-repr encoder-free llm understanding;wave logmel contrast-train sound-repr distil-train shallow-repr encoder-free llm understanding|repr=shallow student + CLAP teacher at training;task=audio captioning
+DOTA|direct|single|wave logmel free-train shallow-repr encoder-free free-output|repr=stacked Mel direct decoder;task=ASR
+rich|direct|single|wave dmel free-train shallow-repr encoder-free free-output|repr=dMel direct decoder;task=ASR/TTS
+ntt|direct|single|wave logmel free-train shallow-repr encoder-free free-output|repr=decoder-only Conformer with modality experts;task=ASR
+gem12|native|single|wave raw-window free-train shallow-repr encoder-free free-output|repr=raw waveform blocks direct to 12B;task=audio understanding
+ink|native|single|wave dmel free-train shallow-repr encoder-free free-output|repr=dMel direct to MoE;task=audio understanding

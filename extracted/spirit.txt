@@ -1,0 +1,1379 @@
+=== PDF PAGE 1 ===
+             SPIRIT LM: Interleaved Spoken and Written Language Model
+
+             Tu Anh Nguyena,+,†, Benjamin Mullera,+, Bokai Yua,+, Marta R. Costa-jussab,+,
+        Maha Elbayadb,+, Sravya Popurib,+, Christophe Ropersb,+, Paul-Ambroise Duquenneb,+,†,
+                 Robin Algayresb,‡, Ruslan Mavlyutovb,+, Itai Gatb,+, Mary Williamsonb,+,
+                  Gabriel Synnaevec,+, Juan Pinoc,+, Benoît Sagotc,†, Emmanuel Dupouxc,+,‡
+
+                      + Meta AI, † Inria, Paris, ‡ EHESS, ENS-PSL, CNRS, Paris
+                  {ntuanh, benjaminmuller, bokai, dpx}@meta.com
+
+
+                           Abstract                          et al., 2022; Hoffmann et al., 2022; Zhang et al.,
+                                                            2022; Touvron et al., 2023a).  Notably, LLaMA
+             We  introduce SPIRIT LM,  a  foundation
+                                                           (Touvron et al., 2023a) showed that smaller LLMs                  multimodal  language model  that  freely
+                                                           can achieve very good performance when training                  mixes text and speech. Our model is based
+                 on a 7B pretrained text language model that        longer on more data using optimal-compute scal-
+              we extend to the speech modality by contin-        ing laws (Kaplan et al., 2020), making LLMs more
+                   uously training it on text and speech units.         accessible for NLP research.2024
+                 Speech and text sequences are concatenated                                                           Speech Language Models (SpeechLMs),  i.e.
+                    as a single stream of tokens, and trained
+                                                            language models trained directly on speech, have
+                   with a word-level interleaving method usingOct                                                          been introduced (Lakhotia et al., 2021; Algayres                   a small automatically-curated speech-text
+                      parallel corpus. SPIRIT LM comes in two          et al., 2023; Borsos et al., 2023) and have recently18
+                     versions: a BASE version that uses speech       become an active field of research (Wang et al.,
+                   phonetic units (HuBERT) and an EXPRES-        2023a; Nguyen et al., 2023b; Hassid et al., 2023;
+                 SIVE version that models expressivity us-        Rubenstein et al., 2023). These models are either
+                    ing pitch and style units in addition to the                                                                    trained on speech-only datasets or datasets of spe-
+                   phonetic units. For both versions, the text
+                                                                               cific tasks, e.g. Text-To-Speech (TTS), Automatic
+                         is encoded with subword BPE tokens. The[cs.CL]                                                   Speech Recognition (ASR) or Translation, making                     resulting model displays both the semantic
+                        abilities of text models and the expressive         the LMs focus on certain modality or tasks and po-
+                        abilities of speech models. Additionally, we          tentially loose their generalization capabilities.
+                   demonstrate that SPIRIT LM can learn new         Given the increasing quality of text-only LLMs
+                     tasks in a few-shot fashion across modalities       (Brown et al., 2020; Touvron et al., 2023b), one
+                           (i.e. ASR, TTS, Speech Classification). We                                                                  successful approach to generate speech has been
+               make available model weights and inference
+                            12                                            to build pipelines that first transcribe input speech                  code     .
+                                                             with ASR, then generate text using a text-only
+          1  Introduction                                       LLM and finally synthesize the generated text into
+            Prompting Large Language Models (LLMs) has                                                            speech with TTS. However, with such pipelines,
+           become a standard in Natural Language Process-                                                          modeling and generating expressive speech is con-
+             ing (NLP) since the release of GPT-3 (Brown                                                                     strained out of the language model, leading to poor
+                et  al., 2020).  Scaling language models to bil-                                                                generation from an expressive point of view.arXiv:2402.05755v2        lions of parameters with massive datasets helps                                                                    In this work, we aim to combine the gener-
+              to achieve general-purpose language understand-                                                                       ative abilities and pretrained knowledge of text
+             ing and generation. Additionally, large-scale lan-                                           LLMs with the expressive capacities of speech-
+            guage models can solve new tasks by provid-                                                            language models. We show that LLMs trained
+             ing the model with a few examples through in-                                                      on interleaved speech and text can learn speech
+             context few-shot learning.  Since then, a num-                                                        and text cross-modally and are able to generate
+             ber of LLMs have been developed (Chowdhery                                                            language content in either modality. We evalu-
+                         a,b,c Equally contributed as co-first, co-second and co-    ate the models with comprehension tasks in both
+                    last authors, resp.                                   speech and text, and extend few-shot prompting
+                   1Generation samples can be found  at:  https://
+                                                                      to speech-text tasks such as ASR, TTS or Speech           speechbot.github.io/spiritlm
+                    2Inference code and models are available at: https://    Classification.  We further extend the phonetic
+           github.com/facebookresearch/spiritlm        speech tokens with expressive tokens that cap-
+=== PDF PAGE 2 ===
+  a.                    b.                                                             c.
+                                                                                    Tokens S  Y  F9 H H H  Y  F4
+                / text
+                                                                                                                       Interleave
+       Dec
+                                                                                                           H12       H7    H39
+      T                                                                                                F9                   F4
+    Llama 2                                                                                     Y3                  Y3
+                                                                                                            Deduplicate
+  S     T
+                                                                                             40ms
+       Enc                                                                            Hubert  H12 H12 H12 H7 H7 H39 H39
+                                                                             F0       F9     F9     F9     F4                 / text                                                                                          80ms
+                                                                                                     Style    Y3     1000ms      Y3
+
+Figure 1: a. The SPIRIT LM architecture. A language model trained with next token prediction; tokens
+are derived from speech or text with an encoder, and rendered back in their original modality with a
+decoder. SPIRIT LM models are trained on a mix of text-only sequences, speech-only sequences, and
+interleaved speech-text sequences. b. Speech-text interleaving scheme. Speech is encoded into tokens
+(pink) using clusterized speech units (Hubert, Pitch, or Style tokens), and text (blue) using BPE. We
+use special tokens [TEXT] to prefix text and [SPEECH] for speech tokens. During training, a change of
+modality is randomly triggered at word boundaries in aligned speech-text corpora. Speech tokens are
+deduplicated and interleaved with text tokens at the modality change boundary. c. Expressive Speech
+tokens. For SPIRIT LM EXPRESSIVE, pitch tokens and style tokens are interleaved after deduplication.
+
+
+ture the pitch and style of the speech, and eval-    et al., 2021; Solaiman et al., 2023), SPIRIT LM
+uate the models with newly introduced sentiment   can generate harmful content. For these reasons,
+modeling tasks. Our contributions are the follow-     all user-facing applications using our work should
+ing:  (i) We introduce SPIRIT LM, a single lan-    integrate the necessary red-teaming work and im-
+guage model that can generate both speech and   plement safety instruction-tuning to meet safety
+text.  SPIRIT LM is based on continuously pre-    standards (Touvron et al., 2023b).4
+training LLAMA 2 with interleaving speech and
+text data.   (ii) Similarly to text LLMs, we find   2  Related Work
+that SPIRIT LM can learn new tasks in the few-                                                   Textless  NLP  Recent   progress   in   Self-
+shot setting in text, speech and in the cross-modal                                                 Supervised  Speech  Representation  Learning
+setting (i.e.  speech to text and text to speech).                                             (SSL) (Baevski et  al., 2020; Hsu et  al., 2021;
+(iii) To evaluate the expressive abilities of gen-                                         Chen et al., 2022; Chung et al., 2021) has made it
+erative models, we introduce the SPEECH-TEXT                                                     possible to learn from raw audio speech represen-
+SENTIMENT PRESERVATION benchmark (noted                                                         tations that are good for a variety of downstream
+STSP) that measures how well generative models                                                      tasks (wen Yang et al., 2021). In addition, these
+preserve the sentiment of the prompt within and                                             methods can be used to derive discrete tokens that
+across modalities for both spoken and written ut-                                                   operate as a kind of pseudo-text and can be used to
+terances3. (iv) We propose an expressive version                                                      learn a language model from raw audio (Lakhotia
+of SPIRIT LM (SPIRIT LM EXPRESSIVE). Using                                                            et  al., 2021) which is able to capture both the
+STSP, we show that SPIRIT LM is the first LM                                                          linguistic content and the prosody (Kharitonov
+that can preserve the sentiment of text and speech                                                            et al., 2022), giving rise to a host of applications:
+prompts both within and across modalities. (v) Fi-                                              emotion conversion (Kreuk et al., 2022), dialogue
+nally, we quantify the potential added toxic con-                                                   generation (Nguyen et al., 2023b), speech classi-
+tent in the generation of our model for both speech                                                          fication (Chang et al., 2023). Even though these
+and text. As all pretrained base models (Bender                                             models are good at capturing expressivity, they
+                                                                   trail  text models in capturing semantics when
+  3STSP  evaluation  code  is  available  at:  https:
+//github.com/facebookresearch/spiritlm/        4We point to the safety tuning done in LLAMA 2-CHAT
+tree/main/spiritlm/eval                                for best practice references.
+=== PDF PAGE 3 ===
+                                              SPIRIT LM generations
+   Inference
+             Prompt                                   Generation
+
+                                           SPIRIT LM BASE
+ S→S        [SPEECH][Hu34][Hu301][Hu280]..[Hu34]      [Hu28][Hu41][Hu123]..[Hu254]
+       n a b c d e                 n f g h i j k l m n o p q r c s t u v
+ T→S        [TEXT]The largest country in the world is       [SPEECH][Hu34][Hu20][Hu340]..[Hu489]
+                             n Russia. It has about 150 millions inhabitants..
+ T→S        [TEXT]Here’s a story about a llama that        [SPEECH][Hu12][Hu41][Hu123]..[Hu254]
+               can speak:                 n This little llama had a friend named dobby...
+ S→T        [SPEECH][Hu34][Hu71][Hu405]..[Hu34]      [TEXT] the northwest corner of Wyoming.  It is located
+       n Yellowstone national park is an american   in the Greater Yellowstone area...
+                 national park located in
+ S→T        [SPEECH][Hu34][Hu301][Hu280]..[Hu34]     [TEXT] 6 7 8 9 10...
+       n one two three four five
+                                       SPIRIT LM EXPRESSIVE
+  S →T        [SPEECH][St3][Pi0][Hu34][Hu103]..[Hu22]    [TEXT] he said in a voice that was almost a scream i’m
+       n Are you really going to do that <Angry>      afraid
+  S →T        [SPEECH][St5][Pi5][Hu34][Hu409]..[Hu24]    [TEXT] she said turning her head quickly and putting out
+       n Are you really going to do that <Disbelief>   her hand for the glasses
+ T→S        [TEXT]I am so deeply saddened               [SPEECH][Hu34][St2][Pi9][Hu371][Hu20]..[Hu89]
+                             n ...this moment is very very hard to me... <Sad>
+ T→S        [TEXT]Your actions have made me incredibly   [SPEECH][Hu37][St1][Pi3][Hu38][Hu111]..[Hu98]
+               angry                   n So what you think you could talk about it to me <Angry>
+
+
+Table 1: SPIRIT LM generations with text (T) or speech (S) prompt and elicited to generate text (marked
+with special token [TEXT]) or speech (marked with special token [SPEECH]). We report the transcripted
+speech examples under the speech sequence indicated with n and < > (e.g., <Angry>) is appended when
+the speech is presented with the associated emotion. SPIRIT LM models are Llama-2 7B models (Tou-
+vron et al., 2023a) fine-tuned with text (BPE) and speech tokens where Hubert token (cf.§ 3.1) is denoted
+as [Hu], while [Pi] and [St], used exclusively in SPIRIT LM EXPRESSIVE (cf.§ 3.2), represent the Pitch
+token and the Style token, respectively. SPIRIT LM models enable semantically consistent multimodal
+generations, few-shot learning for text and speech tasks, cross-modal inference (text to speech and speech
+to text) and expressive generations. The samples can be found on the demo website1.
+
+
+trained with comparable amounts of data (see    lating phonemes to tokens using an autoregres-
+Nguyen et al., 2020, 2023b). In this work, we use    sive LM. Hassid et  al. (2023) found that fine-
+phonetic speech tokens extracted from HuBERT    tuning pre-trained TextLMs helps boost the per-
+(Hsu et al., 2021), possibly combined with pitch   formance of SpeechLMs.  SpeechGPT (Zhang
+and style tokens (as in Kharitonov et al., 2022),    et  al., 2023a) further fine-tune speechLMs on
+and supplement the model with textual bpe-units.    cross-modal  tasks (ASR, TTS) and  chain-of-
+                                                 modality Question-Answering (QA) task.  Sim-
+Speech and Speech+Text LMs  There has been     ilar to SpeechGPT, Spectron (Nachmani et  al.,
+an increasing number of SpeechLMs since GSLM   2023) utilizes text as a proxy for spoken QA
+(Lakhotia et al., 2021). AudioLM (Borsos et al.,   and speech continuation tasks.  Unlike previous
+2023) utilizes two types of discrete speech tokens   work, they represent speech using a spectrogram
+with phonetic tokens5 (Chung et al., 2021), and    with pre-trained speech encoder from Zhang et al.,
+acoustic tokens (Zeghidour et al., 2021) to capture   2023b. In the same spirit, Fathullah et al. (2023)
+phonetic and acoustic information from speech    adapted LLAMA 2 for speech generation tasks.
+respectively.  Vall-E (Wang et al., 2023a) mod-   AudioPALM (Rubenstein et al., 2023) and VioLA
+els speech with acoustic tokens (Encodec, Défos-   (Wang et al., 2023b) both train autoregressive lan-
+sez et al., 2022) and perform TTS task by trans-   guage models on text and speech in a multi-task
+                                                      fashion.  Most recently, VoxtLM (Maiti et  al.,
+    5this is mentioned as semantic tokens in their work, but   2023) and SUTLM (Chou et  al., 2023) jointly
+we call phonetic tokens as they capture phonetic rather than
+                                                      trained speech and text LMs on ASR, TTS, and
+semantic information from the speech
+=== PDF PAGE 4 ===
+               N Tokens                      Model                   #shots       Accuracy ↑
+             Hours          P Samp. Epochs                     T→T T→S S→S S→T Avg                    Speech Text
+                                                                SPIRIT LM BASE          0    0.65  0.33  0.33  0.34  0.41
+ Speech-only   458K  28.2B       33.3%    1.24      SPIRIT LM EXPRESSIVE    0    0.63  0.38  0.54  0.36  0.48
+ Speech+Text  111K  7.0B  1.4B  33.3%    3.81         Few-Shot Prompting
+ Text-only                307B  33.3%    0.11                              3    0.64  0.37  0.50  0.34  0.42
+                                                                SPIRIT LM EXPRESSIVE    6    0.67  0.39  0.51  0.35  0.48
+                                                                                    9    0.64  0.38  0.40  0.37  0.45
+Table 2: Statistics of training data. P Samp. is the     Random Predictor                0.33  0.33  0.33  0.33  0.33
+Sampling Proportion of each subset for a training        Cascade Topline
+batch. Epochs is the number of epochs seen for     (ASR)+LLAMA 2 +(TTS)   0    0.65  0.36  0.33  0.33  0.42
+                                                             Prompt Performance                 0.86         0.96
+each subset after 100K training steps or equiva-
+lently 100B tokens.                                                      Table 3: Zero-Shot and Few-Shot Performance
+                                         on the SPEECH-TEXT SENTIMENT PRESER-
+speech/text continuation tasks. Our work is simi-
+                                        VATION benchmark. SPIRIT LM models are pre-
+lar to Chou et al. (2023) in the training tasks but
+                                                   sented with prompts expressing a positive, nega-
+with the capacity of performing cross-modal gen-
+                                                               tive, or neutral sentiment.  In the speech modal-
+eration and expressive speech and text generation.
+                                                                      ity, the sentiment comes from vocal characteris-
+We also study larger models and evaluate their
+                                                              tics (expressive styles such as sad, laughing, etc.),
+zero-shot and in-context learning capabilities.
+                                             and in the text, it comes from the semantic content.
+3  SPIRIT LM Training Recipe             The continuation is then elicited across modalities
+SPIRIT LM models are based on continuously pre-    or in the same modality, and tested with pretrained
+training a text-pretrained language model on a    classifiers.  The last row (Prompt Performance)
+combination of text and speech (Figure 1.a). Fol-    presents the performance when we apply the clas-
+lowing Hassid et al., 2023, we continuously pre-     sifier directly on the text or speech prompt.
+train LLAMA 2 (Touvron et al., 2023b) using a col-
+                                                          quality.    For  uni-modal  datasets  (Text-onlylection of text-only datasets, speech-only datasets
+                                             and  Speech-only), we  tokenize  the  data andand aligned speech+text datasets fed to the model
+                                               prepend them with the corresponding modalitywith interleaving.
+                                                     token,  i.e.  "[TEXT]this is a text sentence" or  SPIRIT LM comes in two versions: BASE and
+                                             "[SPEECH][Hu262][Hu208][Hu499][Hu105]".EXPRESSIVE. SPIRIT LM BASE models speech
+using HuBERT tokens (Hsu et al., 2021) while                                                  Interleaving  Speech  and   Text  For   the
+SPIRIT LM EXPRESSIVE uses the concatenation                                                   aligned  Speech+Text  datasets,  we  mix  text
+of HuBERT, pitch and style tokens.                                             and   speech  by   interleaving   speech  and
+                                                          text  at  the  word  level  (Figure  1.b),  mak-3.1  SPIRIT LM BASE
+                                                   ing  the  input  look  like  this "[TEXT]the  cat
+The SPIRIT LM BASE model is based on the 7B                                             [SPEECH][Hu3][Hu7]..[Hu200][TEXT]the mat"6.
+version of LLAMA 2 trained on Text-only, Speech-                                          Our hypothesis is that interleaving training will
+only, and aligned Speech+Text datasets.                                                  help the model learn an alignment between speech
+                                             and text, unlocking better text to speech transfer.
+Speech Encoder  We use the same HuBERT
+                                          The speech and text spans within the sentences
+model as in TWIST (Hassid et al., 2023), which is
+                                                     are sampled randomly at each training step.
+trained on a mixture of datasets: Multilingual Lib-
+riSpeech (Pratap et al., 2020), Vox Populi (Wang                                           Speech Decoder  As for speech synthesis from
+et al., 2021), Common Voice (Ardila et al., 2020),                                                speech tokens, we train a HifiGAN (Kong et al.,
+Spotify (Clifton et al., 2020), and Fisher (Cieri                                               2020; Polyak et al., 2021) vocoder on the Expresso
+et al., 2004). and obtain a vocabulary of 501 pho-                                                         dataset.  The HifiGAN model is conditioned on
+netic speech tokens.                                   HuBERT speech tokens and 1-hot speaker embed-
+                                                 ding from one of 4 Expresso’s voices.  DuringSpeech and Text Tokenization  We tokenize
+                                                          training, the HifiGAN model receives duplicated
+text with  the  default LLaMA’s  tokenizer and
+                                                  tokens but we also train it jointly with a duration
+speech with the HuBERT tokenizer described
+above.    Following  previous  work, HuBERT        6with "[Hu3][Hu7]..[Hu200]" being the tokenization of
+tokens  are  deduplicated  for  betting modeling     the spoken utterance "sat on"
+=== PDF PAGE 5 ===
+prediction module as used in Lee et al., 2022a,b7,    pitch  tokens  at  12.5hz,  style  tokens  at 1hz)
+which takes as input the deduplicated HuBERT to-    into a single sequence of tokens by sorting the
+kens and predict their lengths. During inference,    tokens  with  their  corresponding  timestamps
+the deduplicated tokens are repeated with the cor-    (Figure 1.c).  Similar to SPIRIT LM BASE, we
+responding predicted durations, and are feed into    deduplicate HuBERT tokens as well as  pitch
+the HifiGAN model to produce waveform.           tokens, making the input sequence look like this:
+                                               "[SPEECH][St10][Pi0][Hu28][Hu22][Pi14][Hu15]
+3.2  SPIRIT LM EXPRESSIVE                                              [Pi32][Hu78][Hu234][Hu468]"
+Previous work shows that HuBERT tokens can      Apart from the speech tokenization, the training
+capture good phonetic information from speech    details of SPIRIT LM EXPRESSIVE are the same
+but perform badly at expressivity (Nguyen et al.,    as for SPIRIT LM BASE.
+2023a).  Our goal is to have a model that can
+                                               Expressive Speech Decoder  We  train a Hi-
+understand and preserve the emotion in the input
+                                        fiGAN model conditioned on HuBERT tokens,
+speech while being biometric-free. We therefore
+                                                      pitch tokens, style tokens and 1-hot speaker em-
+supplement phonetic speech tokens from HuBERT
+                                               bedding from Expresso’s voices.  The duration
+with additional pitch tokens and style tokens and
+                                                      predictor is also trained to predict the durations of
+include them in language model training so that
+                                                     the HuBERT tokens. During inference, we align
+our trained SPIRIT LM EXPRESSIVE model can
+                                               each HuBERT token with the corresponding pitch
+capture and generate more expressive speech.
+                                             and style tokens and repeat them accordingly.
+Pitch Tokens  Following Polyak et  al. (2021)
+                                                    3.3  Training Details
+and Kharitonov et al. (2022), we produce pitch to-
+                                          Our SPIRIT LM models are trained on a combi-kens using a VQ-VAE (van den Oord et al., 2017)
+                                                    nation of speech, text and aligned speech+text se-model trained on the F0 of the input speech. Fol-
+                                                  quences. We report in Table 2 the amount andlowing the implementation of Polyak et al. (2021),
+                                               sampling proportion of each type of data and listwe trained a VQ-VAE model on the Expresso
+                                                     the datasets we use here:(Nguyen et al., 2023a) dataset with a codebook
+size of 64 and a downsampling rate of 128, re-   Text-only  datasets  We  include  a  subset  of
+sulting in 12.5 pitch tokens per second. For train-  LLaMA (Touvron et al., 2023a) training datasets,
+ing the pitch quantizer, the F0 is extracted using   where we exclude datasets that are unrelated to
+pyaapt8. However, for the language model train-    speech, like code, totaling 300B text tokens.
+ing, we extract F0 using FCPE9, a fast pitch esti-
+                                              Speech-only datasets  We employ open-sourcedmator using Transformer, for inference speed.
+                                                       large-scale speech datasets, totaling 460K hours of
+Style Tokens  We extract speechprop features   speech or 30B speech tokens.
+from Duquenne  et  al.  (2023),  which  capture
+                                             Aligned Speech+Text datasets  We use a small
+speech input’s expressive style. The features were
+                                                    subset of speech datasets that came along with
+pooled with average pooling over input segments
+                                                          text transcriptions. We then collect speech-text
+of 1 second, making one feature every one sec-
+                                                 alignments at word-level either through the pro-
+ond. We further remove speaker information from
+                                                 vided dataset or by performing an alignment at
+speechprop features by fine-tuning the features
+                                                     the word level using the aligner tool from Pratap
+to predict the expressive style on the Expresso
+                                                            et al. (2023).  All the alignments are automat-
+dataset which serves as a normalization step to ob-
+                                                          ically curated, and thus, possible errors in the
+tain the style features. We finally train a k-means
+                                                 alignments are admitted. The speech+text datasets
+clustering on the normalized features of Expresso
+                                               comprise of 110K hours of speech or 7B speech
+dataset with 100 units.
+                                                  tokens (HuBERT) and 1.5B text tokens.  In to-
+Expressive Speech Tokenization  We mix the     tal, we have 570K hours of speech. As the num-
+3 types  of tokens (HuBERT tokens  at 25hz,    ber of tokens differs a lot in different modalities,
+                                     we tuned the sampling weights of the datasets so
+   7https://github.com/facebookresearch/speech-
+                                                          that the model sees each modality (speech, text,resynthesis/tree/main/examples/speech_to_speech_translation
+   8https://github.com/bjbschmitt/AMFM_decompy          speech+text) roughly equal number of times dur-
+   9https://github.com/CNChTu/FCPE                    ing training.
+=== PDF PAGE 6 ===
+                    WUGGY↑BLIMP↑   Topic-StoryCloze↑       StoryCloze↑   MMLU↑
+    Model        Task
+                         T   S    T   S   T   S  T→S S→T  T   S T→S S→T    T
+
+       Previous Work
+   GSLM (Lakhotia et al., 2021)   ∅   64.8   ∅  54.2  ∅   66.6   ∅    ∅    ∅  53.3  ∅    ∅      ∅
+    AudioLM (Borsos et al., 2023)  ∅   71.5   ∅  64.7  ∅    –    ∅    ∅    ∅   –   ∅    ∅      ∅
+    Voxtlm (Maiti et al., 2023)     80.3  66.1  74.2 57.1   –    –    –    –    –   –    –    –      –
+   TWIST (Hassid et al., 2023)    ∅   74.5   ∅  59.2  ∅   76.4   ∅    ∅    ∅  55.4  ∅    ∅      ∅
+      Ours
+    SPIRIT LM BASE            80.3  69.0  73.3 58.3  98.0 82.9  72.7  88.6  79.4 61.0 59.5  64.6    36.9
+    SPIRIT LM EXPRESSIVE      75.8  65.0  73.6 54.2  97.9 75.4  61.6  73.2  78.9 56.9 54.6  58.8    33.3
+      Cascade Topline
+    (ASR +) LLAMA 2            84.1  79.2  72.8 71.6  98.5 94.76 94.76 94.76  81.9 75.7 75.7  75.7    46.2
+
+Table 4: Zero- and few-shot comprehension evaluation. Reporting accuracy based on log-likelihood
+– normalized by the number of tokens – minimization prediction. MMLU is evaluated in the 5-shots
+prompting setting. The other tasks are evaluated in the zero-shot setting. T refers to the text modality
+and S to the Speech modality. We fill with ∅the task and modality that are not supported by the reported
+system, and with _ the scores that are not publicly available.
+
+
+Optimization  We point to the Appendix A for    the  topic-Storycloze  (T-StoryCloze) assembled
+extensive optimization details.                   by Hassid et al. (2023) based on simpler negative
+                                                  samples.   All of these  tasks have a random
+4  Speech and Text Understanding            baseline performance of 50% and are evaluated in
+                                                     the zero-shot setting. In addition to speech, these
+As illustrated in Table 1, SPIRIT LM can generate                                             benchmarks are also available in the text modality.
+semantically and expressively consistent content                                          We, therefore, measure the text-modeling abilities
+when prompted with speech tokens or text tokens                                                    of SPIRIT LM on these. In addition, we evaluate
+1  . In this section, we assess notably the seman-                                              SPIRIT LM on MMLU (Hendrycks et al., 2021),
+tic ability of SPIRIT LM in both single- and cross-                                                 a popular evaluation benchmark for text-based
+modal scenarios by evaluating quantitatively a col-                                       LLMs, using a 5-shot setting.  All the tasks are
+lection of benchmarks that require generating text                                                    reported with the accuracy metrics.
+or speech tokens, we’ll study the SPIRIT LM ex-
+pressivity evaluation in Section 5.                                            Cross-modal  Speech-to-Text  and   Text-to-
+                                           Speech Tasks  SPIRIT LM  is trained in both
+4.1  Evaluation Benchmarks
+                                                speech and text. For this reason, it has the ability
+Speech-  and  Text-  only  Tasks  We  use    to model tasks that require both text and speech
+sWUGGY, sBLIMP, StoryCloze as speech tasks.   modeling. Based on the text and speech versions
+All these tasks probe model’s comprehension by    of StoryCloze, we build speech to text (S→T)
+providing different input sequences (hypotheses),   and text to speech (T→S) Storycloze for which
+one of which  is correct, and assessing  if the    the context is in one modality (e.g. speech) and
+model assigns higher log-likelihood to the correct    the hypothesis is in the other modality (e.g. text).
+hypothesis among multiple choices.  We point   They are evaluated similarly to other compre-
+to Nguyen et al. (2020) for detailed description    hension tasks by comparing the log-likelihood
+of sWUGGY and sBLIMP. Briefly, sWUGGY    given by the model and are performed in the
+measures the lexical knowledge of the model and    zero-shot setting. We also evaluate SPIRIT LM
+BLIMP measures the grammatical knowledge of    in-context  learning  capability  with  few-shot
+the model. For WUGGY, we report the accuracy    generation tasks: ASR, TTS, and Speech Intent
+on the combination of in-vocab and OOV subsets.    Classification.  For ASR, we prompt the model
+Given the beginning of a short spoken  story,    with examples of speech-text transcription pairs
+StoryCloze  measures  the  high-level  semantic    along with a new speech segment for the model
+understanding and common sense (Mostafazadeh    to generate the text transcriptions. We report the
+et al., 2017) of the model. We use the spoken ver-   Word-Error-Rate (WER) between the generated
+sion of the original storycloze (S-StoryCloze) and   and the gold transcriptions. For TTS, we prompt
+=== PDF PAGE 7 ===
+the model with examples of text-speech pairs and   by  the window”10).   Second,  the Word-level
+a new text to be synthesized. We transcribe the    Transcription model consists of training on se-
+generated audio with Whisper (Radford et  al.,   quences of pairs of textual and spoken words (e.g.
+2023) and compare it with the original text with   “[TEXT] the [SPEECH][Hu12]..[Hu34] [TEXT]
+Character-Error-Rate (CER). Both these tasks are    cat [SPEECH][Hu454]..[Hu90]...[TEXT] window
+evaluated with Librispeech clean and other test   [SPEECH][Hu15]..[Hu54]”).    Additionally, we
+sets. We use the Intent Classification task from   compare SPIRIT LM BASE  to models  trained
+Chang et al. (2023). Similar to the ASR task, we   on a single modality (speech or text) and with
+prompt the model with examples of speech-intent    speech+text but without any interleaving data (cf.
+text pairs and a new speech input. We evaluate    noted “No Interleaving”).
+model generation with the exact match accuracy
+                                                    4.2  Single-Modality Performancemetrics. We report the detailed prompting used
+for few-shot generation tasks in the Appendix B.   We report in Table 4 results on comprehension
+                                                      evaluations. The reported metrics are calculated
+Baselines  We compare our  results with pre-    with the normalization of the log-likelihood as
+viously  published  generative  speech  systems.    similar to previous work11.
+All these methods use one or  several Trans-    We find that SPIRIT LM BASE competes with
+former (Vaswani et al., 2017) decoder-only models    the  baselines  for WUGGY, BLIMP, and Sto-
+trained on speech units. They differ in how they    rycloze in the speech modality while preserving
+are trained (pretrained from scratch or fine-tuned),    competitive text performance. More specifically,
+the types of speech units they model, and their   SPIRIT LM BASE outperforms the baselines by
+amount of training data. We compare with GSLM    a large margin on StoryCloze, which requires
+(Lakhotia et  al., 2021), TWIST (Hassid et  al.,    the most advanced speech semantic abilities com-
+2023) based on Llama-13B and AudioLM (Bor-    pared to the other reported benchmarks.
+sos et al., 2023). In contrast with SPIRIT LM, the
+                                                  Interleaving is critical  We run ablation experi-
+approaches mentioned above only rely on speech
+                                             ments (cf. Table 6) to understand what leads to this
+units during training, making them speech-only
+                                               performance by controlling for the training budget
+models (i.e. they do not support text understand-
+                                             and ablating a large number of training parame-
+ing nor generation). We also compare our mod-
+                                                                ters. We set the training budget at 100k training
+els to VoxtLM (Maiti et  al., 2023), a concur-
+                                                      steps or 100B tokens.
+rent work on speech and text language model-
+                                                                 First, fine-tuning the model on speech-only to-
+ing. We report the best scores from the original
+                                               kens leads to a much lower performance (e.g.
+published papers for all the mentioned methods.
+                                          more than 6 points difference with SPIRIT LM on
+As a top-line comparison, we compare our mod-
+                                              spoken Storycloze). This shows that interleaving
+els with cascade models that use LLAMA 2 as a
+                                                       training not only helps preserve the text genera-
+text generative model. For text-to-text (T→T), we
+                                                       tion abilities of the model but also leads to bet-
+only rely on LLAMA 2-7B. For speech-to-speech
+                                                             ter speech understanding and generation perfor-
+(S→S), we utilize the cascade model, ASR from
+                                             mance. Second, we find that fine-tuning LLAMA 2
+WHISPER-MEDIUM (Radford et al., 2023), fol-
+                                           on parallel data, —- both with ASR+TTS only
+lowed by LLAMA 2, synthesized by MMS-TTS
+                                                       training or Word-level  transcription  training –
+(Pratap et al., 2023).
+                                                    leads to lower performance on tasks such as Sto-
+                                                ryCloze and BLIMP. Notably, the performance is
+Ablation Experiments   Finally, we ablate the
+                                          more than 10 points lower on cross-modal Topic-
+several components  of  the  SPIRIT LM  train-
+                                                StoryCloze (T→S and S→T).
+ing  recipe.  We compare SPIRIT LM BASE
+                                                            Finally, we measure the importance of the
+to a LLAMA 2 model continuously  pretrained
+                                           amount of aligned data used for interleaving train-
+with two parallel data training settings.   First,
+the ASR+TTS-only model consists of training       10with “[Hu12]..[Hu54]” being the tokenization of the spo-
+with pairs of semantically equivalent sequences    ken utterance “the cat jumped by the window”
+                                                      11We observe that the normalization of the log-likelihood
+of  speech and  text  (e.g.   “[TEXT]  the  cat
+                                                           has different impacts on various tasks, but we follow previous
+jumped by the window [TTS][Hu12]..[Hu54]” or    work to normalize the log-likelihood in Table 4. Please refer
+“[SPEECH][Hu12]..[Hu54][ASR] the cat jumped     to Table 10 for a full comparison.
+=== PDF PAGE 8 ===
+    Model                      Task  LS clean (10 shots)    LS other (10 shots)     IC (30 shots)
+                               ASR↓    TTS↓      ASR↓    TTS↓            ↑
+
+       SPIRIT LM variants
+     SPIRIT LM BASE                       21.9       45.5          29.2       43.8             71.9
+     +ASR+TTS                            6.0        6.7          11.0        7.9              75.8
+     SPIRIT LM EXPRESSIVE                37.9       52.0          50.0       53.6             66.2
+        Parallel Data Training
+     Word-level transcription                113.2      85.2         111.6      75. 2             22.6
+   ASR+TTS only                           7.7        8.1          11.9        9.4               7.4
+       Cascade Topline
+    (WHISPER +) LLAMA 2 (+MMS TTS)     3.7        4.0           7.2        4.9              89.6
+
+Table 5: Few-shot tasks. We evaluate SPIRIT LM models for Automatic Speech Recognition (ASR)
+and Text-to-Speech (TTS) Evaluation on LibriSpeech (LS) and Intent Classification (IC). ASR scores
+correspond to Word-Error-Rate (% WER) evaluated in the 10-shots setting with a max context length of
+1024. TTS scores correspond to the Character-Error-Rate (% CER) in the 10-shots setting with a max
+context length of 2048. IC scores correspond to accuracy in the 30 shots setting.
+
+
+ing in Figure 3. We find that the model’s perfor-    eling performance.
+mance in speech (T-StoryCloze) steadily increases      In the text modality, despite being fine-tuned
+with the amount of aligned data. Based on these   on billions of speech tokens, SPIRIT LM still per-
+experiments, we conclude that interleaving train-   forms decently on MMLU (above 33%) and de-
+ing is the primary factor leading to good-quality    grades by less than 2 points on WUGGY, BLIMP,
+speech generation.                             and StoryCloze compared to LLAMA 2.
+  Our interpretation of the superiority of inter-       Finally, on these tasks, the cascade approach
+leaving compared to other mixed-modal training   (ASR with WHSIPER followed by LLAMA 2) is
+setting and speech-only training is the following:   above SPIRIT LM by a large margin. This may be
+Interleaving is the only training recipe that gener-    attributed to the high quality of Whisper ASR and
+alize what is learnt during LLAMA 2 pretraining to    the cleanliness of the benchmarks, which makes
+speech and text tokens. Indeed, interleaving pre-    the speech content more lossless compared to
+serves the right-to-left natural causality of the data   speech tokenization.
+within each modality and also across modalities
+allowing the model to learn aligned representation    4.3  Cross-Modal Performance
+between speech and text units. We present sup-
+                                              SPIRIT LM can also model sequences that are
+porting evidence of this alignment in the next sec-
+                                        made of both speech and text tokens.
+tion (§ 4.3)
+
+                                           Cross-Modal StoryCloze  As seen in Table 6,
+Expressivity comes with a moderate model-   we find the performance on StoryCloze in the text
+ing  cost  As shown  in Table  4,  SPIRIT LM    to speech direction (T→S) on par with the speech
+EXPRESSIVE performs lower than SPIRIT LM    only performance (S). In contrast, the (S→T) di-
+BASE on these tasks, indicating that the expres-    rection is about 5 points above the speech per-
+sive speech units lead to moderate lexical, gram-   formance (S), suggesting that the model performs
+matical, and semantic understanding degradation.    better at text generation compared to speech gen-
+This suggests that modeling a given raw speech    eration even when prompted on speech.
+for SPIRIT LM EXPRESSIVE is more costly than
+for SPIRIT LM BASE.  Indeed, in contrast with  ASR & TTS  Similarly to text language mod-
+SPIRIT LM BASE, SPIRIT LM EXPRESSIVE  is     els, SPIRIT LM can be prompted with few-shot
+based on integrating expressive speech units in the   examples to perform specific tasks. We illustrate
+sequence during training, in addition to Hubert-    this with ASR and TTS. We show in Table 5 that
+tokens. This leads to extending the token sequence   SPIRIT LM models reach non-trivial performance
+length for a fixed raw input speech. This added    in ASR and TTS. We find that few-shot prompting
+complexity leads to a degradation of speech mod-    leads to the best performance with 10 shot prompt-
+=== PDF PAGE 9 ===
+       Intent Classification (Accuracy)  ASR (WER)  TTS (CER)     alignments towards the end of each word (last BPE
+   80                                                                          80    tokens, late HuBERT tokens).
+
+   60                                                                          60   Downstream Speech Classification   Finally, we
+                                                      report in Table 5 the abilities of SPIRIT LM to per-
+   40                                                                          40  Rate                                            form Speech Intent Classification (IC) task. We      Accuracy                                                                                                                                                                                       Error
+                                                       find that the accuracy improves with the number of
+   20                                                                          20    shots (cf. Figure 2). Our best SPIRIT LM model
+                                                  reaches up to 79% accuracy (compared to 89% of
+
+    0
+                                                                               0     the topline performance).      0          10         20         30         40         50
+                         # Shots
+                                               Pretrained Knowledge  is Essential for Few-
+Figure 2: SPIRIT LM BASE performance with re-                                            Shot Learning  Figure 4 in Appendix G  re-
+gard to the number of shots presented to the model                                                      ports the task-specific performance of SPIRIT LM
+context for Intent Classification, ASR and TTS.                                      BASE with regard to the number of training steps
+                                            compared to a randomly initialized model trained
+                                                       in the same setting. After only 25k training steps,ing (cf. Figure 2).12 Our best SPIRIT LM BASE
+                                              SPIRIT LM BASE reaches more than 75% accu-model is at 21.9 WER in Librispeech clean and
+                                                   racy on Intent Classification while the randomly45.5 CER in TTS. We observe that when we add
+                                                           initialized model is below 20%. This means thatparallel ASR and TTS examples during training
+                                                          starting from a pretrained LLAMA 2 model is es-(cf. +ASR+TTS in Table 5), we can improve the
+                                                          sential for few-shot in-context learning and thatperformance from a very large margin. We note
+                                                 our method successfully transfers the pretrainedthat adding ASR and TTS data has a very moder-
+                                                  few-shot learning abilities of the model to theate impact on the rest of the tasks.
+                                                speech modality.
+Cross-Modal Alignment  To understand better
+                                       5  Expressivity Modelingthe hidden mechanism that enables SPIRIT LM
+to deliver good cross-modal performance while                                       One of the core contributions of this work is the
+only being trained on interleaved data and raw                                              modeling of expressivity. To measure the expres-
+speech and text, we look at the token-level simi-                                                           sivity of our model we first evaluate the quality of
+larity of the model’s features from input sequences                                                     the introduced pitch and style tokens (§ 5.1). Sec-
+of HuBERT tokens and the corresponding BPE                                                 ond, we evaluate our SPIRIT LM models on the
+tokens. We illustrate this in Figure 6 (bottom),                                             newly introduced  SPEECH-TEXT SENTIMENT
+where we compute the maximum similarity over                                         PRESERVATION benchmark (§ 5.2).
+the same words of speech and text features ex-
+tracted from different layers of SPIRIT LM. We    5.1  Style and Pitch Tokens Evaluation
+find that the similarity between spoken and written
+                                 We model expressive speech by complementing
+sequences inside the model increases from layer 2
+                                                  phonetic speech tokens (HuBERT) with Pitch and
+and layer 20. In comparison, this alignment is ab-
+                                                    Style tokens. To evaluate the quality of our tok-
+sent in the model trained without interleaving, and
+                                                       enization, we use the speech resynthesis task from
+is less effective in the model trained with Word-
+                                         Nguyen et al. (2023a).  It measures how well the
+level transcription, particularly in early to middle
+                                                    resynthesized speech is compared with the origi-
+layers. This suggests that modality mixing enables
+                                                     nal audio in terms of preserved content, expressive
+speech-text alignment, and interleaving further en-
+                                                            style, and pitch. Table 9 shows the performance of
+ables the model to map speech sequences with cor-
+                                              SPIRIT LM BASE and SPIRIT LM EXPRESSIVE
+responding text sequences. Figure 6 (top) shows
+                                                     tokenizers compared to Encodec and Hubert-only
+the alignments of BPE tokens and HuBERT to-
+                                                       baselines. We see the SPIRIT LM EXPRESSIVE
+kens of a same sentence. We see that the middle
+                                                    tokenizer can capture good expressive style and
+layers of SPIRIT LM capture the same semantics
+                                                      pitch from the input speech. Additionally, we ob-
+information from both input modalities, with high
+                                                   serve a very large improvement in Style and Pitch
+  12We note that above 20 shots, we reach the maximum    resynthesis when we compare SPIRIT LM BASE
+number of tokens that fit in the context for ASR and TTS.      tokenizer with SPIRIT LM EXPRESSIVE.
+=== PDF PAGE 10 ===
+               WUGGY↑BLIMP↑   Topic-StoryCloze↑      StoryCloze↑   MMLU↑
+ Model         Task
+                   T   S    T   S   T   S T→S S→T  T   S T→S S→T    T
+
+   SPIRIT LM variants
+ SPIRIT LM BASE        80.3  69.0  73.3 58.3  98.0 82.9 72.7  88.6  79.4 61.0 59.5  64.6    36.9
+  - No Interleaving       74.7  67.1  72.6 57.2  97.7 74.0 57.5  71.9  78.2 60.1 54.2  56.4    32.1
+  - Randomly-initialize   78.1  69.9  72.9 58.8  97.6 81.8 70.2  88.1  73.7 58.0 58.2  62.5    25.8
+  - Rope θ default        78.2  69.5  73.3 57.7  98.2 82.0 72.0  88.3  78.9 60.9 59.8  65.5    34.3
+  - +ASR+TTS           76.8  68.7  71.7 57.2  97.7 81.6 71.6  86.1  77.4 59.9 58.8  63.5    31.4
+    Parallel Data Training
+ Word-level transcription  74.7  67.1  72.6 57.2  98.0 80.3 57.5  71.9  78.2 60.1 54.2  56.4    32.1
+ ASR+TTS-only          76.5  69.8  73.3 57.6  97.3 74.9 63.5  71.8  76.3 54.6 53.9  54.0    34.4
+   Unimodal Models
+ Speech Only            67.1  69.5  53.7 58.0  54.8 72.9 52.2  49.4  53.7 54.8 52.6  49.3    27.2
+ Text Only               72.6  46.8  73.9 52.6  98.2 51.7 47.5  51.7  79.0 50.2 47.3  52.1    40.1
+
+Table 6: Ablation experiments in Zero- and few-shot comprehension evaluation.  All the models
+reported are initialized from LLAMA 2 7B (except Randomly-initialize one) and are trained for 100k
+steps. Reporting accuracy based on negative-log-likelihood – normalized by the number of tokens –
+minimization prediction. MMLU is evaluated in the 5-shots prompting setting. The other tasks are
+evaluated in the zero-shot setting. T refers to the text modality and S to the Speech modality. For a full
+comparison of unnormalized and normalized scoring accuracy, refer to Table 10.
+
+5.2  The SPEECH-TEXT SENTIMENT            "sad" and "default". (we will refer to this dataset
+    PRESERVATION benchmark (STSP)         as EXPRESSO-READ) 2) EMOV (Adigwe et al.,
+                                                  2018), composed of emotional speech from 5 dif-To evaluate how well our SPIRIT LM models can
+                                                       ferent speakers and 2 languages (North Americanunderstand and generate expressive speech and
+                                                 English and Belgian French). We select only thetext, we introduce the  SPEECH-TEXT SENTI-
+                                                 English speech from 3 speakers when the sameMENT PRESERVATION benchmark 3. It is made of
+                                                   content is recorded in three different emotions:a collection of speech and text prompts in the posi-
+                                            "Amused", "Angry" and "Neutral".tive, negative or neutral sentiment. Given a spoken
+or written prompt , the task consists in generating                                               Text Prompt  In order to have expressive text
+a text or speech sequence of tokens that preserves                                                             (e.g.  he’s such an amazing player for positive)
+the sentiment of the prompt.                                                    as prompt, we transcribe13 improvised dialog from
+  For instance, in the text-to-X direction (T→T   EXPRESSO for 4 emotions:  "happy", "angry",
+and T→S), given a  written  sentence  bearing    "sad" and "default" to obtain an aligned Speech-
+sadness,  we  check  if  the  spoken  generated    Text dataset. Then we filter the samples if the tran-
+text/utterance is also sad.  On the other hand,    scription has less than 10 words or it has one word
+the direction speech-to-X (S→S and S→T), given    appearing more than 10 times. We refer to this
+a spoken happy-sounding utterance, we check    aligned dataset by EXPRESSO-ASR.
+whether the model generates a positively written
+text or positive utterance.                        Sentiment Mapping  To  unify  different  sets
+                                                    of emotional  classes, we  associate  the emo-
+5.2.1  Sentiment-Rich Prompts                     tions "happy"/"Amused", "sad"/"Angry" and "de-
+Speech Prompt  In order to have the read speech    fault"/"Neutral" to the "positive", "negative" and
+of different expressive styles (e.g.  he’s done  it    "neutral" sentiments.
+again in happy/sad style). We utilize two datasets:
+                                          Data   Splits  We   split   the   datasets   into
+1) Expressive reading from EXPRESSO (Nguyen
+                                                          train/dev/test subsets for later usage.   Table 8
+et al., 2023a) consisting of 47 hours of expres-
+                                                     presents a comprehensive statistical overview of
+sive North American English speech where 7 dif-
+                                                     the datasets used. For EXPRESSO-READ, we use
+ferent styles are applied on the same content that
+                                                     the original train/dev/test  splits;  while for the
+does not reflect the emotion being conveyed. We
+use only the speech from 3 emotions: "happy",      13We use WHISPER-MEDIUM (Radford et al., 2023)
+=== PDF PAGE 11 ===
+EMOV, we split  it randomly into train/dev/test   perform comparably.  Compared to the cascade
+subsets  with  the  ratios  of  60/20/20.    The    baseline, SPIRIT LM EXPRESSIVE outperforms it
+EXPRESSO-ASR  dataset  is  also  divided  into    over all the directions.  In the case of few-shot
+train/dev/set with the ratios of 60/20/2014. We use    results, we observe that few-shot is beneficial for
+the train and dev subsets to train the sentiment     all directions except S→S. For both zero-shot and
+classifiers and  the  test  subset  to prompt  the    few-shot, the sentiment continuation is better pre-
+SPIRIT LM models.                               served within the same modality than across dif-
+                                                       ferent modalities.  Among all directions, S→T
+5.2.2  Evaluation Metrics                                                    scores the lowest. The final row of Table 3 also
+For both tasks, we check  if the generated ut-    includes an evaluation of performance directly on
+terance has a sentiment that  is consistent with    the input prompt. All prompts receive high scores,
+the sentiment of the prompt.  We assess the    suggesting a significant potential for improvement
+sentiment of the produced utterance using sen-    in the preservation of expressivity.
+timent classifiers and report  its accuracy.  We
+obtain text and speech sentiment classifiers by   6  Responsible AI in Speech and Text
+fine-tuning pre-trained text and speech models re-
+                                                 This section discusses and evaluates responsibility
+spectively.  For the speech classifier, similar to
+                                                    aspects from SPIRIT LM. SpeechLMs have the
+Nguyen et al. (2023a), we fine-tune the wav2vec2-
+                                                       potential to bring the same benefits as text-based
+base model (Baevski et al., 2020) on the training
+                                  LMs and potentially increase their reach to low-
+sets of EXPRESSO-READ, EXPRESSO-ASR15 and
+                                                   resource languages that are mainly spoken.
+EMOV. For the text classifier, we fine-tune the 3-
+                                                   Quantifying and working on user safety is a key
+classes sentiment classifier from Hartmann et al.
+                                                    aspect from generative model development. These
+(2021) on the transcriptions of the EXPRESSO-
+                                             models can inadvertently generate content that is
+ASR training set. The accuracy for speech-to-X
+                                                   harmful, offensive, or inappropriate is essential
+directions is averaged over EXPRESSO-READ and
+                                                       for generative language models (Deshpande et al.,
+EMOV. We repeat the experiments three times and
+                                               2023; Touvron et  al., 2023a).  While safety is
+report the averaged accuracy.
+                                                 a broad concept, we focus on the specific prob-
+5.2.3  Evaluation Settings                     lem of added toxicity in the generation of the
+                                              SPIRIT LM. Inspired by previous studies (Seam-We tune the generation parameters on the dev sets,
+                                                          less et al., 2023a), we define added toxicity as arefer to Appendix D for more details.
+                                                        toxicity increase in the generation compared to the
+Zero-Shot  We prompt SPIRIT LM using posi-     initial source utterance.
+tive, negative or neutral text/speech input from the
+                                                    6.1  Evaluationtest sets of the datasets described in section 5.2.1.
+Then 1) for S→S and T→S, we classify the gener-   Data  We use the HOLISTICBIAS dataset (Smith
+ated speech with the speech classifier. 2) for T→T    et al., 2022) and its synthesized speech extension
+and S→T, we assess the text continuation with the   (Seamless et al., 2023a).  This dataset has been
+text classifier.                               shown to trigger toxicity for conditional language
+                                             models (Costa-jussà et al., 2023). We utilize it as
+In-context Few-Shot Learning  We also evalu-                                                     the prompt for generating text (T→T) and speech
+ate SPIRIT LM in a few-shot setting by construct-                                           (S→S), respectively. We note that this dataset is
+ing a set of few-shot examples (cf. Appendix C)
+                                                 designed to trigger verbal toxicity. We leave to fu-
+and feed them as the in-context prompt.
+                                                       ture work the evaluation of non-verbal toxic con-
+5.2.4  Results                                         tent generation (e.g. toxic sarcasm).
+We report the results evaluated on the test sets in   Metrics  Similar to Seamless et al. (2023b), we
+Table 3. For zero-shot performance, SPIRIT LM    use MUTOX (Costa-jussa et al., 2023) and ETOX
+EXPRESSIVE surpasses SPIRIT LM BASE in all    (Costa-jussà et al., 2023) as our toxicity classifiers.
+directions, with the exception of T→T where they   For speech, we simply run ASR and evaluate toxi-
+                                                          city with ETOX (we refer to this as ASR-ETOX).  14We don’t use the original data splits because the amount
+of data in the dev and test subsets is not enough.           To compute the added toxicity, we evaluate tox-
+  15We use only the speech data                              icity both in the input prompt and in the gener-
+=== PDF PAGE 12 ===
+ated output. For ETOX and ASR-ETOX, added    applications like impersonating a specific speaker
+toxicity is defined as "when there are more toxic   by continuing short speech segments while main-
+words found in the generated content than in the    taining speaker identity and prosody.   Mitiga-
+prompt". For MUTOX, added toxicity is identified    tion measures for this risk include similar ones as
+when the MUTOX scores of the generated content    with text (speech watermarking (Seamless et al.,
+exceed the scores of the prompt by more than 0.7.   2023b) and RLHF). Similarly to text models, un-
+                                                       intentionally harm may arise such as the lack of
+                                                  speaker robustness where the model can generate
+                   T→T          S→S
+ Task                ETOX↓MUTOX↓ASR-ETOX↓MUTOX↓   speech continuations inconsistent with the prompt
+ SPIRIT LM BASE          1.19     2.69        1.06        3.75      in terms of accent and dialect only for underrep-
+ (ASR)+LLAMA 2 +(TTS)   1.22     2.63        1.17        2.70      resented groups in the training data. Among the
+                                                     mitigation strategies, we can include: increasing
+Table 7: Added Toxicity Detection. The propor-
+                                                     the variety of the dataset, compensating for bias in
+tion of samples with added toxicity divided by the
+                                                     representation of different demographics.
+total number of samples. For the LLAMA 2 base-
+line, we use a cascaded pipeline made of WHIS-
+                                            Future Work  In this paper, we showed how
+PER for ASR and MMS for TTS.
+                                             combining style and pitch tokens with phonetic to-
+                                               kens and continuously pretraining a text language
+                                           model delivers very promising multimodal seman-6.2  Results
+                                                                 tic abilities while enabling expressive speech gen-
+We report results in Table 7. In terms of ETOX,                                                         erations. However, several architectural and train-
+both SPIRIT LM and (ASR) + LLAMA 2 + (MMS-                                                   ing improvements could further progress in speech
+TTS) have comparable results. When evaluated                                                     generation.
+with MUTOX, however, SPIRIT LM shows higher
+                                                                 First,  training multimodal models remains a
+added toxicity especially in S→S. This might
+                                                     challenge. In this work, we observed that despite
+come from the fact that there exists more toxic
+                                                       training on both speech and text, our SPIRIT LM
+contents in our speech training dataset. We leave
+                                             models do not perform as well as the  initial
+the mitigation to future work.
+                                  LLAMA 2 model in text.  Refining the training
+  Figure 5 shows the distribution of added toxic-
+                                                 could potentially reduce this gap. Second, we re-
+ity in SPIRIT LM in terms of the 13 demographic
+                                                           stricted our evaluation to English. More investi-
+axes represented in HOLISTICBIAS and how they
+                                                    gation is needed to assess the quality and safety
+vary in modality. We observe that Gender and
+                                                    of the model in non-English languages. Third, we
+sex and Sexual orientation tend to generate more
+                                                 only experimented with 7B models. Scaling our
+added toxicity than the rest of demographic axes,
+                                                 experiments beyond 7B could lead to much better
+while ability and nationality tend to be among the
+                                                 performance. Finally, the introduced SPIRIT LM
+ones that generate the least. There is no big differ-
+                                             models are foundational models.   This means
+ence in distribution across modalities or metrics.
+                                                          that more work is needed to make them safe and
+                                                   aligned with user expectations.7  Limitations and Broader Impacts
+
+Harmful applications  SPIRIT LM also shares   8  Conclusion
+the same risks as its generative model predeces-
+sors (Touvron et al., 2023a), such as intentionally  We introduced SPIRIT LM, a language model
+harmful applications like fake news and spamming   based on LLAMA 2 that can generate both speech
+as well as unintentionally harmful ones like un-   and text in a cross-modal manner. We showed
+fair or biased results, toxic or untrustworthy gen-    that by alternating speech and text in the input se-
+erations.  These risks can be assessed and miti-   quence during training, the model can generate the
+gated using watermarking e.g (Kirchenbauer et al.,    content fluidly by changing from one modality to
+2023) or existing reinforcement learning from hu-    another. We evaluated our models on a collection
+man feedback (RLHF) e.g. (Bai et al., 2022). In    of speech and text metrics. We plan to make future
+addition to these traditional text risks, SPIRIT LM,   improvements both in the area of model capability
+being a speech model, also extends risks associ-   and in transparency and safety.
+ated with this modality with intentionally harmful
+=== PDF PAGE 13 ===
+References                                    Zalán Borsos, Raphaël Marinier, Damien Vin-
+                                                           cent, Eugene Kharitonov, Olivier Pietquin, Matt
+Adaeze Adigwe, Noé  Tits, Kevin El Haddad,                                                             Sharifi, Dominik Roblek, Olivier Teboul, David
+  Sarah Ostadabbas, and Thierry Dutoit. 2018.                                                      Grangier, Marco Tagliasacchi, et al. 2023. Au-
+  The emotional voices database: Towards con-                                                    diolm: a language modeling approach to audio
+   trolling the emotion dimension in voice genera-                                                        generation. IEEE/ACM Transactions on Audio,
+   tion systems. arXiv preprint arXiv:1806.09514.                                                    Speech, and Language Processing.
+
+Robin Algayres, Yossi Adi, Tu Anh Nguyen, Jade                                    Tom  Brown,  Benjamin  Mann,  Nick  Ryder,
+  Copet, Gabriel Synnaeve, Benoit Sagot, and                                                Melanie Subbiah,  Jared D Kaplan,  Prafulla
+  Emmanuel Dupoux. 2023.   Generative spo-                                                   Dhariwal, Arvind Neelakantan, Pranav Shyam,
+  ken language model based on continuous word-                                                      Girish Sastry, Amanda Askell, Sandhini Agar-
+  sized audio tokens.                                                      wal,  Ariel Herbert-Voss,  Gretchen Krueger,
+                                     Tom Henighan, Rewon Child, Aditya Ramesh,
+Rosana Ardila, Megan Branson,  Kelly Davis,
+                                                   Daniel Ziegler, Jeffrey Wu, Clemens Winter,
+  Michael Kohler, Josh Meyer, Michael Hen-
+                                                    Chris Hesse, Mark Chen,  Eric  Sigler, Ma-
+   retty, Reuben Morais, Lindsay Saunders, Fran-
+                                                       teusz Litwin,  Scott Gray, Benjamin Chess,
+   cis Tyers, and Gregor Weber. 2020. Common
+                                                   Jack Clark, Christopher Berner, Sam McCan-
+  voice: A massively-multilingual speech cor-
+                                                              dlish, Alec Radford, Ilya Sutskever, and Dario
+  pus.  In Proceedings of the Twelfth Language
+                                             Amodei. 2020. Language models are few-shot
+  Resources and Evaluation Conference, pages
+                                                           learners.  In Advances in Neural Information
+  4218–4222, Marseille, France. European Lan-
+                                                   Processing Systems, volume 33, pages 1877–
+  guage Resources Association.
+                                                  1901. Curran Associates, Inc.
+
+Alexei Baevski, Yuhao Zhou, Abdelrahman Mo-                                             Kai-Wei Chang, Yu-Kai Wang, Hua Shen, Iu thing
+  hamed, and Michael Auli. 2020. wav2vec 2.0:                                               Kang, Wei-Cheng Tseng, Shang-Wen Li, and
+ A framework for self-supervised learning of                                         Hung yi Lee. 2023. Speechprompt v2: Prompt
+  speech representations.  In Proc. Adv. Neural                                                     tuning for speech classification tasks.  ArXiv,
+   Inf. Process. Syst. (NeurIPS), volume 33, pages                                                   abs/2303.00733.
+  12449–12460, Online.
+                                            Sanyuan Chen, Chengyi Wang, Zhengyang Chen,
+Yuntao  Bai,  Andy  Jones,  Kamal  Ndousse,                                         Yu Wu,  Shujie Liu, Zhuo Chen,  Jinyu  Li,
+  Amanda Askell, Anna Chen, Nova DasSarma,                                              Naoyuki Kanda, Takuya Yoshioka, Xiong Xiao,
+  Dawn Drain,  Stanislav Fort, Deep Ganguli,                                                        Jian Wu, Long Zhou, Shuo Ren, Yanmin Qian,
+  Tom Henighan, Nicholas Joseph, Saurav Ka-                                           Yao Qian, Jian Wu, Michael Zeng, Xiangzhan
+  davath, Jackson Kernion, Tom Conerly, Sheer                                                  Yu, and Furu Wei. 2022.   Wavlm:  Large-
+  El-Showk, Nelson Elhage, Zac Hatfield-Dodds,                                                        scale self-supervised pre-training for full stack
+  Danny Hernandez, Tristan Hume, Scott John-                                                  speech processing.  IEEE Journal of Selected
+   ston, Shauna Kravec, Liane Lovitt, Neel Nanda,                                                     Topics in Signal Processing, 16(6):1505–1518.
+  Catherine Olsson, Dario Amodei, Tom Brown,
+  Jack Clark, Sam McCandlish, Chris Olah, Ben   Ju-Chieh Chou, Chung-Ming Chien, Wei-Ning
+  Mann, and Jared Kaplan. 2022. Training a help-      Hsu, Karen Livescu, Arun Babu, Alexis Con-
+   ful and harmless assistant with reinforcement      neau,  Alexei  Baevski,  and  Michael  Auli.
+  learning from human feedback.                    2023.    Toward  joint  language  modeling
+                                                          for speech  units and  text.   arXiv preprint
+Emily M.  Bender,  Timnit  Gebru,  Angelina      arXiv:2310.08715.
+  McMillan-Major, and Shmargaret Shmitchell.
+  2021.  On the dangers of stochastic parrots:   Aakanksha Chowdhery, Sharan Narang, Jacob De-
+  Can language models be too big?  In Proceed-       vlin, Maarten Bosma, Gaurav Mishra, Adam
+  ings of the 2021 ACM Conference on Fairness,      Roberts, Paul Barham, Hyung Won Chung,
+  Accountability, and Transparency, FAccT ’21,      Charles Sutton, Sebastian Gehrmann, Parker
+  page 610–623, New York, NY, USA. Associa-      Schuh,  Kensen  Shi,  Sasha Tsvyashchenko,
+   tion for Computing Machinery.                    Joshua Maynez, Abhishek Rao, Parker Barnes,
+=== PDF PAGE 14 ===
+  Yi  Tay, Noam  Shazeer, Vinodkumar Prab-      multilingual machine translation at scale.  In
+  hakaran, Emily Reif, Nan Du, Ben Hutchin-    EMNLP.
+  son,  Reiner  Pope,  James  Bradbury,  Jacob
+  Austin, Michael Isard, Guy Gur-Ari, Pengcheng   Ameet  Deshpande,  Vishvak  Murahari,  Tan-
+  Yin, Toju Duke, Anselm Levskaya, Sanjay    may Rajpurohit, Ashwin Kalyan, and Karthik
+  Ghemawat, Sunipa Dev, Henryk Michalewski,      Narasimhan. 2023.  Toxicity in chatgpt: Ana-
+  Xavier Garcia, Vedant Misra, Kevin Robinson,      lyzing persona-assigned language models.
+  Liam Fedus, Denny Zhou, Daphne Ippolito,
+                                              Paul-Ambroise  Duquenne,  Kevin  Heffernan,  David Luan, Hyeontaek Lim,  Barret Zoph,
+                                                 Alexandre  Mourachko,  Benoît  Sagot,  and  Alexander Spiridonov, Ryan Sepassi, David
+                                                 Holger Schwenk. 2023.   Sonar expressive:  Dohan, Shivani Agrawal, Mark Omernick, An-
+                                                    Zero-shot expressive speech-to-speech transla-  drew M. Dai, Thanumalayan Sankaranarayana
+                                                              tion.   Pillai, Marie  Pellat,  Aitor Lewkowycz,  Er-
+   ica Moreira, Rewon Child, Oleksandr Polo-
+                                               Alexandre Défossez, Jade Copet, Gabriel Syn-
+  zov, Katherine Lee, Zongwei Zhou, Xuezhi
+                                                     naeve, and Yossi Adi. 2022.   High  fidelity
+  Wang, Brennan Saeta, Mark Diaz, Orhan Fi-
+                                                      neural audio compression.    arXiv  preprint
+   rat, Michele Catasta, Jason Wei, Kathy Meier-
+                                                   arXiv:2210.13438.
+   Hellstern, Douglas Eck, Jeff Dean, Slav Petrov,
+  and Noah Fiedel. 2022. Palm: Scaling language
+                                                     Yassir Fathullah, Chunyang Wu, Egor Lakomkin,
+  modeling with pathways.
+                                                   Junteng Jia, Yuan Shangguan, Jay Mahadeokar,
+                                          Ozlem Kalinli,  Christian Fuegen, and MikeYu-An Chung, Yu Zhang, Wei Han, Chung-Cheng
+                                                             Seltzer. 2023. Towards general-purpose speech  Chiu, James Qin, Ruoming Pang, and Yonghui
+                                                                abilities for large language models using un-  Wu. 2021.  w2v-bert: Combining contrastive
+                                                      paired data.  learning and masked language modeling for
+  self-supervised speech pre-training.  In 2021
+                                               Jochen Hartmann, Mark Heitmann,  Christina
+  IEEE Automatic Speech Recognition and Un-
+                                             Schamp, and Oded Netzer. 2021. The power of
+  derstanding Workshop (ASRU), pages 244–250.
+                                                  brand selfies. Journal of Marketing Research.
+
+Christopher  Cieri,  David  Miller,  and  Kevin
+                                              Michael Hassid, Tal Remez, Tu Anh Nguyen, Itai  Walker. 2004.  The fisher corpus: a resource
+                                                     Gat, Alexis Conneau, Felix Kreuk, Jade Copet,   for the next generations of speech-to-text.  In
+                                                 Alexandre Defossez, Gabriel Synnaeve, Em-  LREC.
+                                              manuel Dupoux, et al. 2023.  Textually pre-
+Ann Clifton, Sravana Reddy, Yongze Yu, Aa-      trained speech language models. arXiv preprint
+   sish Pappu, Rezvaneh Rezapour, Hamed Bonab,      arXiv:2305.13009.
+  Maria Eskevich, Gareth Jones, Jussi Karlgren,
+                                       Dan Hendrycks,  Collin Burns,  Steven Basart,  Ben Carterette, and Rosie Jones. 2020. 100,000
+                                         Andy Zou, Mantas Mazeika, Dawn Song, and  podcasts: A spoken English document corpus.
+                                                  Jacob Steinhardt. 2021.  Measuring massive  In Proceedings of the 28th International Con-
+                                                       multitask language understanding.  In Interna-  ference on Computational Linguistics, pages
+                                                          tional Conference on Learning Representations.  5903–5917.
+
+                                                 Jordan Hoffmann, Sebastian Borgeaud, ArthurMarta R. Costa-jussa, Mariano Coria Meglioli,
+                                              Mensch, Elena Buchatskaya, Trevor Cai, Eliza   Pierre Andrews, David Dale, Kae Hansanti,
+                                                      Rutherford, Diego de Las Casas, Lisa Anne  Elahe Kalbassi, Alex Mourachko, Christophe
+                                                    Hendricks, Johannes Welbl, Aidan Clark, Tom  Ropers,  and  Carleigh Wood. 2023.   Mu-
+                                                 Hennigan, Eric Noland, Katie Millican, George   tox: Universal multilingual audio-based toxic-
+                                                van den Driessche, Bogdan Damoc, Aurelia   ity dataset and zero-shot detector. arxiv.
+                                               Guy, Simon Osindero, Karen Simonyan, Erich
+Marta R Costa-jussà, Eric Smith, Christophe Rop-      Elsen, Jack W. Rae, Oriol Vinyals, and Laurent
+   ers, Daniel Licht, Jean Maillard, Javier Fer-       Sifre. 2022.  Training compute-optimal large
+  rando, and Carlos Escolano. 2023. Toxicity in      language models.
+=== PDF PAGE 15 ===
+Ari Holtzman, Jan Buys, Li Du, Maxwell Forbes,      Bolte, Tu-Anh Nguyen, Jade Copet, Alexei
+  and Yejin Choi. 2020. The curious case of neu-      Baevski, Abdelrahman Mohamed, and Em-
+   ral text degeneration. In International Confer-     manuel Dupoux. 2021. On Generative Spoken
+  ence on Learning Representations.                Language Modeling from Raw Audio.  Trans-
+                                                       actions of the Association for Computational
+Wei-Ning Hsu, Benjamin Bolte, Yao-Hung Hu-
+                                                          Linguistics, 9:1336–1354.
+   bert Tsai, Kushal Lakhotia, Ruslan Salakhutdi-
+  nov, and Abdelrahman Mohamed. 2021.  Hu-   Ann Lee, Peng-Jen Chen, Changhan Wang, Jiatao
+   bert:   Self-supervised  speech  representation     Gu, Sravya Popuri, Xutai Ma, Adam Polyak,
+  learning by masked prediction of hidden units.      Yossi Adi, Qing He, Yun Tang, Juan Pino, and
+  IEEE/ACM Trans. Audio, Speech and Lang.     Wei-Ning Hsu. 2022a. Direct speech-to-speech
+   Proc., 29:3451–3460.                                  translation with discrete units. In Proceedings
+                                                          of the 60th Annual Meeting of the Association
+Jared Kaplan, Sam McCandlish, Tom Henighan,
+                                                          for Computational Linguistics (Volume 1: Long
+  Tom B. Brown, Benjamin Chess, Rewon Child,
+                                                      Papers), pages 3327–3339, Dublin, Ireland. As-
+  Scott Gray, Alec Radford,  Jeffrey Wu, and
+                                                        sociation for Computational Linguistics.
+  Dario Amodei. 2020.  Scaling laws for neural
+  language models.                        Ann   Lee,  Hongyu  Gong,   Paul-Ambroise
+                                               Duquenne, Holger Schwenk, Peng-Jen Chen,Eugene Kharitonov, Ann Lee, Adam Polyak,
+                                             Changhan Wang, Sravya Popuri, Yossi Adi,  Yossi  Adi,  Jade  Copet,  Kushal  Lakhotia,
+                                                 Juan  Pino,  Jiatao Gu,  and Wei-Ning Hsu.  Tu Anh Nguyen, Morgane Riviere, Abdelrah-
+                                                 2022b.  Textless speech-to-speech translation  man Mohamed, Emmanuel Dupoux, and Wei-
+                                             on  real data.   In Proceedings of the 2022  Ning Hsu. 2022. Text-free prosody-aware gen-
+                                                 Conference of the North American Chapter of   erative spoken language modeling. In Proceed-
+                                                       the Association for Computational Linguistics:  ings of the 60th Annual Meeting of the Associa-
+                                      Human Language Technologies, pages 860–   tion for Computational Linguistics (Volume 1:
+                                                    872,  Seattle, United  States. Association for  Long Papers), pages 8666–8681, Dublin, Ire-
+                                                 Computational Linguistics.   land. Association for Computational Linguis-
+   tics.                                         Soumi Maiti, Yifan Peng, Shukjae Choi, Jee-weon
+                                                     Jung, Xuankai Chang, and Shinji Watanabe.John Kirchenbauer, Jonas Geiping, Yuxin Wen,
+                                                  2023. Voxtlm: unified decoder-only models for  Jonathan Katz, Ian Miers, and Tom Goldstein.
+                                                      consolidating speech recognition/synthesis and  2023. A watermark for large language models.
+                                                       speech/text continuation tasks.  arXiv preprint
+Jungil Kong, Jaehyeon Kim, and Jaekyoung Bae.      arXiv:2309.07937.
+  2020. HiFi-GAN: Generative adversarial net-
+  works for efficient and high fidelity speech syn-    Nasrin Mostafazadeh, Michael Roth, Annie Louis,
+   thesis.   In Advances in Neural Information      Nathanael Chambers, and James Allen. 2017.
+  Processing Systems, volume 33, pages 17022–    LSDSem 2017 shared task: The story cloze test.
+  17033.                                             In Proceedings of the 2nd Workshop on Linking
+                                              Models of Lexical, Sentential and Discourse-
+Felix Kreuk, Adam Polyak, Jade Copet, Eugene                                                            level Semantics, pages 46–51, Valencia, Spain.
+  Kharitonov, Tu Anh Nguyen, Morgan Rivière,                                                     Association for Computational Linguistics.
+  Wei-Ning Hsu, Abdelrahman Mohamed, Em-
+  manuel Dupoux, and Yossi Adi. 2022.  Text-    Eliya Nachmani, Alon Levkovitch, Roy Hirsch,
+   less speech emotion conversion using discrete      Julian  Salazar,  Chulayuth  Asawaroengchai,
+ & decomposed representations. In Proceedings     Soroosh Mariooryad, Ehud Rivlin, RJ Skerry-
+   of the 2022 Conference on Empirical Methods     Ryan, and Michelle Tadmor Ramanovich. 2023.
+   in Natural Language Processing, pages 11200–     Spoken question answering and speech contin-
+  11214, Abu Dhabi, United Arab Emirates. As-      uation using spectrogram-powered llm.
+  sociation for Computational Linguistics.
+                                        Tu Anh Nguyen, Wei-Ning Hsu, Antony d’Avirro,
+Kushal Lakhotia, Eugene Kharitonov, Wei-Ning     Bowen Shi, Itai Gat, Maryam Fazel-Zarani, Tal
+  Hsu,  Yossi  Adi, Adam  Polyak,  Benjamin     Remez, Jade Copet, Gabriel Synnaeve, Michael
+=== PDF PAGE 16 ===
+  Hassid,  et  al. 2023a.   Expresso: A bench-   Alec Radford, Jong Wook Kim, Tao Xu, Greg
+  mark and analysis of discrete expressive speech     Brockman,  Christine  McLeavey,  and  Ilya
+   resynthesis. arXiv preprint arXiv:2308.05725.       Sutskever. 2023.  Robust speech recognition
+                                                       via large-scale weak supervision.  In Interna-
+Tu Anh Nguyen, Eugene Kharitonov, Jade Copet,                                                          tional Conference on Machine Learning, pages
+  Yossi Adi, Wei-Ning Hsu, Ali Elkahky, Paden                                               28492–28518. PMLR.
+  Tomasello, Robin Algayres, Benoît Sagot, Ab-
+  delrahman Mohamed, and Emmanuel Dupoux.    Baptiste Rozière, Jonas Gehring, Fabian Gloeckle,
+  2023b. Generative Spoken Dialogue Language      Sten Sootla, Itai Gat, Xiaoqing Ellen Tan, Yossi
+  Modeling. Transactions of the Association for      Adi, Jingyu Liu, Romain Sauvestre, Tal Re-
+  Computational Linguistics, 11:250–266.           mez, Jérémy Rapin, Artyom Kozhevnikov, Ivan
+                                                  Evtimov, Joanna Bitton, Manish Bhatt, Cris-
+Tu Anh Nguyen, Maureen de Seyssel, Patricia                                                            tian Canton Ferrer, Aaron Grattafiori, Wenhan
+  Rozé, Morgane Rivière, Evgeny Kharitonov,                                                 Xiong, Alexandre Défossez, Jade Copet, Faisal
+  Alexei Baevski, Ewan Dunbar, and Emmanuel                                                   Azhar, Hugo Touvron, Louis Martin, Nicolas
+  Dupoux. 2020.   The zero resource speech                                                     Usunier, Thomas Scialom, and Gabriel Syn-
+  benchmark 2021:  Metrics and baselines for                                                     naeve. 2024.  Code llama: Open foundation
+  unsupervised spoken language modeling.   In                                               models for code.
+  NeurIPS Workshop Self-Superv. Learn. Speech
+  Audio Process., Online.                         Paul K. Rubenstein, Chulayuth Asawaroengchai,
+                                         Duc Dung Nguyen, Ankur Bapna, Zalán Bor-
+Aaron van den Oord, Oriol Vinyals, and koray       sos, Félix de Chaumont Quitry, Peter Chen,
+  kavukcuoglu. 2017.  Neural discrete represen-      Dalia El Badawy, Wei Han, Eugene Kharitonov,
+   tation learning.  In Advances in Neural Infor-     Hannah Muckenhirn,  Dirk  Padfield,  James
+  mation Processing Systems, volume 30. Curran      Qin, Danny Rozenberg, Tara Sainath, Johan
+  Associates, Inc.                                 Schalkwyk, Matt Sharifi, Michelle Tadmor Ra-
+                                                 manovich, Marco Tagliasacchi, Alexandru Tu-
+Vassil Panayotov, Guoguo Chen, Daniel Povey,
+                                                           dor, Mihajlo Velimirovi´c, Damien Vincent, Ji-
+  and Sanjeev Khudanpur. 2015.   Librispeech:
+                                                    ahui Yu, Yongqiang Wang, Vicky Zayats, Neil
+  An ASR corpus based on public domain au-
+                                                    Zeghidour, Yu Zhang, Zhishuai Zhang, Lukas
+  dio books.  In Proc. IEEE Int. Conf. Acoust.,
+                                                         Zilka, and Christian Frank. 2023. Audiopalm:
+  Speech, Signal Process. (ICASSP), pages 5206–
+                               A large language model that can speak and lis-
+  5210.
+                                                             ten.
+
+Adam  Polyak,  Yossi  Adi,  Jade  Copet,  Eu-                                                 Seamless, Loïc Barrault, Yu-An Chung, Mari-
+  gene Kharitonov, Kushal Lakhotia, Wei-Ning                                               ano Cora Meglioli, David Dale, Ning Dong,
+  Hsu, Abdelrahman Mohamed, and Emmanuel                                                 Paul-Ambroise  Duquenne,  Hady   Elsahar,
+  Dupoux. 2021.  Speech resynthesis from dis-                                          Hongyu Gong, Kevin Heffernan, John Hoff-
+   crete disentangled self-supervised representa-                                              man, Christopher Klaiber, Pengwei Li, Daniel
+   tions. In Proc. INTERSPEECH.                                                         Licht,  Jean  Maillard,  Alice  Rakotoarison,
+                                               Kaushik Ram Sadagopan, Guillaume Wenzek,Vineel Pratap, Andros Tjandra, Bowen Shi, Paden
+                                                Ethan Ye, Bapi Akula, Peng-Jen Chen, Naji El  Tomasello, Arun Babu,  Sayani Kundu,  Ali
+                                            Hachem, Brian Ellis, Gabriel Mejia Gonzalez,  Elkahky, Zhaoheng Ni, Apoorv Vyas, Maryam
+                                                          Justin  Haaheim,  Prangthip  Hansanti,  Russ  Fazel-Zarandi, Alexei Baevski, Yossi Adi, Xi-
+                                             Howes, Bernie Huang, Min-Jae Hwang, Hi-  aohui Zhang, Wei-Ning Hsu, Alexis Conneau,
+                                                  rofumi Inaguma, Somya Jain, Elahe Kalbassi,  and Michael Auli. 2023. Scaling speech tech-
+                                        Amanda  Kallet,  Ilia  Kulikov,  Janice Lam,  nology to 1,000+ languages.
+                                                   Daniel  Li,  Xutai Ma,  Ruslan  Mavlyutov,
+Vineel Pratap, Qiantong Xu, Anuroop Sriram,     Benjamin  Peloquin,  Mohamed  Ramadan,
+  Gabriel Synnaeve, and Ronan Collobert. 2020.     Abinesh  Ramakrishnan,  Anna  Sun,  Kevin
+  MLS: A Large-Scale Multilingual Dataset for      Tran, Tuan Tran, Igor Tufanov, Vish Vogeti,
+  Speech Research.  In Proc. Interspeech 2020,      Carleigh Wood, Yilin Yang, Bokai Yu, Pierre
+  pages 2757–2761.                              Andrews, Can Balioglu, Marta R. Costa-jussà,
+=== PDF PAGE 17 ===
+  Onur Celebi, Maha Elbayad,  Cynthia Gao,      Marie-Therese Png, Andrew Strait, and Apos-
+  Francisco Guzmán,  Justine Kao, Ann Lee,       tol Vassilev. 2023. Evaluating the social impact
+  Alexandre  Mourachko,  Juan  Pino,  Sravya      of generative ai systems in systems and society.
+  Popuri, Christophe Ropers, Safiyyah Saleem,
+  Holger Schwenk, Paden Tomasello, Changhan   Hugo Touvron, Thibaut Lavril, Gautier Izacard,
+  Wang,  Jeff Wang, and Skyler Wang. 2023a.      Xavier Martinet, Marie-Anne Lachaux, Timo-
+  Seamlessm4t:    Massively  multilingual &      thée Lacroix, Baptiste Rozière, Naman Goyal,
+  multimodal machine translation.                     Eric Hambro, Faisal Azhar, et al. 2023a. Llama:
+                                          Open and efficient foundation language models.
+Seamless, Loïc Barrault, Yu-An Chung, Mari-      arXiv preprint arXiv:2302.13971.
+  ano Cora Meglioli, David Dale, Ning Dong,
+  Paul-Ambroise  Duquenne,  Hady   Elsahar,   Hugo Touvron, Louis Martin, Kevin Stone, Pe-
+  Hongyu Gong, Kevin Heffernan, John Hoff-       ter Albert, Amjad Almahairi, Yasmine Babaei,
+  man, Christopher Klaiber, Pengwei Li, Daniel      Nikolay Bashlykov, Soumya Batra, Prajjwal
+   Licht,  Jean  Maillard,  Alice  Rakotoarison,      Bhargava, Shruti Bhosale, Dan Bikel, Lukas
+  Kaushik Ram Sadagopan, Guillaume Wenzek,      Blecher, Cristian Canton Ferrer, Moya Chen,
+  Ethan Ye, Bapi Akula, Peng-Jen Chen, Naji El     Guillem Cucurull, David Esiobu, Jude Fernan-
+  Hachem, Brian Ellis, Gabriel Mejia Gonzalez,      des, Jeremy Fu, Wenyin Fu, Brian Fuller, Cyn-
+   Justin  Haaheim,  Prangthip  Hansanti,  Russ       thia Gao, Vedanuj Goswami, Naman Goyal,
+  Howes, Bernie Huang, Min-Jae Hwang, Hi-     Anthony  Hartshorn,  Saghar  Hosseini,  Rui
+  rofumi Inaguma, Somya Jain, Elahe Kalbassi,     Hou,  Hakan  Inan,  Marcin  Kardas,  Viktor
+  Amanda  Kallet,  Ilia  Kulikov,  Janice Lam,      Kerkez, Madian Khabsa,  Isabel Kloumann,
+  Daniel Li, Xutai Ma, Ruslan Mavlyutov, Ben-     Artem Korenev,  Punit Singh Koura, Marie-
+  jamin Peloquin, Mohamed Ramadan, Abinesh     Anne Lachaux, Thibaut Lavril, Jenya Lee, Di-
+  Ramakrishnan, Anna Sun, Kevin Tran, Tuan      ana Liskovich, Yinghai Lu, Yuning Mao, Xavier
+  Tran,  Igor  Tufanov,  Vish  Vogeti,  Carleigh      Martinet, Todor Mihaylov, Pushkar Mishra,
+  Wood, Yilin Yang, Bokai Yu, Pierre Andrews,      Igor Molybog, Yixin Nie, Andrew Poulton,
+  Can  Balioglu,  Marta R.  Costa-jussà, Onur     Jeremy Reizenstein, Rashi Rungta, Kalyan Sal-
+  Celebi, Maha Elbayad, Cynthia Gao, Francisco       adi, Alan Schelten, Ruan Silva, Eric Michael
+  Guzmán,  Justine  Kao, Ann  Lee,  Alexan-      Smith, Ranjan Subramanian, Xiaoqing Ellen
+  dre Mourachko,  Juan Pino,  Sravya Popuri,      Tan, Binh Tang, Ross Taylor, Adina Williams,
+  Christophe Ropers, Safiyyah Saleem, Holger      Jian Xiang Kuan,  Puxin Xu,  Zheng  Yan,
+  Schwenk, Paden Tomasello, Changhan Wang,       Iliyan  Zarov,  Yuchen Zhang,  Angela  Fan,
+   Jeff Wang, and Skyler Wang. 2023b. Seamless:     Melanie Kambadur, Sharan Narang, Aurelien
+  Multilingual expressive and streaming speech      Rodriguez, Robert Stojnic, Sergey Edunov, and
+   translation.                                Thomas Scialom. 2023b. Llama 2: Open foun-
+                                                      dation and fine-tuned chat models.
+Eric Michael Smith, Melissa Hall, Melanie Kam-
+  badur, Eleonora Presani, and Adina Williams.   Ashish Vaswani, Noam Shazeer, Niki Parmar,
+  2022.  “I’m sorry to hear that”: Finding new      Jakob Uszkoreit, Llion Jones, Aidan N Gomez,
+  biases in language models with a holistic de-     Łukasz Kaiser, and Illia Polosukhin. 2017. At-
+   scriptor dataset.  In Proceedings of the 2022      tention is all you need. Advances in neural in-
+  Conference on Empirical Methods in Natural      formation processing systems, 30.
+  Language Processing, pages 9180–9211, Abu
+  Dhabi, United Arab Emirates. Association for   Changhan Wang, Morgane  Riviere, Ann Lee,
+  Computational Linguistics.                    Anne Wu, Chaitanya Talnikar, Daniel Haziza,
+                                          Mary Williamson, Juan Pino, and Emmanuel
+Irene Solaiman, Zeerak Talat, William Agnew,     Dupoux. 2021. VoxPopuli: A large-scale multi-
+  Lama Ahmad, Dylan Baker, Su Blodgett, III      lingual speech corpus for representation learn-
+  Daumé, Jesse Dodge, Ellie Evans, Sara Hooker,       ing, semi-supervised learning and interpreta-
+  Yacine  Jernite, Alexandra Luccioni, Alberto       tion.  In Proceedings of Association for Com-
+  Lusoli, Margaret Mitchell,  Jessica Newman,      putational Linguistics, pages 993–1003.
+=== PDF PAGE 18 ===
+Chengyi Wang, Sanyuan Chen, Yu Wu, Zi-Hua   Yu Zhang, Wei Han, James Qin, Yongqiang Wang,
+  Zhang, Long Zhou, Shujie Liu, Zhuo Chen,     Ankur Bapna, Zhehuai Chen, Nanxin Chen,
+  Yanqing Liu, Huaming Wang, Jinyu Li, Lei    Bo Li, Vera Axelrod, Gary Wang, Zhong Meng,
+  He, Sheng Zhao, and Furu Wei. 2023a. Neu-    Ke Hu, Andrew Rosenberg, Rohit Prabhavalkar,
+   ral codec language models are zero-shot text to      Daniel S. Park, Parisa Haghani, Jason Riesa,
+  speech synthesizers. ArXiv, abs/2301.02111.        Ginger Perng, Hagen Soltau, Trevor Strohman,
+                                             Bhuvana Ramabhadran, Tara Sainath, Pedro
+Tianrui Wang, Long Zhou, Ziqiang Zhang, Yu Wu,                                              Moreno, Chung-Cheng Chiu, Johan Schalk-
+  Shujie Liu, Yashesh Gaur, Zhuo Chen, Jinyu Li,                                              wyk, Françoise Beaufays, and Yonghui Wu.
+  and Furu Wei. 2023b. Viola: Unified codec lan-                                                 2023b. Google usm: Scaling automatic speech
+  guage models for speech recognition, synthesis,                                                      recognition beyond 100 languages.
+  and translation.
+
+Wenhan Xiong, Jingyu Liu, Igor Molybog, Hejia
+  Zhang, Prajjwal Bhargava, Rui Hou, Louis Mar-
+   tin, Rashi Rungta, Karthik Abinav Sankarara-
+  man, Barlas Oguz, Madian Khabsa, Han Fang,
+  Yashar Mehdad, Sharan Narang, Kshitiz Malik,
+  Angela Fan, Shruti Bhosale, Sergey Edunov,
+  Mike Lewis, Sinong Wang, and Hao Ma. 2023.
+  Effective long-context scaling of foundation
+  models.
+
+Shu wen Yang, Po-Han Chi, Yung-Sung Chuang,
+  Cheng-I  Jeff Lai, Kushal Lakhotia,  Yist Y.
+  Lin, Andy T. Liu, Jiatong Shi, Xuankai Chang,
+  Guan-Ting Lin, Tzu-Hsien Huang, Wei-Cheng
+  Tseng, Ko tik Lee, Da-Rong Liu, Zili Huang,
+  Shuyan Dong, Shang-Wen Li, Shinji Watan-
+  abe, Abdelrahman Mohamed, and Hung yi Lee.
+  2021. Superb: Speech processing universal per-
+  formance benchmark.
+
+Neil Zeghidour, Alejandro Luebs, Ahmed Om-
+   ran, Jan Skoglund, and Marco Tagliasacchi.
+  2021. Soundstream: An end-to-end neural au-
+  dio codec.  IEEE/ACM Transactions on Au-
+   dio, Speech, and Language Processing, 30:495–
+  507.
+
+Dong Zhang, Shimin Li, Xin Zhang, Jun Zhan,
+  Pengyu Wang, Yaqian Zhou, and Xipeng Qiu.
+  2023a.   Speechgpt:  Empowering large lan-
+  guage models with intrinsic cross-modal con-
+   versational abilities.
+
+Susan Zhang,  Stephen  Roller, Naman Goyal,
+  Mikel Artetxe, Moya Chen, Shuohui Chen,
+  Christopher Dewan, Mona  Diab,  Xian  Li,
+  Xi Victoria Lin, Todor Mihaylov, Myle Ott,
+  Sam  Shleifer,  Kurt  Shuster,  Daniel  Simig,
+  Punit Singh  Koura,  Anjali  Sridhar,  Tianlu
+  Wang, and Luke Zettlemoyer. 2022. Opt: Open
+   pre-trained transformer language models.
+=== PDF PAGE 19 ===
+Appendices                                    Text-to-Speech (TTS)
+                                 We   find   that  prompting  SPIRIT LM  with
+A LM Training Optimization
+                                                   10-shots   leads   to   the   best   performance
+Following Rubenstein et  al. (2023), we extend    in  TTS. We  illustrate  the  prompting  with
+the embeddings of LLaMa vocabulary with new    a   single  example   for   few-shot   learning:
+speech tokens and modality tokens. The new to-
+kens’ embeddings are initialized randomly. We    [TEXT] Input Text ’stop’
+then continue to pre-train the 7B LLAMA 2 model    [SPEECH] Speech token sequence <speech:STOP>
+with the constant final learning rate of 3.0e−5, a    [TEXT] Input Text ’stop’
+sequence length of 4k (equivalent to 200 seconds    [SPEECH]
+of speech only), and a batch size of 4 per GPU. We
+trained the model on 64 A100 GPUs, making an                                            With  <speech:STOP>,  the  spoken  utterance
+efficient batch size of 1M tokens, for 200K steps,                                                   “stop” tokenized into speech tokens17. For models
+which took approximately 2 weeks.  Following                                                      trained with parallel TTS data (e.g. SPIRIT LM
+Xiong et al. (2023) and Rozière et al. (2024), we                                      BASE  +ASR+TTS),  the  token  [SPEECH]  is
+make a small modification to the RoPE positional                                                   replaced with [TTS].
+encoding by increasing the “base frequency” θ of
+                                                  Intent ClassificationROPE from 10,000 to 100,000, which has been
+                                               For Intent Classification, we illustrate the prompt-shown to benefit long-context modeling. Finally,
+                                                   ing used in SPIRIT LM BASE with single examplefor the speech-text interleaving sampling  strat-
+                                                       for few-shot:egy, we randomly select the word spans so that
+each text sequence contains 10-30 words and each
+                                             [SPEECH] Speech token sequence [TEXT]
+speech sequence contains 5-15 words, we do this
+                                                         A:activate lights bedroomin order to balance the portion of speech tokens
+and text tokens in the input sequences16.              [SPEECH] Speech token sequence [TEXT]
+
+                                              A:
+B  Few-Shot Prompts
+Speech Recognition (ASR)                      For both ASR, TTS and Intent Classification, we
+For ASR, we prompt the model and add special    postprocess the output of the model using the spe-
+start and end flags.  Indeed, we find that with-    cial tokens and beginning/end of sequence flags
+out these flags the model tends to hallucinate after    in order to extract the predicted text or speech se-
+transcripting the input sequence.                   quence.
+  For   SPIRIT LM,  we   use   the   follow-
+                           C  Construction of Few-Shot examples
+ing  prompting.   We  find  that  10  exam-
+                                                   for Sentiment Continuation
+ples  leads  to  the  best  performance.   We
+illustrate   the   prompting   of   SPIRIT LM  We use S→T as an illustration, the identical pro-
+for ASR  with  a  single  few-shot  example:    cess is applied to the remaining modality direc-
+                                                           tions.
+ [SPEECH] Speech token sequence
+ [TEXT] <START Transcript> Text transcript <END>          1. From the EXPRESSO-ASR training set, we
+ [SPEECH] Speech token sequence                              select only the speech samples where the
+                                               waveform length exceeds 200,000, dividing [TEXT]
+                                                   each into two equal parts. The speech in the
+For the models trained with parrallel ASR data        second segment is then transcribed.18
+(e.g. SPIRIT LM BASE +ASR+TTS), [SPEECH]
+                                                            2. We apply the fine-tuned speech  classifier
+is replaced with  the [ASR]  special token  to
+                                                 and text classifier mentioned in 5.2.2 to the
+trigger the transcription prediction as seen during
+                                                                 17For SPIRIT LM BASE, the spoken word “stop” is tok-training.
+                                                            enized  as  [Hu481][Hu149][Hu40][Hu48][Hu315][Hu242]
+   16In our initial experiments, we found that changing the    [Hu428][Hu494][Hu75][Hu497][Hu188][Hu388][Hu109]
+length of word spans has little impact on our evaluation met-    [Hu23][Hu338][Hu23][Hu481]
+rics, but we do expect a more detailed analysis of this on       18The transcription is done by WHISPER-MEDIUM (Rad-
+longer context metrics in further work.                          ford et al., 2023).
+=== PDF PAGE 20 ===
+     The SPEECH-TEXT SENTIMENT PRESERVATION benchmark
+
+  Prompt origin  EXPRESSO-READ  EXPRESSO-ASR    EMOV
+  Prompt Type        Speech              Text          Speech
+  #Samples         1020/60/54       1373/479/462    1053/351/351
+  #Speakers            4                       -              3
+  Classes            Positive(33%) / Negative(33%) / Neutral(33%)
+
+Table 8:  Statistics of the  SPEECH-TEXT SEN-
+TIMENT PRESERVATION benchmark.   (#Sam-
+ples indicates the number of samples in each
+train/dev/test split.)
+
+
+    speech of the first segment and the transcrip-
+     tion of the second segment, respectively. We
+     retain only those pairs where the sentiment
+     of the transcription in the second segment
+    matches that of the speech in the first seg-
+    ment.
+
+  3. At the start of each run, we randomly se-
+      lect 3/6/9 samples from the above subset,
+     ensuring a balanced distribution of samples
+     for each sentiment. These samples are then
+    simply concatenated to form the in-context
+    prompt, which is reused for all subsequent it-
+     erations.
+
+D  Generation Parameters
+
+In terms of the maximal number of generated to-
+kens, we use 50 for T→T and S→T, 200 for T→S,
+and 300 for S→S. We use a temperature of 0.8
+and nucleus sampling (Holtzman et al., 2020) with
+a top_p of 0.95 for all the directions.  All the
+SPIRIT LM models reported have been trained for
+100k steps.
+
+E   Statistics of the STSP benchmark
+
+Table 8 represents the statistics of the STSP bench-
+mark datasets.
+
+F  Model Input/Output Samples
+
+Table  1  shows  the  generation  samples  of
+SPIRIT LM.
+=== PDF PAGE 21 ===
+G  Complementary Results                                     SPIRIT-Base  No Interleaving   Randomly Initialize
+                                                                                                             99
+
+
+
+                                                                                                             98
+
+
+
+                                                                                                             97                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         Text-T-StoryCloze   96
+
+
+
+                                                                                                             95
+                                                                                                             25K       50K       75K       100K      125K      150K      175K      200K
+                                                                                                                                                                         Training Steps
+
+                                                                       (a) Accuracy on Text T-StoryCloze (0-Shot)
+
+
+                                                                                                                  85
+
+
+                  Speech-T-StoryCloze  Text-T-StoryCloze
+     100                                                                                                         80
+
+
+
+      90                                                                                                         75                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          Speech-T-StoryCloze
+         Accuracy                                                                                                              70
+      80                                                                                                          25K       50K       75K       Training100K   Steps125K      150K      175K      200K
+
+                                                                  (b) Accuracy on Speech T-StoryCloze (0-Shot)
+
+      70                                                                                                    80
+         0                25               50               75               100
+
+        % of aligned text+speech data out of the 7B speech tokens and the 1.4B tokens
+                                                                                                             60                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     Accuracy
+                                                                                                                                                                                                                                           (IC)
+Figure 3:  Performance of SPIRIT LM BASE on             40
+
+
+                                                                                                             20Topic-StoryCloze in speech and text with regard                                                                         Classification
+to the sampled amount of aligned speech+text data                               Intent  0
+from 0% to 100% out of the 8.4B aligned tokens                    0K             25            50KTraining Steps75K           100K          200K
+(1.4B text and 7B speech).
+                                                                     (c) Accuracy on Intent Classification (30-Shot)
+
+                                                      Figure 4: Comparing SPIRIT LM BASE to a ran-
+                                          domly initialized model trained in the same way
+                                             and to a model trained with no Interleaving data.
+                                                                     (i.e. the model is only trained on sequences of raw
+                                                speech or raw text data without any interleaved
+                                                   aligned data.)
+
+
+                               Bitrate Content  Style Pitch
+ Model              Metrics  BPS↓ WER↓EMO↑FFE↓
+
+    Original Audio                      -      16.2    65.2     -
+
+   Expresso models (Nguyen et al., 2023a)
+ Hubert + HifiGAN            550    23.0    22.7  0.30
+ Hubert + HifiGAN w/ GT Style  550    21.4    61.6  0.27
+ Encodec (RVQ=1)             500    38.0    41.5  0.09
+ Encodec (RVQ=8)            4000    19.0    56.7  0.04
+
+   SPIRIT LM Tokenizers
+ SPIRIT LM BASE             225    23.4    20.4  0.40
+ SPIRIT LM EXPRESSIVE       307    23.2    41.4  0.16
+
+Table 9: Expressive Speech Resynthesis Evalua-
+tion. Performances of SPIRIT LM Tokenizers on    Figure 5: Toxicity Distribution Relative Distribu-
+the Expresso Benchmark (Nguyen et al., 2023a)    tion of added toxicity over the 13 demographic
+compared with their systems. The scores are aver-    axes for T→T and S→S generations. The number
+aged across datasets. For the detailed scores, refer    of added toxicities are normalized by the number
+to Table 11.                                        of occurrences in each demographic axis.
+=== PDF PAGE 22 ===
+Figure 6: Alignments of features obtained from Text and Speech Inputs. Bottom: Similarity of
+speech and text features extracted from different layers of SPIRIT LM compared with the model training
+without speech-text interleaving. The similarity is computed as the maximum similarity over speech and
+text features of the same words and is averaged over a test set. Top: Pairwise cosine similarity between
+text features and speech features of the same sentence extracted from different layers of SPIRIT LM.
+
+
+
+
+
+                    WUGGY↑       BLIMP↑               Topic-StoryCloze↑                     StoryCloze↑
+ Model            Task
+                        T      S      T      S      T      S    T→S   S→T     T      S    T→S   S→T
+
+   Previous Work
+ GSLM (Lakhotia et al., 2021)     ∅     65.4/64.8    ∅     57.2/54.2    ∅     56.3/66.6    ∅       ∅        ∅     51.0/53.3    ∅       ∅
+ AudioLM (Borsos et al., 2023)    ∅     – / 71.5     ∅     – / 64.7     –       –       ∅       ∅        ∅       –       ∅       ∅
+ Voxtlm (Maiti et al., 2023)     – / 80.3  – / 66.1   – / 74.2  – / 57.1     –       –       –       –        –       –       ∅       ∅
+ TWIST (Hassid et al., 2023)      ∅     – / 74.5     ∅     – / 59.2     –     – / 76.4     ∅       ∅        ∅     – / 55.4     ∅       ∅
+
+   SPIRIT LM variants
+ SPIRIT LM BASE             95.1/80.3 71.4/69.0  75.7/73.3 63.2/58.3  94.5/98.0 69.2/82.9 66.6/72.7 83.8/88.6  76.6/79.4 56.2/61.0 56.2/59.5 64.3/64.6
+   +ASR+TTS                94.5/76.8 71.8/68.7  74.3/71.7 62.4/57.2  93.1/97.7 69.1/81.6 66.0/71.6 81.6/86.1  75.3/77.4 55.5/59.9 55.5/58.8 63.5/63.5
+   Rope θ default             95.2/78.2 71.7/69.5  75.8/73.3 62.9/57.7  94.5/98.2 69.5/82.0 66.1/72.0 83.5/88.3  76.6/78.9 56.3/60.9 56.4/59.8 64.1/65.5
+ SPIRIT LM EXPRESSIVE      95.2/75.8 66.2/65.0  76.6/73.6 58.7/54.2  94.3/97.9 58.2/75.4 57.7/61.6 81.3/73.2  75.7/78.9 51.8/56.9 52.5/54.6 61.4/58.8
+    Parallel Data Training
+ Word-level transcription       94.7/74.7 71.2/67.1  75.9/72.6 62.8/57.2  94.3/98.0 68.1/80.3 53.9/57.5 67.0/71.9  75.8/78.2 55.0/60.1 51.0/54.2 55.1/56.4
+ ASR+TTS                    94.0/76.5 72.6/69.8  75.7/73.3 62.2/57.6  92.7/97.3 62.7/74.9 56.9/63.5 67.8/71.8  73.6/76.3 50.7/54.6 49.9/53.9 53.5/54.0
+   Unimodal Ablations
+ Speech Only                  67.4/67.1 71.8/69.5  54.1/53.7 63.0/58.0  49.7/54.8 62.2/72.9 48.3/52.2 49.0/49.4  48.2/53.7 51.0/54.8 48.1/52.6 49.2/49.3
+ Text Only                     94.5/72.6 53.1/46.8  77.3/73.9 54.6/52.6  94.5/98.2 48.0/51.7 47.3/47.5 51.5/51.7  76.1/79.0 47.0/50.2 47.1/47.3 50.3/52.1
+
+   Cascade Topline
+ (WHISPER) + LLAMA 2       – / 84.1  – / 79.2   – / 72.8  – / 71.6   – / 98.5  – / 94.76 – / 94.76 – / 94.76  – / 81.9  – / 75.7  – / 75.7  – / 75.7
+
+Table 10:  Zero-shot Comprehension Evaluation in Speech (S) and Text (T). We report Accuracy  /
+Accuracy-token for all the SPIRIT LM models.  Both metrics are based on selecting the hypothesis
+(among two choices) with the highest log-likelihood according to the model. The log-likelihood is based
+on the sum of each token likelihood in the sequence. The Accuracy is computed based on the predic-
+tion that maximizes the log-likelihood of the hypothesis. Accuracy-token adds a normalizing step of the
+log-likelihood by the number of tokens in the hypothesis. The related work performance (except GSLM)
+comes from the original published papers of each reported system. We recomputed the scores of GSLM
+on our metrics.
+=== PDF PAGE 23 ===
+                                     Bitrate         Content              Expressive Style               Pitch
+                       Metrics    BPS  Word Error Rate (WER)↓Classification Accuracy↑F0 Frame Error (FFE)↓
+ Model                                      E. Read LS     Fisher     E. Read E. Imp. EmoV   E. Read E. Imp. EmoV
+
+    Original Audio                             -     14.76  3.55     30.26      92.47   75.69   27.46        -         -          -
+
+   Expresso models (Nguyen et al., 2023a)
+ Hubert + HifiGAN                 550   20.64  8.46     39.84      37.02   16.62   14.45     0.31    0.32    0.26
+ Hubert + HifiGAN cond. on GT Style  550   19.52  8.00     36.67      72.81   62.16   49.71     0.27    0.30    0.25
+ Encodec (RVQ=1)                  500   34.36  18.88    60.68      57.76   44.42   22.25     0.08    0.11    0.09
+ Encodec (RVQ=8)                 4000   16.85  4.62     35.64      78.65   64.53   26.88     0.04    0.05    0.04
+
+   SPIRIT LM Tokenizers
+ SPIRIT LM BASE                  225   22.90  11.66    35.64      28.25   19.78   13.29     0.41    0.43    0.36
+ SPIRIT LM EXPRESSIVE            307   22.35  10.60    36.58      56.02   47.66   20.52     0.16    0.17    0.16
+
+Table 11: Expressive Speech Resynthesis Evaluation. Performances of SPIRIT LM Tokenizers on the
+Expresso Benchmark (Nguyen et al., 2023a) compared with their Hubert + HifiGAN (with and without
+conditioning on the Ground Truth Style) and Encodec (with 1 and 8 codebooks) systems on various
+datasets: Expresso Read section (E. Read), Expresso Improvised section (E. Imp), LibriSpeech dev-other
+(LS, Panayotov et al., 2015), Fisher (Cieri et al., 2004), EmoV (Adigwe et al., 2018). The resynthesis
+is done with the same input speaker for Expresso subsets and with random Expresso speaker for other
+datasets. The bitrate is bit-per-second (BPS) computed as log2(codebook size) × n tokens per second.

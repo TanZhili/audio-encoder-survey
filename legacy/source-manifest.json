@@ -1,0 +1,335 @@
+{
+  "retrieved": "2026-11-26",
+  "sources": [
+    {
+      "url": "https://microsoft.ai/news/frontier-pre-training-at-microsoft-ai/",
+      "file": "msfront.html",
+      "bytes": 675214,
+      "sha256": "6eed3456970a3135889cf7cb1d205db8c51b3bcb1aa14b8b18c1b37f1595a55e"
+    },
+    {
+      "url": "https://microsoft.ai/pdf/Frontier-Pre-training-at-Microsoft-AI.pdf",
+      "file": "mspdf.pdf",
+      "bytes": 1746513,
+      "sha256": "da382bd82589c3c7f14a4994d7fd3b969d2afb735506cd5c25dc0ee7076b4d75"
+    },
+    {
+      "url": "https://microsoft.ai/models/mai-transcribe-2/",
+      "file": "mstrans.html",
+      "bytes": 495452,
+      "sha256": "479e78e478e60f45e26f1b98ee91a28101fbc153223062fd42ef6afd2d83ae97"
+    },
+    {
+      "url": "https://blog.google/innovation-and-ai/technology/developers-tools/introducing-gemma-4-12B/",
+      "file": "gemlaunch.html",
+      "bytes": 354967,
+      "sha256": "888416cc6a343f1d68ccd9f0d66a975f1b3fec827b70ce3b50808e3cd2997e14"
+    },
+    {
+      "url": "https://arxiv.org/html/2607.02770v2",
+      "file": "gemtrv.html",
+      "bytes": 254212,
+      "sha256": "ac0e1db069e3704392eca0564ca735fa9fc2fca223fe637a7cc72cdf0cb249c9"
+    },
+    {
+      "url": "https://huggingface.co/google/gemma-4-12B-it",
+      "file": "gemcardpage.html",
+      "bytes": 581437,
+      "sha256": "946574fa30d2a6382f7b174e51a84701e4098847a89781d1877a843c9b549d6c"
+    },
+    {
+      "url": "https://huggingface.co/google/gemma-4-12B-it/raw/main/README.md",
+      "file": "gemma.txt",
+      "bytes": 28484,
+      "sha256": "04a06469e3d83b941eaa776a3647b8690b5a7cc5c833af2381e5345bb1bb45c0"
+    },
+    {
+      "url": "https://huggingface.co/google/gemma-4-12B-it/raw/main/config.json",
+      "file": "gemconfig.json",
+      "bytes": 4422,
+      "sha256": "93885e87e7bb2a663d6d26773c693d74f23a6d928aebe8a6601b6310dc1e3f86"
+    },
+    {
+      "url": "https://thinkingmachines.ai/news/inkling-small/",
+      "file": "inkr.html",
+      "bytes": 337711,
+      "sha256": "30ff18dadd53ce15cb03917ba41f328eccc9c73455e1de0f1bc1a9f03f86bf41"
+    },
+    {
+      "url": "https://thinkingmachines.ai/news/introducing-inkling/",
+      "file": "inksite.html",
+      "bytes": 318065,
+      "sha256": "2795bbeef0f451c1ae15c1fb5d168db8f7411a9137499031bc8fde3ccf11503d"
+    },
+    {
+      "url": "https://thinkingmachines.ai/news/inkling-2-small/",
+      "file": "ink2site.html",
+      "bytes": 825238,
+      "sha256": "a737d3a548e89d5c68399348f885786f5e2007d2f6dead32a800bd205d1552f6"
+    },
+    {
+      "url": "https://huggingface.co/thinkingmachines/Inkling-2-Mini/raw/main/README.md",
+      "file": "inkminirepo.txt",
+      "bytes": 54898,
+      "sha256": "ab4fbc79a26f57a4160eae83ff33f7ec5442f4a6cae21478fdda36b4a0c13592"
+    },
+    {
+      "url": "https://huggingface.co/thinkingmachines/Inkling-Small/raw/main/config.json",
+      "file": "inkconfig.json",
+      "bytes": 2213,
+      "sha256": "97f5b56eb514587ae02a971e67cc24b030cf8d42f56dde67801199ff673a0ae5"
+    },
+    {
+      "url": "https://huggingface.co/thinkingmachines/Inkling-Small/raw/main/processor_config.json",
+      "file": "inkprocessor.json",
+      "bytes": 1109,
+      "sha256": "6781bc68707a8ed9cb7523b6c66af5479b069ba112668e87b7201dc175cee60e"
+    },
+    {
+      "url": "https://huggingface.co/thinkingmachines/Inkling-Small/raw/main/README.md",
+      "file": "ink.txt",
+      "bytes": 43928,
+      "sha256": "2de45e1f0d8d387626aa063dccd54c1f519c21b2adec1c1fd597e451ae08d5db"
+    },
+    {
+      "url": "https://thinkingmachines.ai/blog/interaction-models/",
+      "file": "interact.html",
+      "bytes": 317941,
+      "sha256": "fd86af8800c6725d1d72d72609d972079ca5b42b60619015dfb99b670bfdad85"
+    },
+    {
+      "url": "https://arxiv.org/html/2509.17765",
+      "file": "qwen.html",
+      "bytes": 369799,
+      "sha256": "1997007818dab026ab43edd3c7fe6a1ae615ac6d5d058ba9b3cc8de689cf3668"
+    },
+    {
+      "url": "https://huggingface.co/XiaomiMiMo/MiMo-V2.5",
+      "file": "mimopage.html",
+      "bytes": 352949,
+      "sha256": "9c85a97058ec3f6defce80b757c8d0d7889b0b04d21346e1fc290bc7545b1b48"
+    },
+    {
+      "url": "https://huggingface.co/nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16",
+      "file": "nemopage.html",
+      "bytes": 540515,
+      "sha256": "b9f7cfba165431e4c0e358eebc3c987dcad963818c999c0ea2eccbff5e30603f"
+    },
+    {
+      "url": "https://twango.dev/writing/gemma4-asr-benchmark",
+      "file": "ding.html",
+      "bytes": 77889,
+      "sha256": "99e28619a7924df66a9288d1aedce08ec3c5526b223217c766561b7586460db6"
+    },
+    {
+      "url": "https://arxiv.org/html/2606.10231v4",
+      "file": "melv.html",
+      "bytes": 212771,
+      "sha256": "eb9f851a091a1a8b40f0446dfe13fb64bcaaa9bdad318f5ad03a1c7132207a31"
+    },
+    {
+      "url": "https://arxiv.org/html/2610.01695v1",
+      "file": "mspv.html",
+      "bytes": 139907,
+      "sha256": "8d891dd0c25aaaee6f4cbd01314acc5f88d77c9797afe87285db1a8a6a9c2764"
+    },
+    {
+      "url": "https://arxiv.org/html/2407.15835v3",
+      "file": "dmelv.html",
+      "bytes": 272763,
+      "sha256": "a826a496efbc05037f876993152fc96a07b2aca3be504cfeae2e1549eda7642e"
+    },
+    {
+      "url": "https://arxiv.org/html/2607.04619v2",
+      "file": "cardv.html",
+      "bytes": 183577,
+      "sha256": "cc674ce4a869b2f8800a8d6ae366236ededd48797d9e725e70aa348b3e2fbc9c"
+    },
+    {
+      "url": "https://arxiv.org/html/2610.24239v1",
+      "file": "implv.html",
+      "bytes": 194890,
+      "sha256": "8daf82837e8e5457606ad4c5980d132f19c504bd3fedd3904c38ae97fcff87f8"
+    },
+    {
+      "url": "https://arxiv.org/html/2611.20954v1",
+      "file": "probev.html",
+      "bytes": 123384,
+      "sha256": "c6792f298dbbc3f28da05d8e48e32e544e082ba230a5f7264c6000d53b58814b"
+    },
+    {
+      "url": "https://huggingface.co/adept/fuyu-8b",
+      "file": "fuyusrc.html",
+      "bytes": 192676,
+      "sha256": "5f8c16a06faf90962f8abd932b9f9e64e0df558e43e7464479b169169319a559"
+    },
+    {
+      "url": "https://huggingface.co/adept/fuyu-8b/raw/main/config.json",
+      "file": "fuyuconfig.json",
+      "bytes": 767,
+      "sha256": "2ba335cb74549066209511394695cb0d01143ef29b725669f9052545372e48cd"
+    },
+    {
+      "url": "https://arxiv.org/html/2504.10462v1",
+      "file": "sailv.html",
+      "bytes": 341102,
+      "sha256": "c32cfde1847221b62fb0434d677eb51e0fba79014240a364a65c82d95fdefca7"
+    },
+    {
+      "url": "https://tuna-ai.org/tuna-2/",
+      "file": "tunapage.html",
+      "bytes": 28399,
+      "sha256": "48d77103e2828af8e0aee4da34a816da6bb59817cc05b3ec35586362a2935b04"
+    },
+    {
+      "url": "https://arxiv.org/html/2604.24763v2",
+      "file": "tuna2v.html",
+      "bytes": 460011,
+      "sha256": "a3c8f9a82da54a39d1b47a35ed166757ebb0ddb3b649e208b4d36b61051f34e6"
+    },
+    {
+      "url": "https://arxiv.org/html/2510.14979v2",
+      "file": "neov.html",
+      "bytes": 386693,
+      "sha256": "26eacd1fb1fa093a394f58831bc7e2bccbd44969eefea3632f8d2a321ff67536"
+    },
+    {
+      "url": "https://arxiv.org/html/2605.12500",
+      "file": "sense1.html",
+      "bytes": 1150316,
+      "sha256": "eaf28d1cb0ebea613e61865e4cd775b640fa31c08ecac0e820618c34c02c9b18"
+    },
+    {
+      "url": "https://arxiv.org/html/2609.11929v1",
+      "file": "sense15v.html",
+      "bytes": 991628,
+      "sha256": "612780c130a85a7b9cf8e30f7f5c9297868edc6214ae7c731b748d55a8ca628c"
+    },
+    {
+      "url": "https://huggingface.co/sensenova/SenseNova-U1.6-8B-MoT",
+      "file": "sense16.html",
+      "bytes": 232477,
+      "sha256": "c58d2a3011eadc1119364e73b3b06b4da675052e427e6305e9e007a069d05fe8"
+    },
+    {
+      "url": "https://github.com/OpenSenseNova/SenseNova-U1",
+      "file": "sensehub.html",
+      "bytes": 326494,
+      "sha256": "a125e7734c4c9648337ed955083b033cefeddc4b5ce9bd4b616fe46173fe7a1f"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/OpenSenseNova/SenseNova-U1/main/src/sensenova_u1/models/neo_unify/modeling_neo_vit.py",
+      "file": "s16embed.txt",
+      "bytes": 9528,
+      "sha256": "0feea3a7602ebd07a00c50e79aeab7a69ca901804afd23944859153591c3280e"
+    },
+    {
+      "url": "https://huggingface.co/sensenova/SenseNova-U1.6-8B-MoT/raw/main/config.json",
+      "file": "s16config.json",
+      "bytes": 2631,
+      "sha256": "6497591f64cb0dd6917fbb10c0cd13024e5817179a9aa3700998eb137a553d6b"
+    },
+    {
+      "url": "https://nv-tlabs.github.io/PixelUMM/",
+      "file": "nvpxsite.html",
+      "bytes": 38752,
+      "sha256": "4d8cc7887ee42dadc9cdb8dca9282b2ece08b485968a390500119442e7607816"
+    },
+    {
+      "url": "https://arxiv.org/html/2609.38597v1",
+      "file": "pxv.html",
+      "bytes": 700249,
+      "sha256": "e742ff3a71041bbbfdece24d77a860a37b2cb22c2aaa97603a1f365d84517db8"
+    },
+    {
+      "url": "https://arxiv.org/html/2406.11832v2",
+      "file": "eveonev.html",
+      "bytes": 286839,
+      "sha256": "316ab5a8460cc554bccd5963c6aefd94e0bab9e1ea6862a087146045cc4bd61a"
+    },
+    {
+      "url": "https://arxiv.org/html/2502.06788v2",
+      "file": "eve2v.html",
+      "bytes": 319703,
+      "sha256": "109b0237ef10bb33d4ac1eb625d6d01138306719f582e269e4ce2d1ccf7a13a6"
+    },
+    {
+      "url": "https://arxiv.org/html/2507.12566v1",
+      "file": "monov.html",
+      "bytes": 431206,
+      "sha256": "b9c51972dd7b775a753098bdd6ea663be6bfb752bf6a6edf528ffd29a3fee529"
+    },
+    {
+      "url": "https://arxiv.org/html/2611.17334v1",
+      "file": "unbundlev.html",
+      "bytes": 2111478,
+      "sha256": "cb94aced7fd35701c6885bbb307d66a07ffab31fdc841364c82a99e07fcb10de"
+    },
+    {
+      "url": "https://arxiv.org/html/2402.00235v1",
+      "file": "dota_v.html",
+      "bytes": 136131,
+      "sha256": "61955abfe3ded3cb4968c2c9c6be106a0d26d402fa67ece175b8544a980a37b4"
+    },
+    {
+      "url": "https://arxiv.org/html/2602.12546v1",
+      "file": "ntt.html",
+      "bytes": 156051,
+      "sha256": "2587998dee8f3e7f0cf044c636e5fe2a647d62fe90292ab9081a3fb52750fb0c"
+    },
+    {
+      "url": "https://arxiv.org/html/2102.03334",
+      "file": "viltr.html",
+      "bytes": 218084,
+      "sha256": "212a7d9d2a9dd882b95767b046a33508800847e5bd5162e3dea72ccd0d3ababe"
+    },
+    {
+      "url": "https://arxiv.org/pdf/2205.06175",
+      "file": "gatoarx.pdf",
+      "bytes": 7662379,
+      "sha256": "1d9ce8dfcac0f01296ac1dd6f1c0fbc94f7e180af2956adb5d27689407cf5332"
+    },
+    {
+      "url": "https://openai.com/index/image-gpt/",
+      "file": "igpt.html",
+      "bytes": 712089,
+      "sha256": "6619da77cc6baecebc556c3a1dc1afe4e4bc4c1228a1d14c41ca1b643e802076"
+    },
+    {
+      "url": "https://deepmind.google/blog/wavenet-a-generative-model-for-raw-audio/",
+      "file": "wv.html",
+      "bytes": 153917,
+      "sha256": "a4b72998e4d4ee7b42ff3f05c6dad6e3aeaa6729696c1130f06f2e99b8e2f285"
+    },
+    {
+      "url": "https://arxiv.org/html/2306.15687v2",
+      "file": "vboxv.html",
+      "bytes": 548940,
+      "sha256": "6fde2388a982417734d70272ae0c2243723725551c4c9a2995023c7686e4c8b7"
+    },
+    {
+      "url": "https://openai.com/index/hello-gpt-4o/",
+      "file": "openai4o.html",
+      "bytes": 476947,
+      "sha256": "ca7eb904c3502fbe1bf8999bb97c1e73810b831c662431740336732795746d93"
+    },
+    {
+      "url": "https://arxiv.org/html/2607.24653",
+      "file": "kimi3.html",
+      "bytes": 1520109,
+      "sha256": "6505e44daf30d6017c538c81915b3e060fd3dbc8f070c08e56cd0d9114f051b9"
+    },
+    {
+      "url": "https://arxiv.org/html/2405.09818",
+      "file": "chameleon.html",
+      "bytes": 501818,
+      "sha256": "014a567fdb22628cb78369d45105c40f078a16c31a51d1cb593b5383b8c6190f"
+    },
+    {
+      "url": "https://arxiv.org/html/2611.13689",
+      "file": "walrus2.html",
+      "bytes": 560396,
+      "sha256": "5d03f678d8037c73ba318ecef973a5ca1ff84c2910878164df1cafb8862d9b4a"
+    }
+  ]
+}

@@ -1,0 +1,125 @@
+=== PDF PAGE 1 ===
+NVIDIA V100
+TENSOR CORE GPU
+
+
+
+
+The World’s Most Powerful GPU                       SPECIFICATIONS
+The NVIDIA® V100 Tensor Core GPU is the world’s most powerful                              V100       V100       V100S
+accelerator for deep learning, machine learning, high-performance                            PCle      SXM2        PCle
+                                                                                          GPU Architecture                   NVIDIA Volta
+computing (HPC), and graphics. Powered by NVIDIA Volta™, a                    NVIDIA Tensor Cores                   640
+                                                                                                                              ® Cores                    5,120single V100 Tensor Core GPU offers the performance of nearly                  NVIDIA CUDA
+
+                                                                                                                                   7 TFLOPS      7.8 TFLOPS     8.2 TFLOPS32 CPUs—enabling researchers to tackle challenges that were                   Double-PrecisionPerformance
+                                                                                                                                 Single-Precisiononce unsolvable. The V100 won MLPerf, the first industry-wide AI                                 14 TFLOPS    15.7 TFLOPS    16.4 TFLOPS
+                                                                                                             Performance
+benchmark, validating itself as the world’s most powerful, scalable,          Tensor Performance  112 TFLOPS    125 TFLOPS    130 TFLOPS
+and versatile computing platform.                                                 GPU Memory            32 GB /16 GB HBM2       32 GB HBM2
+                                                                                                  Memory Bandwidth           900 GB/sec          1134 GB/sec
+                                                                                              ECC                                   Yes
+                                                                                                                               Interconnect                                                                                                                                   32 GB/sec    300 GB/sec     32 GB/sec                                                                                                                 Bandwidth   32X Faster Training Throughput             24X Higher Inference Throughput
+   than a CPU1                               than a CPU Server2                                           System Interface      PCIe Gen3  NVIDIA NVLink™   PCIe Gen3
+                                                                                                   Form Factor           PCIe Full                    PCIe Full                                                                                                                            SXM2                                                                                                                                          Height/Length                Height/Length
+   1X NVIDIA V100           32X                 1X NVIDIA V100       24X                                   Max Power                                                                                                                                     250 W        300 W         250 W                                                                                                         Comsumption
+          CPU                                CPU
+                                                                                                              Thermal Solution                      Passive
+                      0   10X  20X  30X  40X  50X                              0   10X  20X  30X  40X  50X                         Compute APIs       CUDA, DirectCompute, OpenCL™, OpenACC®
+                     Performance Normalized to CPU                              Performance Normalized to CPU
+
+
+  HPC: One V100 Server Node Replaces Up to 135
+  CPU-Only Server Nodes3
+
+     MILC                                                                     135
+
+   Chroma                                                          114
+
+     CPU
+
+              0                            50                           100                           150
+                                              Nodes Replaced
+
+
+
+
+
+                                                                                                                                         NVIDIA V100  |  DataSheet  |  Jan20
+=== PDF PAGE 2 ===
+GROUNDBREAKING INNOVATIONS
+
+           VOLTA ARCHITECTURE                 TENSOR CORE                        NEXT-GENERATION NVLINK
+            By pairing CUDA cores and                       Equipped with 640 Tensor Cores,                  NVIDIA NVLink in V100 delivers
+              Tensor Cores within a unified                    V100 delivers 130 teraFLOPS                    2X higher throughput compared
+                architecture, a single server                      (TFLOPS) of deep learning                            to the previous generation.
+               with V100 GPUs can replace                       performance. That’s 12X Tensor                Up to eight V100 accelerators
+             hundreds of commodity CPU                  FLOPS for deep learning                        can be interconnected at up to
+               servers for traditional HPC and                        training, and 6X Tensor FLOPS                      gigabytes per second (GB/sec) to
+             deep learning.                                          for deep learning inference                       unleash the highest application
+                                                    when compared to NVIDIA                       performance possible on a
+                                                               Pascal™ GPUs.                                      single server.
+
+         MAXIMUM                        HBM2                             PROGRAMMABILITY
+           EFFICIENCY MODE                           With a combination of improved                  V100 is architected from
+                                                       raw bandwidth of 900GB/s                         the ground up to simplify             The new maximum efficiency                                                                                                           C                                                       and higher DRAM utilization                       programmability. Its           mode allows data centers
+                                                                        efficiency at 95%, V100                      new independent thread                to achieve up to 40% higher
+                                                                     delivers 1.5X higher memory                      scheduling enables finer-grain             compute capacity per rack
+                                                           bandwidth over Pascal GPUs                       synchronization and improves                within the existing power
+                                                           as measured on STREAM. V100               GPU utilization by sharing               budget. In this mode, V100 runs
+                                                                                 is now available in a 32GB                        resources among small jobs.                at peak processing efficiency,
+                                                                   configuration that doubles                providing up to 80% of the
+                                                                the memory of the standard              performance at half the
+                                                   16GB offering.             power consumption.
+
+V100 is the flagship product of the NVIDIA data center platform for deep learning, HPC, and graphics. The platform
+accelerates over 600 HPC applications and every major deep learning framework. It's available everywhere, from
+desktops to servers to cloud services, delivering both dramatic performance gains and cost-savings opportunities.
+
+
+     EVERY DEEP LEARNING FRAMEWORK           600+ GPU-ACCELERATED APPLICATIONS
+
+
+
+                                                                                                                 HPC                                HPC                                            AMBERAMBER         ANSYSANSYS FluentFluent
+
+                                                                                                                 HPC  GAUSSIANGAUSSIAN         HPC  GROMACSGROMACS
+
+
+
+
+
+                                                                                                                 HPC                                                  LS-DYNALS-DYNA           HPC NAMDNAMD
+
+
+
+
+
+                                                                                                                 HPCHPC                                               OpenFOAMOpenFOAM        HPCHPC  SimuliaSimulia AbaqusAbaqus
+
+
+
+
+                                                                                                                 HPC                                                 VASPVASP                  HPC WRFWRF
+
+
+
+
+
+To learn more about the NVIDIA V100 Tensor Core GPU, visit www.nvidia.com/v100
+
+
+1  ResNet-50 training, dataset: ImageNet2012, BS=256  |  NVIDIA V100 comparison: NVIDIA DGX-2™ server, 1x V100 SXM3-32GB, MXNet
+    1.5.1, container=19.11-py3, mixed precision, throughput: 1,525 images/sec  |  Intel comparison: Supermicro SYS-1029GQ-TRT, 1 socket
+    Intel Gold 6240@2GHz/3.9Hz Turbo, Tensorflow 0.18, FP32 (only precision available), throughput: 48 images/sec
+2  BERT Base fine-tuning inference, dataset: SQuADv1.1, BS=1, sequence length=128  |  NVIDIA V100 comparison: Supermicro SYS-
+   4029GP-TRT, 1x V100-PCIE-16GB, pre-release container, mixed precision, NVIDIA TensorRT™ 6.0, throughput: 557 sentences/sec  |  Intel
+   comparison: 1 socket Intel Gold 6240@2.6GHz/3.9Hz Turbo, FP32 (only precision available), OpenVINO MKL-DNN v0.18, throughput: 23.5
+   sentences/sec
+3  16x V100-SXM2-32GB in NVIDIA HGX-2™  |  Application (dataset): MILC (APEX Medium) and Chroma (szscl21_24_128)  |  CPU server:
+   dual-socket Intel Xeon Platinum 8280 (Cascade Lake)
+
+
+© 2020 NVIDIA Corporation. All rights reserved. NVIDIA, the NVIDIA logo, Volta, CUDA, NVLink, OpenACC, TensorRT, DGX, HGX, and Pascal
+are trademarks and/or registered trademarks of NVIDIA Corporation in the U.S. and other countries. OpenCL is a trademark of Apple Inc.
+used under license to the Khronos Group Inc. All other trademarks and copyrights are the property of their respective owners. Jan20

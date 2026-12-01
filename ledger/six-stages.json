@@ -1,0 +1,3789 @@
+{
+  "version": "six-stages-v3",
+  "columns": [
+    {
+      "id": "acoustic",
+      "title": "声学表征",
+      "sub": "波形 · 频谱 · VAE / RedAE",
+      "method": "波形保留采样级相位与动态；log-Mel / FBank（如 80/128 维、16 kHz、10 ms 帧移）用固定滤波计算短时频带能量，本身无造塔训练参数。连续 VAE（如 Qwen-Audio-VAE、VibeVoice σ-VAE、自研 RedAE）与神经 codec（如 Mimi、X-Codec）则用重建、对抗及可选语义蒸馏把波形压为低帧率（7.5–50 Hz）连续潜变量或离散码；波形还原好不等于已对齐词级语义。",
+      "data": "固定波形切块、STFT 或 log-Mel 不需独立训练集。可学习表征侧：Qwen-Audio-VAE 语料池约 500 万 h（语音 300 万＋音乐 130 万＋声音 80 万 h），用 6 s 裁片训练，满批名义曝光约 25.6 万 h；自研港研2 的 RedAE 表征独立建账。",
+      "cost": "固定特征只有在线前处理与 I/O，无造塔卡时。Qwen-Audio-VAE 用 32×A100 80GB 跑 240 万步（折合 H200 ≈11 张 / 910B2 ≈27 张，墙钟未报）；下游直接复用已训 VAE/Codec 时，上游造塔卡时与特征提取须分账。",
+      "check": "记录采样率、声道拓扑与每秒帧数（50 / 25 / 12.5 / 7.5 Hz）。先用谱误差与听感测重建，再用音素、说话人与方位探针查瓶颈是否抹掉语义或相位信息；高 PESQ 不保证低 WER。",
+      "refs": [
+        {
+          "key": "qvae",
+          "url": "https://arxiv.org/pdf/2607.11738#page=3",
+          "label": "S94·p3",
+          "title": "Qwen-Audio-VAE Technical Report（连续声学 VAE）"
+        },
+        {
+          "key": "qvae",
+          "url": "https://arxiv.org/pdf/2607.11738#page=4",
+          "label": "S94·p4",
+          "title": "Qwen-Audio-VAE Technical Report（连续声学 VAE）"
+        },
+        {
+          "key": "qvae",
+          "url": "https://arxiv.org/pdf/2607.11738#page=5",
+          "label": "S94·p5",
+          "title": "Qwen-Audio-VAE Technical Report（连续声学 VAE）"
+        },
+        {
+          "key": "qvae",
+          "url": "https://arxiv.org/pdf/2607.11738#page=14",
+          "label": "S94·p14",
+          "title": "Qwen-Audio-VAE Technical Report（连续声学 VAE）"
+        },
+        {
+          "key": "vvoice",
+          "url": "https://arxiv.org/pdf/2508.19205#page=3",
+          "label": "S102·p3",
+          "title": "VibeVoice Technical Report（声学与语义 tokenizer 上游）"
+        },
+        {
+          "key": "whisper",
+          "url": "https://arxiv.org/pdf/2212.04356#page=3",
+          "label": "S22·p3",
+          "title": "Whisper：Robust Speech Recognition via Large-Scale Weak Supervision"
+        },
+        {
+          "key": "melv",
+          "url": "https://arxiv.org/html/2606.10231v4",
+          "label": "S65",
+          "title": "Mel-LLM v4：去塔与随机塔/预训练塔的消融"
+        }
+      ]
+    },
+    {
+      "id": "masked",
+      "title": "Masked Prediction SSL",
+      "sub": "遮住片段 · 预测缺失表征",
+      "method": "不用人工逐字稿：wav2vec 2.0 在掩码位置做量化表示对比；HuBERT 预测离线聚类簇；WavLM 叠加混叠去噪；BEST-RQ 预测固定随机投影码；Dasheng MAE 重建 75% 遮挡频谱块；自研「北京·盘古」即在此段构建大规模无标 SSL 声学底座。产物是上下文声学表征（浅层偏声学、中层偏音素/词），仍需下游对齐才成转写器。",
+      "data": "小规模起点：wav2vec 2.0 BASE 仅 960 h（LS）；中型开源标杆：HuBERT XL 6 万 h、WavLM Large 9.4 万 h、Dasheng 多域 27.2 万 h；工业大规模：Seed-ASR LUISE-CN 770 万 h（ML 1,240 万 h）、USM 1,200 万 h。无标时长不可与配对转写时长混加。",
+      "cost": "完整卡时锚点：wav2vec 2.0 BASE 64×V100×38.4 h（≈2,458 V100 卡时，折合 H200 ≈311 / 910B2 ≈817 卡时）；LARGE LV-60k 128×V100×124.8 h（≈15,974 V100 卡时，折合 H200 ≈2,018 / 910B2 ≈5,311 卡时）；Dasheng-1.2B 8×A100×96 h（≈768 A100 卡时，折合 H200 ≈242 / 910B2 ≈637 卡时）。",
+      "check": "在冻结各层跑音素、词边界、说话人与情绪线性探针（末层可能因重建目标回退至局部声学），再固定同一小批转写测 CTC / LLM 转化率。SpecAugment 或机器伪标转写均不算掩码 SSL。",
+      "refs": [
+        {
+          "key": "wav2vec",
+          "url": "https://arxiv.org/pdf/2006.11477#page=4",
+          "label": "S25·p4",
+          "title": "wav2vec 2.0：对比式自监督语音预训练"
+        },
+        {
+          "key": "hubert",
+          "url": "https://arxiv.org/pdf/2106.07447#page=4",
+          "label": "S26·p4",
+          "title": "HuBERT：Self-Supervised Speech Representation Learning by Masked Prediction of Hidden Units"
+        },
+        {
+          "key": "wavlm",
+          "url": "https://arxiv.org/pdf/2110.13900#page=11",
+          "label": "S27·p11",
+          "title": "WavLM：Full Stack Speech Processing"
+        },
+        {
+          "key": "pasad",
+          "url": "https://arxiv.org/pdf/2107.04734#page=1",
+          "label": "S93·p1",
+          "title": "Pasad 等：wav2vec 2.0 各层的声学、音素及词汇表征探测"
+        },
+        {
+          "key": "pasad",
+          "url": "https://arxiv.org/pdf/2107.04734#page=5",
+          "label": "S93·p5",
+          "title": "Pasad 等：wav2vec 2.0 各层的声学、音素及词汇表征探测"
+        },
+        {
+          "key": "dasheng",
+          "url": "https://arxiv.org/pdf/2406.06992#page=2",
+          "label": "S100·p2",
+          "title": "Dasheng：Scaling up masked audio encoder learning for general audio classification"
+        },
+        {
+          "key": "dasheng",
+          "url": "https://arxiv.org/pdf/2406.06992#page=3",
+          "label": "S100·p3",
+          "title": "Dasheng：Scaling up masked audio encoder learning for general audio classification"
+        },
+        {
+          "key": "seed",
+          "url": "https://arxiv.org/pdf/2407.04675#page=5",
+          "label": "S07·p5",
+          "title": "Seed-ASR：LUISE、上下文与序列风险训练"
+        },
+        {
+          "key": "seed",
+          "url": "https://arxiv.org/pdf/2407.04675#page=18",
+          "label": "S07·p18",
+          "title": "Seed-ASR：LUISE、上下文与序列风险训练"
+        }
+      ]
+    },
+    {
+      "id": "asr",
+      "title": "AED＋CTC ASR",
+      "sub": "监督识别 · 单头或真联合",
+      "method": "以配对转写（含机器伪标与翻译）训练识别器，但损失机制分三种：Whisper、FireRedASR2-AED、AuT 仅用注意力解码 CE；Granite、Freeze-Omni、LegoSLM 仅用 CTC；仅 WeNet / Schmitt 等让 CTC 与 AED 梯度同时回传共享 encoder 才算真联合造塔。本段产出的高质量 ASR encoder 是港研1、AF3、Qwen2-Audio 等向⑤跃迁的公共跳板。",
+      "data": "中量级可复现：Granite 商用子集 6.05 万 h、OWSM v3.1 18 万 h、FireRedASR2-AED 20 万 h；大规模弱/伪标：Whisper v2 68 万 h、Whisper large-v3 500 万 h（100 万弱＋400 万伪，2 遍）、Qwen3-Omni AuT 2,000 万 h、Qwen3-ASR 小塔 4,000 万 h。",
+      "cost": "完整开放卡时锚点：OWSM v3.1 medium（18 万 h）用 64×A100 40GB，作者估计 ≈24,600 A100 卡时（折合 H200 ≈7,757 / 910B2 ≈20,413 卡时）；small 版 ≈3,200 A100 卡时。Whisper、FireRedASR2、AuT 均未报墙钟。",
+      "check": "分语种/方言/噪声报 CER 与 WER；若需词级时间戳或流式首字，单测边界误差与静音幻写率。严禁混淆“共享塔受 CTC 梯度”“事后冻塔补 CTC 对齐头”与“解码浅融合”。",
+      "refs": [
+        {
+          "key": "whisper",
+          "url": "https://arxiv.org/pdf/2212.04356#page=2",
+          "label": "S22·p2",
+          "title": "Whisper：Robust Speech Recognition via Large-Scale Weak Supervision"
+        },
+        {
+          "key": "wh3release",
+          "url": "https://github.com/openai/whisper/discussions/1762",
+          "label": "S92",
+          "title": "Whisper large-v3 发布公告（OpenAI / jongwook）"
+        },
+        {
+          "key": "fire2",
+          "url": "https://arxiv.org/pdf/2603.10420#page=4",
+          "label": "S01·p4",
+          "title": "FireRedASR2S 技术报告（FireRedASR2 模块）"
+        },
+        {
+          "key": "granite",
+          "url": "https://arxiv.org/pdf/2505.08699#page=2",
+          "label": "S51·p2",
+          "title": "Granite-speech 首发技术报告"
+        },
+        {
+          "key": "rwthpdf",
+          "url": "https://arxiv.org/pdf/2603.15045#page=3",
+          "label": "S09·p3",
+          "title": "Schmitt 等：原排版 PDF"
+        },
+        {
+          "key": "qwen",
+          "url": "https://arxiv.org/html/2509.17765#S2.SS2",
+          "label": "S18",
+          "title": "Qwen3-Omni 技术报告"
+        },
+        {
+          "key": "owsm",
+          "url": "https://arxiv.org/pdf/2401.16658#page=2",
+          "label": "S24·p2",
+          "title": "OWSM v3.1：开放 E-Branchformer 训练对照"
+        }
+      ]
+    },
+    {
+      "id": "llmasr",
+      "title": "LLM ASR",
+      "sub": "接入语言主干 · 专职转写",
+      "method": "将声学表征（或词表对齐 CTC 后验、双连续潜变量）接入解码器式 LLM，按转写文本算 CE，后段可选 MWER / GSPO / GRPO 强化。参数解冻跨度极大：双冻结只训线性桥（SLAM）、冻 LLM 反传更新塔与桥（Seed-ASR / 北京路线参照）、冻塔训桥+LoRA（Granite），或三端联调（FireRedASR2-LLM）。专职转写模型不自动听懂环境声。",
+      "data": "轻接桥：SLAM-ASR 复用 960 h（LS）；中型工业：Granite 4.0 9 万 h ASR＋2.1 万 h 翻译、FireRedASR2-LLM 复用 20 万 h、Seed-ASR CN 56.2 万 h；超大规模：Qwen-Audio-3.0-ASR 预训 2,000 万 h＋冷却 100 万 h。",
+      "cost": "轻接桥：SLAM-ASR 4×GPU×4 h（≈16 原卡时，不含上游塔）；全端联训参照：日语 HuBERT+GPT 4×A100×56 h（≈224 A100 卡时，折 H200 ≈71 / 910B2 ≈186 卡时）；RL 段参照：Qwen-Audio-3.0-ASR 仅 GRPO 32×A100 ≤24 h（≤768 A100 卡时，折 H200 ≤242 / 910B2 ≤637 卡时）。",
+      "check": "同语料同底座对比独立 AED/CTC 基线：不只看朗读集 WER，必测方言、中英混说、罕见热词、长录音单遍说话人切分、静音幻写与单卡吞吐 RTFx（含 CTC 自投机加速）。",
+      "refs": [
+        {
+          "key": "slam",
+          "url": "https://arxiv.org/pdf/2402.08846#page=2",
+          "label": "S30·p2",
+          "title": "SLAM-ASR：An Embarrassingly Simple Approach for LLM with Strong ASR Capacity"
+        },
+        {
+          "key": "slam",
+          "url": "https://arxiv.org/pdf/2402.08846#page=6",
+          "label": "S30·p6",
+          "title": "SLAM-ASR：An Embarrassingly Simple Approach for LLM with Strong ASR Capacity"
+        },
+        {
+          "key": "fire2",
+          "url": "https://arxiv.org/pdf/2603.10420#page=5",
+          "label": "S01·p5",
+          "title": "FireRedASR2S 技术报告（FireRedASR2 模块）"
+        },
+        {
+          "key": "seed",
+          "url": "https://arxiv.org/pdf/2407.04675#page=5",
+          "label": "S07·p5",
+          "title": "Seed-ASR：LUISE、上下文与序列风险训练"
+        },
+        {
+          "key": "seed",
+          "url": "https://arxiv.org/pdf/2407.04675#page=20",
+          "label": "S07·p20",
+          "title": "Seed-ASR：LUISE、上下文与序列风险训练"
+        },
+        {
+          "key": "lego",
+          "url": "https://arxiv.org/pdf/2505.11352#page=3",
+          "label": "S106·p3",
+          "title": "LegoSLM: Connecting LLM with Speech Encoder using CTC Posteriors"
+        },
+        {
+          "key": "specasr",
+          "url": "https://arxiv.org/pdf/2603.11243#page=1",
+          "label": "S109·p1",
+          "title": "Self-Speculative Decoding for LLM-based ASR with CTC Encoder Drafts"
+        },
+        {
+          "key": "specasr",
+          "url": "https://arxiv.org/pdf/2603.11243#page=3",
+          "label": "S109·p3",
+          "title": "Self-Speculative Decoding for LLM-based ASR with CTC Encoder Drafts"
+        },
+        {
+          "key": "newq",
+          "url": "https://arxiv.org/pdf/2609.07549#page=8",
+          "label": "S21·p8",
+          "title": "Qwen-Audio-3.0-ASR 技术报告"
+        },
+        {
+          "key": "codeswitch",
+          "url": "https://arxiv.org/pdf/2412.00721v1#page=3",
+          "label": "S103·p3",
+          "title": "A Comparative Study of LLM-based ASR and Whisper in Low Resource and Code Switching Scenario"
+        }
+      ]
+    },
+    {
+      "id": "general",
+      "title": "LLM 通用音频理解",
+      "sub": "语音 · 环境声 · 音乐 · 交错对话",
+      "method": "用富描述、声音事件/乐理属性、多轮指令问答或词级音文交错序列对齐开放语义空间。五条主流路径：①先描述式二次造塔再接 LLM（AF-Whisper→AF3，港研1方案A参照）；②ASR 塔直连多任务课程（Qwen2-Audio/2.5-Omni，港研1方案B参照）；③MAE/SSL 跨过③直奔⑤（MiDashengLM/SPIRIT LM）；④双塔冻结 AND（SALMONN）；⑤无独立深塔直投（Mel-LLM/Gemma 4/港研2 RedAE）。",
+      "data": "轻量双塔：SALMONN S2 约 4,400 任务 h（230 万条）；中等规模：Qwen2-Audio 52 万任务 h、SPIRIT LM 57 万 h 语音＋300B token、MiDashengLM 预训 110 万 h（SFT 35.2 万 h）；超大规模：AF-Whisper 1,325 万对×5 遍、AF-Next 约 100 万 h（1.08 亿条）、Qwen3-Omni S2 音频 0.77T token。",
+      "cost": "完整披露卡时锚点：AF2-3B 三段 128×A100×228 h（≈29,184 A100 卡时，折 H200 ≈9,202 / 910B2 ≈24,217 卡时）；SPIRIT LM 64×A100×336 h（≈21,504 A100 卡时，折 H200 ≈6,780 / 910B2 ≈17,844 卡时）；MiDashengLM 原流程约 19,200 GPU 卡时。",
+      "check": "分项报告语音、环境声、音乐与副语言（情绪/语调/说话人）指标；长音频加测时间戳推理（30 min CoT）。必须加“静音输入”“打乱音轨”或“同词异调”对照，排查模型是否仅靠文本先验盲猜。",
+      "refs": [
+        {
+          "key": "af3final",
+          "url": "https://proceedings.neurips.cc/paper_files/paper/2025/file/3babb6b453cb59d87cb58a1219ef914b-Paper-Conference.pdf#page=26",
+          "label": "S38·p26",
+          "title": "Audio Flamingo 3（NeurIPS 2025 正式记录）"
+        },
+        {
+          "key": "af3final",
+          "url": "https://proceedings.neurips.cc/paper_files/paper/2025/file/3babb6b453cb59d87cb58a1219ef914b-Paper-Conference.pdf#page=41",
+          "label": "S38·p41",
+          "title": "Audio Flamingo 3（NeurIPS 2025 正式记录）"
+        },
+        {
+          "key": "af2",
+          "url": "https://arxiv.org/pdf/2503.03983#page=21",
+          "label": "S34·p21",
+          "title": "Audio Flamingo 2（arXiv，附训练成本）"
+        },
+        {
+          "key": "omni25",
+          "url": "https://arxiv.org/pdf/2503.20215#page=6",
+          "label": "S14·p6",
+          "title": "Qwen2.5-Omni 技术报告（Thinker-Talker 流式全模态）"
+        },
+        {
+          "key": "afnext",
+          "url": "https://arxiv.org/pdf/2604.10905#page=5",
+          "label": "S99·p5",
+          "title": "Audio Flamingo Next：长音频描述与时间定位推理"
+        },
+        {
+          "key": "afnext",
+          "url": "https://arxiv.org/pdf/2604.10905#page=18",
+          "label": "S99·p18",
+          "title": "Audio Flamingo Next：长音频描述与时间定位推理"
+        },
+        {
+          "key": "midalm",
+          "url": "https://arxiv.org/pdf/2508.03983#page=8",
+          "label": "S101·p8",
+          "title": "MiDashengLM：Efficient Audio Understanding with General Audio Captions"
+        },
+        {
+          "key": "spirit",
+          "url": "https://arxiv.org/pdf/2402.05755#page=4",
+          "label": "S15·p4",
+          "title": "SPIRIT LM：语音—文本词级交错语言模型与表现力单元"
+        },
+        {
+          "key": "spirit",
+          "url": "https://arxiv.org/pdf/2402.05755#page=19",
+          "label": "S15·p19",
+          "title": "SPIRIT LM：语音—文本词级交错语言模型与表现力单元"
+        },
+        {
+          "key": "melv",
+          "url": "https://arxiv.org/html/2606.10231v4",
+          "label": "S65",
+          "title": "Mel-LLM v4：去塔与随机塔/预训练塔的消融"
+        }
+      ]
+    },
+    {
+      "id": "spatial",
+      "title": "空间音频",
+      "sub": "方位 · 距离 · 多源运动",
+      "method": "保留同步双耳、立体声、FOA 或校准麦阵的通道间相位/强度差，学习声源 DoA、距离和运动轨迹。两条范式：在单声道语义模型旁新增几何预训空间塔做 AND 融合（MiDashengLM-Spatial / SpheraAudio），或左右耳分别走完全冻结的通用 codec 并拼接显式耳间差特征直通⑥（AURA）。混成单声道后无法靠指令问答找回方位。",
+      "data": "MiDashengLM-Spatial 合成 1.3 万 h 双耳库（100 万段），每段 6 问衍生 600 万 QA；AURA 四步课程样本合计 172 万–194 万条（末段 87.2 万问）；SpheraQA 的 2.05 万题（24.92 h）属评测集而非训练集。切勿按声道数或每景设问数虚增唯一音频小时。",
+      "cost": "MiDashengLM-Spatial 与 SpheraAudio 未披露分段卡数与墙钟；AURA 报 4×GPU 串行跑四步单轮课程（卡型与墙钟未列）。RIR/HRTF 物理仿真、大模型制标与上游单声道底座历史卡时须独立建账。",
+      "check": "分开评测模拟房间与真实录音（LOCATA / STARSS23）、单源与多源重叠；同时报告方位角/仰角误差、距离误差及“属性—声源”绑定准确率。必做左右互换与声场旋转一致性检验，并用单声道基线剥离文本猜测。",
+      "refs": [
+        {
+          "key": "midasp",
+          "url": "https://arxiv.org/pdf/2610.11156#page=6",
+          "label": "S96·p6",
+          "title": "MiDashengLM-Spatial：通用语义塔与 Spatial-Dasheng 空间塔"
+        },
+        {
+          "key": "midasp",
+          "url": "https://arxiv.org/pdf/2610.11156#page=7",
+          "label": "S96·p7",
+          "title": "MiDashengLM-Spatial：通用语义塔与 Spatial-Dasheng 空间塔"
+        },
+        {
+          "key": "midasp",
+          "url": "https://arxiv.org/pdf/2610.11156#page=8",
+          "label": "S96·p8",
+          "title": "MiDashengLM-Spatial：通用语义塔与 Spatial-Dasheng 空间塔"
+        },
+        {
+          "key": "audsp",
+          "url": "https://arxiv.org/pdf/2611.18112#page=4",
+          "label": "S97·p4",
+          "title": "SpheraAudio：Any Channel Count, One Token Stream"
+        },
+        {
+          "key": "audsp",
+          "url": "https://arxiv.org/pdf/2611.18112#page=13",
+          "label": "S97·p13",
+          "title": "SpheraAudio：Any Channel Count, One Token Stream"
+        },
+        {
+          "key": "audsp",
+          "url": "https://arxiv.org/pdf/2611.18112#page=15",
+          "label": "S97·p15",
+          "title": "SpheraAudio：Any Channel Count, One Token Stream"
+        },
+        {
+          "key": "audsp",
+          "url": "https://arxiv.org/pdf/2611.18112#page=17",
+          "label": "S97·p17",
+          "title": "SpheraAudio：Any Channel Count, One Token Stream"
+        },
+        {
+          "key": "aura",
+          "url": "https://arxiv.org/pdf/2611.13687#page=15",
+          "label": "S98·p15",
+          "title": "AURA：从冻结通用 codec 学习双耳空间问答"
+        },
+        {
+          "key": "aura",
+          "url": "https://arxiv.org/pdf/2611.13687#page=17",
+          "label": "S98·p17",
+          "title": "AURA：从冻结通用 codec 学习双耳空间问答"
+        },
+        {
+          "key": "aura",
+          "url": "https://arxiv.org/pdf/2611.13687#page=25",
+          "label": "S98·p25",
+          "title": "AURA：从冻结通用 codec 学习双耳空间问答"
+        },
+        {
+          "key": "aura",
+          "url": "https://arxiv.org/pdf/2611.13687#page=26",
+          "label": "S98·p26",
+          "title": "AURA：从冻结通用 codec 学习双耳空间问答"
+        }
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "id": "gy1",
+      "group": "自研路线",
+      "name": "港研1 · 通用理解",
+      "sub": "FireRed2 塔扩通用 LLM",
+      "chains": [
+        [
+          "a",
+          "u"
+        ]
+      ],
+      "featured": true,
+      "note": "自研路线「港研1」：直接继承③阶段已训好的 FireRedASR2-AED Conformer 编码器（省去重训识别塔），在⑤阶段接入 LLM 进行通用音频理解（语音、环境声、音乐与副语言）多任务训练；可参考 AF-Whisper→AF3（先描述式造塔再接 LLM）或 Qwen2-Audio（直连多任务课程）的过渡账本，实训数据与算力待立项实测后填报。",
+      "stops": [
+        {
+          "id": "a",
+          "col": 3,
+          "track": 1,
+          "kind": "reuse",
+          "name": "FireRedASR2-AED",
+          "data": "继承公开 20 万 h 塔",
+          "cost": "up",
+          "cards": [
+            "fire-1"
+          ],
+          "refs": [
+            {
+              "key": "fire2",
+              "url": "https://arxiv.org/pdf/2603.10420#page=4",
+              "label": "S01·p4",
+              "title": "FireRedASR2S 技术报告（FireRedASR2 模块）"
+            },
+            {
+              "key": "fire2",
+              "url": "https://arxiv.org/pdf/2603.10420#page=5",
+              "label": "S01·p5",
+              "title": "FireRedASR2S 技术报告（FireRedASR2 模块）"
+            },
+            {
+              "key": "fire2",
+              "url": "https://arxiv.org/pdf/2603.10420#page=7",
+              "label": "S01·p7",
+              "title": "FireRedASR2S 技术报告（FireRedASR2 模块）"
+            },
+            {
+              "key": "fire_repo",
+              "url": "https://raw.githubusercontent.com/FireRedTeam/FireRedASR2S/main/README.md",
+              "label": "S06",
+              "title": "FireRedASR2S 官方实现说明"
+            },
+            {
+              "key": "fire1",
+              "url": "https://arxiv.org/pdf/2501.14350#page=2",
+              "label": "S02·p2",
+              "title": "FireRedASR 初代技术报告（继承的配方）"
+            },
+            {
+              "key": "fire1",
+              "url": "https://arxiv.org/pdf/2501.14350#page=7",
+              "label": "S02·p7",
+              "title": "FireRedASR 初代技术报告（继承的配方）"
+            }
+          ],
+          "method": "复用 FireRedASR2-AED 发布的 Conformer 声学编码器（80 维 FBank、10 ms 帧移）；上游约 20 万 h 为历史转写沉没成本，不计作本项目新增非转写训练数据。"
+        },
+        {
+          "id": "u",
+          "col": 5,
+          "track": 1,
+          "kind": "plan",
+          "name": "通用音频 LLM 训练",
+          "data": "目标：语音/事件/音乐",
+          "cost": "nd",
+          "cards": [],
+          "refs": [],
+          "method": "港研1 核心研发段：将 FireRedASR2 编码器经适配桥接入目标 LLM 主干，开展通用音频理解（富描述、声音事件、音乐与副语言问答）训练；具体数据配比、解冻节奏与目标集群卡时待实测填报。"
+        }
+      ],
+      "transitions": [],
+      "edges": [
+        [
+          "a",
+          "u"
+        ]
+      ],
+      "join": "单线"
+    },
+    {
+      "id": "bj-pangu",
+      "group": "自研路线",
+      "name": "北京·盘古 → 北京",
+      "sub": "表征→SSL(盘古)→LLM ASR",
+      "chains": [
+        [
+          "in",
+          "s",
+          "l"
+        ]
+      ],
+      "featured": true,
+      "note": "自研路线「北京、盘古 → 北京」：从①声学表征起步，先经②大规模掩码自监督（SSL）预训练底座（称为「北京、盘古」阶段），随后跳过独立③ AED 识别器，直接接入④ LLM 主干完成专职语音转写（称为「北京」阶段），技术范式对标 Seed-ASR（LUISE→冻/调 LLM 转写）与 Qwen-Audio-3.0-ASR。",
+      "stops": [
+        {
+          "id": "in",
+          "col": 1,
+          "track": 1,
+          "kind": "input",
+          "name": "声学表征前端",
+          "data": "波形 / log-Mel · 16 kHz",
+          "cost": "na",
+          "cards": [],
+          "refs": [],
+          "method": "从原始波形或标准 FBank / log-Mel 帧序列出发，无独立上游造塔作业。"
+        },
+        {
+          "id": "s",
+          "col": 2,
+          "track": 1,
+          "kind": "plan",
+          "name": "北京·盘古 SSL 底座",
+          "data": "无转写音频（待定）",
+          "cost": "nd",
+          "cards": [],
+          "refs": [],
+          "method": "「北京、盘古」阶段：大规模无标注音频掩码自监督预训练（如 BEST-RQ / 迭代聚类掩码预测），构建通用语音声学表征塔；无标注小时规模与实训卡时待实测填报。"
+        },
+        {
+          "id": "l",
+          "col": 4,
+          "track": 1,
+          "kind": "plan",
+          "name": "北京 · LLM ASR",
+          "data": "配对转写语料（待定）",
+          "cost": "nd",
+          "cards": [],
+          "refs": [],
+          "method": "「北京」阶段：承接盘古 SSL 编码器，经降采样适配桥接入文本 LLM 主干做专职转写（含方言/热词/抗噪 SFT 与可选序列优化）；配对小时数、解冻策略与目标卡时待实测填报。"
+        }
+      ],
+      "transitions": [],
+      "edges": [
+        [
+          "in",
+          "s"
+        ],
+        [
+          "s",
+          "l"
+        ]
+      ],
+      "join": "单线"
+    },
+    {
+      "id": "gy2",
+      "group": "自研路线",
+      "name": "港研2 · Encoder-Free",
+      "sub": "RedAE 表征直通通用 LLM",
+      "chains": [
+        [
+          "in",
+          "u"
+        ]
+      ],
+      "featured": true,
+      "note": "自研路线「港研2」：基于自研连续音频表征 RedAE 直接作为 LLM 输入的 Encoder-Free（无独立深层听觉编码塔）方案，从①直达⑤训练通用音频理解 LLM；技术对照为 Mel-LLM（浅频谱直投）、Gemma 4 12B（原波形块直投）与 Qwen-Audio-VAE / VibeVoice（低帧率连续声学自编码表征）。",
+      "stops": [
+        {
+          "id": "in",
+          "col": 1,
+          "track": 1,
+          "kind": "plan",
+          "name": "RedAE 音频表征",
+          "data": "连续压缩表征（自研）",
+          "cost": "nd",
+          "cards": [],
+          "refs": [],
+          "method": "以自研 RedAE（Audio Autoencoder）替代传统深层 ASR/SSL 语音塔，将音频压缩为低帧率连续表征直接对齐语言主干输入空间；RedAE 预训练数据量与卡时独立建账，待实测填报。"
+        },
+        {
+          "id": "u",
+          "col": 5,
+          "track": 1,
+          "kind": "plan",
+          "name": "通用音频 LLM 训练",
+          "data": "Encoder-Free 多任务",
+          "cost": "nd",
+          "cards": [],
+          "refs": [],
+          "method": "「港研2」核心研发段：不外挂深层语音识别塔，由语言主干直接消费 RedAE 连续表征并联合训练语音识别、环境声事件、音乐与多轮音频理解；需重点对比有塔基线（港研1）在噪声转写、长音频吞吐与环境声细粒度理解上的 ROI。"
+        }
+      ],
+      "transitions": [],
+      "edges": [
+        [
+          "in",
+          "u"
+        ]
+      ],
+      "join": "单线"
+    },
+    {
+      "id": "wav2",
+      "group": "自监督路线",
+      "name": "wav2vec 2.0 BASE",
+      "sub": "SSL → 纯 CTC 独立基线",
+      "chains": [
+        [
+          "in",
+          "s",
+          "a"
+        ]
+      ],
+      "featured": false,
+      "note": "经典纯语音自监督基线，终点停在③的独立 CTC 识别器（不接 LLM），用于标定②无标预训练到③小样本转写微调（10 min–960 h）的转化效率与完整 V100 卡时锚点。",
+      "stops": [
+        {
+          "id": "in",
+          "col": 1,
+          "track": 1,
+          "kind": "input",
+          "name": "原始波形",
+          "data": "16 kHz · 7 层时域卷积",
+          "cost": "na",
+          "cards": [],
+          "refs": [
+            {
+              "key": "wav2vec",
+              "url": "https://arxiv.org/pdf/2006.11477#page=2",
+              "label": "S25·p2",
+              "title": "wav2vec 2.0：对比式自监督语音预训练"
+            }
+          ],
+          "method": "多层时域卷积将原始波形压为局部特征帧，随掩码自监督目标联合更新。"
+        },
+        {
+          "id": "s",
+          "col": 2,
+          "track": 1,
+          "kind": "train",
+          "name": "掩码对比 SSL",
+          "data": "960 h 无标（LS）",
+          "cost": "w2base",
+          "cards": [
+            "roots-1"
+          ],
+          "refs": [
+            {
+              "key": "wav2vec",
+              "url": "https://arxiv.org/pdf/2006.11477#page=4",
+              "label": "S25·p4",
+              "title": "wav2vec 2.0：对比式自监督语音预训练"
+            },
+            {
+              "key": "wav2vec",
+              "url": "https://arxiv.org/pdf/2006.11477#page=5",
+              "label": "S25·p5",
+              "title": "wav2vec 2.0：对比式自监督语音预训练"
+            }
+          ],
+          "method": "在掩码位置对比分辨正确量化潜表示，跑 40 万步；64×V100 跑约 38.4 h（≈2,458 V100 卡时，折合 H200 ≈311 / 910B2 ≈817 卡时）。"
+        },
+        {
+          "id": "a",
+          "col": 3,
+          "track": 1,
+          "kind": "train",
+          "name": "分档 CTC 微调",
+          "data": "10 min–960 h 转写",
+          "cost": "g8or24",
+          "cards": [
+            "roots-3"
+          ],
+          "refs": [
+            {
+              "key": "wav2vec",
+              "url": "https://arxiv.org/pdf/2006.11477#page=5",
+              "label": "S25·p5",
+              "title": "wav2vec 2.0：对比式自监督语音预训练"
+            },
+            {
+              "key": "wav2vec",
+              "url": "https://arxiv.org/pdf/2006.11477#page=4",
+              "label": "S25·p4",
+              "title": "wav2vec 2.0：对比式自监督语音预训练"
+            }
+          ],
+          "method": "挂字符级线性 CTC 头微调（前 1 万步冻 Transformer），BASE 用 8×GPU，墙钟未报。"
+        }
+      ],
+      "transitions": [],
+      "edges": [
+        [
+          "in",
+          "s"
+        ],
+        [
+          "s",
+          "a"
+        ]
+      ],
+      "join": "单线"
+    },
+    {
+      "id": "hub",
+      "group": "自监督路线",
+      "name": "HuBERT XL → SLAM",
+      "sub": "SSL → 转写微调 → 双冻接桥",
+      "chains": [
+        [
+          "in",
+          "s",
+          "a",
+          "l"
+        ]
+      ],
+      "featured": false,
+      "note": "完整展示“②自监督（6 万 h）→ ③转写微调（960 h）→ ④双冻结仅训线性桥（960 h）”的三级分工：若直接复用③现成微调权重，④只需约 16 GPU 卡时即可上线；原表 4 证明跳过③直连④时 WER 几乎翻倍。",
+      "stops": [
+        {
+          "id": "in",
+          "col": 1,
+          "track": 1,
+          "kind": "input",
+          "name": "原始波形",
+          "data": "16 kHz · 可学卷积前端",
+          "cost": "na",
+          "cards": [],
+          "refs": [
+            {
+              "key": "hubert",
+              "url": "https://arxiv.org/pdf/2106.07447#page=3",
+              "label": "S26·p3",
+              "title": "HuBERT：Self-Supervised Speech Representation Learning by Masked Prediction of Hidden Units"
+            }
+          ],
+          "method": "7 层时域卷积编码波形，与 Transformer 一同参与上游 SSL。"
+        },
+        {
+          "id": "s",
+          "col": 2,
+          "track": 1,
+          "kind": "train",
+          "name": "HuBERT XL 聚类",
+          "data": "6 万 h 无标（LL）",
+          "cost": "hubert-dev",
+          "cards": [
+            "roots-4"
+          ],
+          "refs": [
+            {
+              "key": "hubert",
+              "url": "https://arxiv.org/pdf/2106.07447#page=4",
+              "label": "S26·p4",
+              "title": "HuBERT：Self-Supervised Speech Representation Learning by Masked Prediction of Hidden Units"
+            }
+          ],
+          "method": "Libri-Light 6 万 h 上遮帧预测离线 k-means 簇；256×GPU 跑 40 万步，卡型与墙钟未报。"
+        },
+        {
+          "id": "a",
+          "col": 3,
+          "track": 1,
+          "kind": "reuse",
+          "name": "ASR 微调版 XL",
+          "data": "960 h 转写（LS）",
+          "cost": "up",
+          "cards": [
+            "slam-1"
+          ],
+          "refs": [
+            {
+              "key": "slam",
+              "url": "https://arxiv.org/pdf/2402.08846#page=4",
+              "label": "S30·p4",
+              "title": "SLAM-ASR：An Embarrassingly Simple Approach for LLM with Strong ASR Capacity"
+            },
+            {
+              "key": "slam",
+              "url": "https://arxiv.org/pdf/2402.08846#page=6",
+              "label": "S30·p6",
+              "title": "SLAM-ASR：An Embarrassingly Simple Approach for LLM with Strong ASR Capacity"
+            },
+            {
+              "key": "slam",
+              "url": "https://arxiv.org/pdf/2402.08846#page=5",
+              "label": "S30·p5",
+              "title": "SLAM-ASR：An Embarrassingly Simple Approach for LLM with Strong ASR Capacity"
+            },
+            {
+              "key": "hubert",
+              "url": "https://arxiv.org/pdf/2106.07447#page=4",
+              "label": "S26·p4",
+              "title": "HuBERT：Self-Supervised Speech Representation Learning by Masked Prediction of Hidden Units"
+            }
+          ],
+          "method": "继承已在 LibriSpeech 960 h 上完成监督转写微调的公开检查点。"
+        },
+        {
+          "id": "l",
+          "col": 4,
+          "track": 1,
+          "kind": "train",
+          "name": "双冻结仅训线性桥",
+          "data": "复用 960 h 转写",
+          "cost": "slam-run",
+          "cards": [
+            "slam-1"
+          ],
+          "refs": [
+            {
+              "key": "slam",
+              "url": "https://arxiv.org/pdf/2402.08846#page=2",
+              "label": "S30·p2",
+              "title": "SLAM-ASR：An Embarrassingly Simple Approach for LLM with Strong ASR Capacity"
+            },
+            {
+              "key": "slam",
+              "url": "https://arxiv.org/pdf/2402.08846#page=4",
+              "label": "S30·p4",
+              "title": "SLAM-ASR：An Embarrassingly Simple Approach for LLM with Strong ASR Capacity"
+            },
+            {
+              "key": "slam",
+              "url": "https://arxiv.org/pdf/2402.08846#page=5",
+              "label": "S30·p5",
+              "title": "SLAM-ASR：An Embarrassingly Simple Approach for LLM with Strong ASR Capacity"
+            },
+            {
+              "key": "slam",
+              "url": "https://arxiv.org/pdf/2402.08846#page=6",
+              "label": "S30·p6",
+              "title": "SLAM-ASR：An Embarrassingly Simple Approach for LLM with Strong ASR Capacity"
+            },
+            {
+              "key": "hubert",
+              "url": "https://arxiv.org/pdf/2106.07447#page=4",
+              "label": "S26·p4",
+              "title": "HuBERT：Self-Supervised Speech Representation Learning by Masked Prediction of Hidden Units"
+            }
+          ],
+          "method": "冻结声学塔与 Vicuna-7B，5 帧拼接降至 10 Hz 后只训线性投影；4×GPU×4 h（≈16 原卡时，边际接桥开销）。"
+        }
+      ],
+      "transitions": [],
+      "edges": [
+        [
+          "in",
+          "s"
+        ],
+        [
+          "s",
+          "a"
+        ],
+        [
+          "a",
+          "l"
+        ]
+      ],
+      "join": "单线"
+    },
+    {
+      "id": "seed",
+      "group": "自监督路线",
+      "name": "Seed-ASR · LUISE",
+      "sub": "大规模 SSL 直通 ④ LLM",
+      "chains": [
+        [
+          "in",
+          "s",
+          "l"
+        ]
+      ],
+      "featured": true,
+      "note": "从②大规模掩码自监督一步跨入④ LLM 转写（跳过③独立 AED），与自研「北京·盘古 → 北京」范式直接对标。全程冻结文本 LLM，转写梯度穿过 LLM 反传更新近 2B Conformer 与连接器；CN（中文）与 ML（多语）独立训练不可相加。",
+      "stops": [
+        {
+          "id": "in",
+          "col": 1,
+          "track": 1,
+          "kind": "input",
+          "name": "log-Mel 滤波器组",
+          "data": "16 kHz · 按帧提取",
+          "cost": "na",
+          "cards": [],
+          "refs": [
+            {
+              "key": "seed",
+              "url": "https://arxiv.org/pdf/2407.04675#page=5",
+              "label": "S07·p5",
+              "title": "Seed-ASR：LUISE、上下文与序列风险训练"
+            }
+          ],
+          "method": "提取 Mel-FBank 送入编码器，同时构造离散聚类目标。"
+        },
+        {
+          "id": "s",
+          "col": 2,
+          "track": 1,
+          "kind": "train",
+          "name": "LUISE 掩码 SSL",
+          "data": "770 万 h 无标（CN）",
+          "cost": "nd",
+          "cards": [
+            "seed-1"
+          ],
+          "refs": [
+            {
+              "key": "seed",
+              "url": "https://arxiv.org/pdf/2407.04675#page=18",
+              "label": "S07·p18",
+              "title": "Seed-ASR：LUISE、上下文与序列风险训练"
+            },
+            {
+              "key": "seed",
+              "url": "https://arxiv.org/pdf/2407.04675#page=4",
+              "label": "S07·p4",
+              "title": "Seed-ASR：LUISE、上下文与序列风险训练"
+            },
+            {
+              "key": "seed",
+              "url": "https://arxiv.org/pdf/2407.04675#page=5",
+              "label": "S07·p5",
+              "title": "Seed-ASR：LUISE、上下文与序列风险训练"
+            },
+            {
+              "key": "seed",
+              "url": "https://arxiv.org/pdf/2407.04675#page=19",
+              "label": "S07·p19",
+              "title": "Seed-ASR：LUISE、上下文与序列风险训练"
+            }
+          ],
+          "method": "两轮掩码预测（首轮随机投影码、次轮前轮中间层聚类码）；有标 CTC 仅作选层探针，不训主塔。"
+        },
+        {
+          "id": "l",
+          "col": 4,
+          "track": 1,
+          "kind": "train",
+          "name": "冻 LLM 训塔与桥",
+          "data": "56.2 万 h 配对转写",
+          "cost": "nd",
+          "cards": [
+            "seed-2",
+            "seed-3"
+          ],
+          "refs": [
+            {
+              "key": "seed",
+              "url": "https://arxiv.org/pdf/2407.04675#page=20",
+              "label": "S07·p20",
+              "title": "Seed-ASR：LUISE、上下文与序列风险训练"
+            },
+            {
+              "key": "seed",
+              "url": "https://arxiv.org/pdf/2407.04675#page=5",
+              "label": "S07·p5",
+              "title": "Seed-ASR：LUISE、上下文与序列风险训练"
+            },
+            {
+              "key": "seed",
+              "url": "https://arxiv.org/pdf/2407.04675#page=9",
+              "label": "S07·p9",
+              "title": "Seed-ASR：LUISE、上下文与序列风险训练"
+            },
+            {
+              "key": "seed",
+              "url": "https://arxiv.org/pdf/2407.04675#page=6",
+              "label": "S07·p6",
+              "title": "Seed-ASR：LUISE、上下文与序列风险训练"
+            }
+          ],
+          "method": "4 帧拼接至 6.25 Hz（160 ms/位置），冻结文本 LLM 更新 2B Conformer 与 converter，后接上下文 SFT 与 MWER 优化。"
+        }
+      ],
+      "transitions": [],
+      "edges": [
+        [
+          "in",
+          "s"
+        ],
+        [
+          "s",
+          "l"
+        ]
+      ],
+      "join": "单线"
+    },
+    {
+      "id": "q30",
+      "group": "自监督路线",
+      "name": "Qwen-Audio-3.0-ASR",
+      "sub": "②→③→④ 完整串行四站",
+      "chains": [
+        [
+          "in",
+          "s",
+          "a",
+          "l"
+        ]
+      ],
+      "featured": true,
+      "note": "实证了“②掩码自监督 → ③监督 AED → ④接 MoE LLM 转写”完整串联链路。报告将②与③语料合写为“数千万 h”，不可拆成两份数千万 h 重复记账；仅末段 GRPO 报 32×A100 ≤1 天。",
+      "stops": [
+        {
+          "id": "in",
+          "col": 1,
+          "track": 1,
+          "kind": "input",
+          "name": "log-Mel（含文本初值）",
+          "data": "部分层取 Qwen3 权重",
+          "cost": "na",
+          "cards": [],
+          "refs": [
+            {
+              "key": "newq",
+              "url": "https://arxiv.org/pdf/2609.07549#page=4",
+              "label": "S21·p4",
+              "title": "Qwen-Audio-3.0-ASR 技术报告"
+            }
+          ],
+          "method": "声学前端新建，形状兼容的编码器层由 Qwen3 文本权重初始化并改为双向注意力。"
+        },
+        {
+          "id": "s",
+          "col": 2,
+          "track": 1,
+          "kind": "train",
+          "name": "BEST-RQ 掩码 SSL",
+          "data": "与③合计数千万 h",
+          "cost": "nd",
+          "cards": [
+            "q30-1"
+          ],
+          "refs": [
+            {
+              "key": "newq",
+              "url": "https://arxiv.org/pdf/2609.07549#page=4",
+              "label": "S21·p4",
+              "title": "Qwen-Audio-3.0-ASR 技术报告"
+            },
+            {
+              "key": "newq",
+              "url": "https://arxiv.org/pdf/2609.07549#page=5",
+              "label": "S21·p5",
+              "title": "Qwen-Audio-3.0-ASR 技术报告"
+            }
+          ],
+          "method": "多域无标注音频经固定随机投影与固定码本量化，遮帧预测离散码。"
+        },
+        {
+          "id": "a",
+          "col": 3,
+          "track": 1,
+          "kind": "train",
+          "name": "多教师监督 AED",
+          "data": "与②合并统计未拆分",
+          "cost": "nd",
+          "cards": [
+            "q30-1"
+          ],
+          "refs": [
+            {
+              "key": "newq",
+              "url": "https://arxiv.org/pdf/2609.07549#page=5",
+              "label": "S21·p5",
+              "title": "Qwen-Audio-3.0-ASR 技术报告"
+            },
+            {
+              "key": "newq",
+              "url": "https://arxiv.org/pdf/2609.07549#page=4",
+              "label": "S21·p4",
+              "title": "Qwen-Audio-3.0-ASR 技术报告"
+            }
+          ],
+          "method": "Paraformer-V2/Whisper/SenseVoice 多教师伪标＋VAD/ITN 清洗训 AED，训完弃用临时解码器。"
+        },
+        {
+          "id": "l",
+          "col": 4,
+          "track": 1,
+          "kind": "train",
+          "name": "MoE LLM 转写＋RL",
+          "data": "预训约 2,000 万 h",
+          "cost": "qrl",
+          "cards": [
+            "q30-2",
+            "q30-3"
+          ],
+          "refs": [
+            {
+              "key": "newq",
+              "url": "https://arxiv.org/pdf/2609.07549#page=5",
+              "label": "S21·p5",
+              "title": "Qwen-Audio-3.0-ASR 技术报告"
+            },
+            {
+              "key": "newq",
+              "url": "https://arxiv.org/pdf/2609.07549#page=8",
+              "label": "S21·p8",
+              "title": "Qwen-Audio-3.0-ASR 技术报告"
+            },
+            {
+              "key": "newq",
+              "url": "https://arxiv.org/pdf/2609.07549#page=6",
+              "label": "S21·p6",
+              "title": "Qwen-Audio-3.0-ASR 技术报告"
+            },
+            {
+              "key": "newq",
+              "url": "https://arxiv.org/pdf/2609.07549#page=9",
+              "label": "S21·p9",
+              "title": "Qwen-Audio-3.0-ASR 技术报告"
+            }
+          ],
+          "method": "约 2,000 万 h 预训＋100 万 h 冷却（冻塔）→ SFT 解冻塔/桥＋LoRA → 异步 GRPO（32×A100 ≤24 h，≈≤768 A100 卡时，仅计 RL）。"
+        }
+      ],
+      "transitions": [],
+      "edges": [
+        [
+          "in",
+          "s"
+        ],
+        [
+          "s",
+          "a"
+        ],
+        [
+          "a",
+          "l"
+        ]
+      ],
+      "join": "单线"
+    },
+    {
+      "id": "dash",
+      "group": "自监督路线",
+      "name": "Dasheng → MiDashengLM",
+      "sub": "MAE 直通 ⑤ 通用理解",
+      "chains": [
+        [
+          "in",
+          "s",
+          "u"
+        ]
+      ],
+      "featured": true,
+      "note": "证明通用音频理解不必绕道③的逐字转写：从②多域掩码频谱重建（Dasheng-0.6B）出发，经轻量通用描述对齐后直达⑤通用音频 LLM；完整单声道全流程约 1.92 万 GPU 卡时，是罕见的整流程算力锚点。",
+      "stops": [
+        {
+          "id": "in",
+          "col": 1,
+          "track": 1,
+          "kind": "input",
+          "name": "64 维 log-Mel",
+          "data": "16 kHz · 10 ms 帧移",
+          "cost": "na",
+          "cards": [],
+          "refs": [
+            {
+              "key": "dasheng",
+              "url": "https://arxiv.org/pdf/2406.06992#page=3",
+              "label": "S100·p3",
+              "title": "Dasheng：Scaling up masked audio encoder learning for general audio classification"
+            },
+            {
+              "key": "midalm",
+              "url": "https://arxiv.org/pdf/2508.03983#page=8",
+              "label": "S101·p8",
+              "title": "MiDashengLM：Efficient Audio Understanding with General Audio Captions"
+            }
+          ],
+          "method": "固定时频谱切块送入非对称 ViT 编码器。"
+        },
+        {
+          "id": "s",
+          "col": 2,
+          "track": 1,
+          "kind": "train",
+          "name": "Dasheng-0.6B MAE",
+          "data": "27.2 万 h 多域无标",
+          "cost": "dash8",
+          "cards": [
+            "midalm-1"
+          ],
+          "refs": [
+            {
+              "key": "midalm",
+              "url": "https://arxiv.org/pdf/2508.03983#page=8",
+              "label": "S101·p8",
+              "title": "MiDashengLM：Efficient Audio Understanding with General Audio Captions"
+            },
+            {
+              "key": "dasheng",
+              "url": "https://arxiv.org/pdf/2406.06992#page=3",
+              "label": "S100·p3",
+              "title": "Dasheng：Scaling up masked audio encoder learning for general audio classification"
+            },
+            {
+              "key": "dasheng",
+              "url": "https://arxiv.org/pdf/2406.06992#page=2",
+              "label": "S100·p2",
+              "title": "Dasheng：Scaling up masked audio encoder learning for general audio classification"
+            },
+            {
+              "key": "midalm",
+              "url": "https://arxiv.org/pdf/2508.03983#page=9",
+              "label": "S101·p9",
+              "title": "MiDashengLM：Efficient Audio Understanding with General Audio Captions"
+            }
+          ],
+          "method": "遮去 75% 频谱块重建原谱（丢弃原事件标签）；8×A100 设置（1.2B 参照版约 4 天≈768 卡时，不外推给 0.6B）。"
+        },
+        {
+          "id": "u",
+          "col": 5,
+          "track": 1,
+          "kind": "train",
+          "name": "MiDashengLM-7B",
+          "data": "预训 110 万 h / SFT 35.2 万 h",
+          "cost": "midtotal",
+          "cards": [
+            "midalm-3"
+          ],
+          "refs": [
+            {
+              "key": "midalm",
+              "url": "https://arxiv.org/pdf/2508.03983#page=8",
+              "label": "S101·p8",
+              "title": "MiDashengLM：Efficient Audio Understanding with General Audio Captions"
+            },
+            {
+              "key": "midalm",
+              "url": "https://arxiv.org/pdf/2508.03983#page=9",
+              "label": "S101·p9",
+              "title": "MiDashengLM：Efficient Audio Understanding with General Audio Captions"
+            }
+          ],
+          "method": "经 MLP 接 Qwen2.5-Omni-7B 文本主干配 LoRA：110 万 h 跑 1.4 遍预训，精选 35.2 万 h 跑 1 遍 SFT；全流程约 19,200 GPU 卡时（80 卡×10 天）。"
+        }
+      ],
+      "transitions": [
+        {
+          "id": "s-u",
+          "fr": "s",
+          "to": "u",
+          "kind": "via",
+          "name": "ACAVCaps 描述对齐",
+          "data": "3.8 万 h · 3 遍",
+          "cost": "midalign",
+          "cards": [
+            "midalm-2"
+          ],
+          "refs": [
+            {
+              "key": "midalm",
+              "url": "https://arxiv.org/pdf/2508.03983#page=8",
+              "label": "S101·p8",
+              "title": "MiDashengLM：Efficient Audio Understanding with General Audio Captions"
+            },
+            {
+              "key": "midalm",
+              "url": "https://arxiv.org/pdf/2508.03983#page=7",
+              "label": "S101·p7",
+              "title": "MiDashengLM：Efficient Audio Understanding with General Audio Captions"
+            }
+          ],
+          "method": "挂临时文本解码器学环境/音乐/语音通用描述（8×GPU×约 24 h ≈192 卡时，已计入全流程总量），训完仅保留编码器。"
+        }
+      ],
+      "edges": [
+        [
+          "in",
+          "s"
+        ],
+        [
+          "s",
+          "u"
+        ]
+      ],
+      "join": "单线"
+    },
+    {
+      "id": "spirit",
+      "group": "自监督路线",
+      "name": "SPIRIT LM · 离散交错",
+      "sub": "HuBERT＋音高/风格 → ⑤",
+      "chains": [
+        [
+          "s",
+          "u"
+        ]
+      ],
+      "featured": false,
+      "note": "离散语义单元的进阶代表：将冻结多语 HuBERT 码（EXPRESSIVE 另拼 12.5 Hz F0 音高码与 1 Hz 风格码）与文本在词边界交错，在 64×A100 跑约两周持续预训练，给出完整的⑤阶段全参算力锚点（≈21,504 A100 卡时）。",
+      "stops": [
+        {
+          "id": "s",
+          "col": 2,
+          "track": 1,
+          "kind": "reuse",
+          "name": "多语 HuBERT＋副语言",
+          "data": "冻结提取 · 25/12.5/1 Hz",
+          "cost": "up",
+          "cards": [
+            "spirit-1"
+          ],
+          "refs": [
+            {
+              "key": "spirit",
+              "url": "https://arxiv.org/pdf/2402.05755#page=4",
+              "label": "S15·p4",
+              "title": "SPIRIT LM：语音—文本词级交错语言模型与表现力单元"
+            },
+            {
+              "key": "spirit",
+              "url": "https://arxiv.org/pdf/2402.05755#page=5",
+              "label": "S15·p5",
+              "title": "SPIRIT LM：语音—文本词级交错语言模型与表现力单元"
+            },
+            {
+              "key": "spirit",
+              "url": "https://arxiv.org/pdf/2402.05755#page=2",
+              "label": "S15·p2",
+              "title": "SPIRIT LM：语音—文本词级交错语言模型与表现力单元"
+            }
+          ],
+          "method": "BASE 取 TWIST 501 簇多语 HuBERT 去重码；EXPRESSIVE 额外按时间戳拼入音高 VQ-VAE 与去说话人风格码。"
+        },
+        {
+          "id": "u",
+          "col": 5,
+          "track": 1,
+          "kind": "train",
+          "name": "Llama-2 7B 交错预训",
+          "data": "57 万 h 语音＋300B token",
+          "cost": "spirit64",
+          "cards": [
+            "spirit-2"
+          ],
+          "refs": [
+            {
+              "key": "spirit",
+              "url": "https://arxiv.org/pdf/2402.05755#page=4",
+              "label": "S15·p4",
+              "title": "SPIRIT LM：语音—文本词级交错语言模型与表现力单元"
+            },
+            {
+              "key": "spirit",
+              "url": "https://arxiv.org/pdf/2402.05755#page=5",
+              "label": "S15·p5",
+              "title": "SPIRIT LM：语音—文本词级交错语言模型与表现力单元"
+            },
+            {
+              "key": "spirit",
+              "url": "https://arxiv.org/pdf/2402.05755#page=19",
+              "label": "S15·p19",
+              "title": "SPIRIT LM：语音—文本词级交错语言模型与表现力单元"
+            },
+            {
+              "key": "spirit",
+              "url": "https://arxiv.org/pdf/2402.05755#page=8",
+              "label": "S15·p8",
+              "title": "SPIRIT LM：语音—文本词级交错语言模型与表现力单元"
+            }
+          ],
+          "method": "纯语音 46 万 h、对齐音文 11 万 h、纯文本 300B token 按 1:1:1 采样，全参续训 20 万步；64×A100 约 336 h（≈21,504 A100 卡时，折合 H200 ≈6,780 / 910B2 ≈17,844 卡时）。"
+        }
+      ],
+      "transitions": [],
+      "edges": [
+        [
+          "s",
+          "u"
+        ]
+      ],
+      "join": "单线"
+    },
+    {
+      "id": "legoslm",
+      "group": "自监督路线",
+      "name": "USM-CTC → LegoSLM",
+      "sub": "词表对齐 CTC · 零样本换塔",
+      "chains": [
+        [
+          "s",
+          "a",
+          "l"
+        ]
+      ],
+      "featured": false,
+      "note": "展示③纯 CTC 路线的模块化解耦优势：在 BEST-RQ 预训的 USM-300M 上直接按 Gemma 256k 词表训 CTC，再用帧级后验加权 LLM 词嵌入表接入④，实现训练后零样本热插拔异源 CTC 编码器。",
+      "stops": [
+        {
+          "id": "s",
+          "col": 2,
+          "track": 1,
+          "kind": "reuse",
+          "name": "USM-300M 底座",
+          "data": "BEST-RQ 多语无标",
+          "cost": "up",
+          "cards": [
+            "usm-1"
+          ],
+          "refs": [
+            {
+              "key": "lego",
+              "url": "https://arxiv.org/pdf/2505.11352#page=4",
+              "label": "S106·p4",
+              "title": "LegoSLM: Connecting LLM with Speech Encoder using CTC Posteriors"
+            },
+            {
+              "key": "usm",
+              "url": "https://arxiv.org/pdf/2303.01037#page=2",
+              "label": "S29·p2",
+              "title": "Google USM：Universal Speech Model"
+            },
+            {
+              "key": "usm",
+              "url": "https://arxiv.org/pdf/2303.01037#page=9",
+              "label": "S29·p9",
+              "title": "Google USM：Universal Speech Model"
+            },
+            {
+              "key": "usm",
+              "url": "https://arxiv.org/pdf/2303.01037#page=10",
+              "label": "S29·p10",
+              "title": "Google USM：Universal Speech Model"
+            }
+          ],
+          "method": "复用多语 YouTube 无标注音频 BEST-RQ 预训练的 24 层 300M Conformer。"
+        },
+        {
+          "id": "a",
+          "col": 3,
+          "track": 1,
+          "kind": "train",
+          "name": "词表对齐 CTC 塔",
+          "data": "4.5 万 h（MLS-en）等",
+          "cost": "legotpu",
+          "cards": [
+            "legospec-1"
+          ],
+          "refs": [
+            {
+              "key": "lego",
+              "url": "https://arxiv.org/pdf/2505.11352#page=3",
+              "label": "S106·p3",
+              "title": "LegoSLM: Connecting LLM with Speech Encoder using CTC Posteriors"
+            },
+            {
+              "key": "lego",
+              "url": "https://arxiv.org/pdf/2505.11352#page=11",
+              "label": "S106·p11",
+              "title": "LegoSLM: Connecting LLM with Speech Encoder using CTC Posteriors"
+            },
+            {
+              "key": "lego",
+              "url": "https://arxiv.org/pdf/2505.11352#page=2",
+              "label": "S106·p2",
+              "title": "LegoSLM: Connecting LLM with Speech Encoder using CTC Posteriors"
+            },
+            {
+              "key": "lego",
+              "url": "https://arxiv.org/pdf/2505.11352#page=4",
+              "label": "S106·p4",
+              "title": "LegoSLM: Connecting LLM with Speech Encoder using CTC Posteriors"
+            },
+            {
+              "key": "lego",
+              "url": "https://arxiv.org/pdf/2505.11352#page=6",
+              "label": "S106·p6",
+              "title": "LegoSLM: Connecting LLM with Speech Encoder using CTC Posteriors"
+            }
+          ],
+          "method": "线性分类头直接对齐 Gemma 256k 词表＋`<blk>`，训 20 万步；另在 960 h、MLS 八语与 4.9 万 h 公开库上训可互换塔。"
+        },
+        {
+          "id": "l",
+          "col": 4,
+          "track": 1,
+          "kind": "train",
+          "name": "伪嵌入接 Gemma-2B",
+          "data": "冻塔微调 Gemma-2B",
+          "cost": "legotpu",
+          "cards": [
+            "legospec-1"
+          ],
+          "refs": [
+            {
+              "key": "lego",
+              "url": "https://arxiv.org/pdf/2505.11352#page=3",
+              "label": "S106·p3",
+              "title": "LegoSLM: Connecting LLM with Speech Encoder using CTC Posteriors"
+            },
+            {
+              "key": "lego",
+              "url": "https://arxiv.org/pdf/2505.11352#page=6",
+              "label": "S106·p6",
+              "title": "LegoSLM: Connecting LLM with Speech Encoder using CTC Posteriors"
+            },
+            {
+              "key": "lego",
+              "url": "https://arxiv.org/pdf/2505.11352#page=11",
+              "label": "S106·p11",
+              "title": "LegoSLM: Connecting LLM with Speech Encoder using CTC Posteriors"
+            },
+            {
+              "key": "lego",
+              "url": "https://arxiv.org/pdf/2505.11352#page=2",
+              "label": "S106·p2",
+              "title": "LegoSLM: Connecting LLM with Speech Encoder using CTC Posteriors"
+            },
+            {
+              "key": "lego",
+              "url": "https://arxiv.org/pdf/2505.11352#page=4",
+              "label": "S106·p4",
+              "title": "LegoSLM: Connecting LLM with Speech Encoder using CTC Posteriors"
+            }
+          ],
+          "method": "冻结 USM-CTC 压低 `<blk>` 权重，以 CTC 后验加权嵌入送入 Gemma-2B 做转写/翻译；换入异源同词表塔无需重训 LLM。"
+        }
+      ],
+      "transitions": [],
+      "edges": [
+        [
+          "s",
+          "a"
+        ],
+        [
+          "a",
+          "l"
+        ]
+      ],
+      "join": "单线"
+    },
+    {
+      "id": "whisper",
+      "group": "监督识别路线",
+      "name": "Whisper large-v3",
+      "sub": "独立 AED 识别器（止于③）",
+      "chains": [
+        [
+          "in",
+          "a"
+        ]
+      ],
+      "featured": true,
+      "note": "原生 Whisper 在③收束：自带交叉注意力 decoder 直接输出多语转写与英译，并未接入通用 LLM。v3 用 large-v2 作伪标教师，产出工业界复用最广的通用语音 encoder；另附开源参照 OWSM v3.1 medium（18 万 h，≈24,600 A100 卡时）。",
+      "stops": [
+        {
+          "id": "in",
+          "col": 1,
+          "track": 1,
+          "kind": "input",
+          "name": "128 维 log-Mel",
+          "data": "16 kHz · 10 ms 帧移",
+          "cost": "na",
+          "cards": [],
+          "refs": [
+            {
+              "key": "wh3release",
+              "url": "https://github.com/openai/whisper/discussions/1762",
+              "label": "S92",
+              "title": "Whisper large-v3 发布公告（OpenAI / jongwook）"
+            },
+            {
+              "key": "whisper",
+              "url": "https://arxiv.org/pdf/2212.04356#page=3",
+              "label": "S22·p3",
+              "title": "Whisper：Robust Speech Recognition via Large-Scale Weak Supervision"
+            }
+          ],
+          "method": "固定短时频谱变换；初代/v2 为 80 维，v3 升至 128 维，无独立造塔训练。"
+        },
+        {
+          "id": "a",
+          "col": 3,
+          "track": 1,
+          "kind": "train",
+          "name": "多语监督 AED",
+          "data": "500 万 h（100 万弱＋400 万伪）",
+          "cost": "nd",
+          "cards": [
+            "af3-1"
+          ],
+          "refs": [
+            {
+              "key": "wh3release",
+              "url": "https://github.com/openai/whisper/discussions/1762",
+              "label": "S92",
+              "title": "Whisper large-v3 发布公告（OpenAI / jongwook）"
+            },
+            {
+              "key": "wh3_card",
+              "url": "https://huggingface.co/openai/whisper-large-v3/raw/main/README.md",
+              "label": "S23",
+              "title": "OpenAI Whisper large-v3 模型卡"
+            },
+            {
+              "key": "af3",
+              "url": "https://arxiv.org/pdf/2507.08128#page=3",
+              "label": "S36·p3",
+              "title": "Audio Flamingo 3（arXiv PDF，带逐数据集附表）"
+            }
+          ],
+          "method": "100 万 h 弱标＋400 万 h large-v2 伪标混训 2 遍，产出可独立拆走复用的语音 encoder；墙钟未报（同型开放参照 OWSM medium 18 万 h 约 24,600 A100 卡时）。"
+        }
+      ],
+      "transitions": [],
+      "edges": [
+        [
+          "in",
+          "a"
+        ]
+      ],
+      "join": "单线"
+    },
+    {
+      "id": "whisper-llm",
+      "group": "监督识别路线",
+      "name": "Whisper-v2 → Vicuna",
+      "sub": "③→④ 双冻接桥对照",
+      "chains": [
+        [
+          "w",
+          "l"
+        ]
+      ],
+      "featured": false,
+      "note": "固定③→④接桥最小基线：取 Whisper large-v2 encoder（上游 68 万 h），双端冻结只训 5 帧拼接线性桥，对比 HuBERT XL 接桥；证明“Whisper 接 LLM 转写”须绑定版本，不能与原生 Whisper 或 AF3 混为一谈。",
+      "stops": [
+        {
+          "id": "w",
+          "col": 3,
+          "track": 1,
+          "kind": "reuse",
+          "name": "Whisper large-v2",
+          "data": "继承 68 万 h 塔（非 v3）",
+          "cost": "up",
+          "cards": [
+            "wh-1"
+          ],
+          "refs": [
+            {
+              "key": "slam",
+              "url": "https://arxiv.org/pdf/2402.08846#page=4",
+              "label": "S30·p4",
+              "title": "SLAM-ASR：An Embarrassingly Simple Approach for LLM with Strong ASR Capacity"
+            },
+            {
+              "key": "whisper",
+              "url": "https://arxiv.org/pdf/2212.04356#page=2",
+              "label": "S22·p2",
+              "title": "Whisper：Robust Speech Recognition via Large-Scale Weak Supervision"
+            },
+            {
+              "key": "whisper",
+              "url": "https://arxiv.org/pdf/2212.04356#page=4",
+              "label": "S22·p4",
+              "title": "Whisper：Robust Speech Recognition via Large-Scale Weak Supervision"
+            },
+            {
+              "key": "wh3_card",
+              "url": "https://huggingface.co/openai/whisper-large-v3/raw/main/README.md",
+              "label": "S23",
+              "title": "OpenAI Whisper large-v3 模型卡"
+            }
+          ],
+          "method": "仅保留语音 encoder、丢弃原 decoder；上游为 68 万 h 弱监督（与 v3 的 500 万 h 口径不同）。"
+        },
+        {
+          "id": "l",
+          "col": 4,
+          "track": 1,
+          "kind": "train",
+          "name": "Vicuna-7B 线性桥",
+          "data": "960 h 转写（LS）",
+          "cost": "nd",
+          "cards": [
+            "slam-2"
+          ],
+          "refs": [
+            {
+              "key": "slam",
+              "url": "https://arxiv.org/pdf/2402.08846#page=6",
+              "label": "S30·p6",
+              "title": "SLAM-ASR：An Embarrassingly Simple Approach for LLM with Strong ASR Capacity"
+            },
+            {
+              "key": "slam",
+              "url": "https://arxiv.org/pdf/2402.08846#page=4",
+              "label": "S30·p4",
+              "title": "SLAM-ASR：An Embarrassingly Simple Approach for LLM with Strong ASR Capacity"
+            },
+            {
+              "key": "slam",
+              "url": "https://arxiv.org/pdf/2402.08846#page=5",
+              "label": "S30·p5",
+              "title": "SLAM-ASR：An Embarrassingly Simple Approach for LLM with Strong ASR Capacity"
+            }
+          ],
+          "method": "声学塔与 Vicuna-7B 双冻结，每 5 帧拼接仅训线性投影（test-other WER 6.47%）；该消融未单列墙钟。"
+        }
+      ],
+      "transitions": [],
+      "edges": [
+        [
+          "w",
+          "l"
+        ]
+      ],
+      "join": "单线"
+    },
+    {
+      "id": "fire",
+      "group": "监督识别路线",
+      "name": "FireRedASR2",
+      "sub": "官方 AED→LLM / 对齐分叉",
+      "chains": [
+        [
+          "in",
+          "a",
+          "l"
+        ],
+        [
+          "a",
+          "ts"
+        ]
+      ],
+      "featured": true,
+      "note": "同一座 20 万 h Conformer AED 编码器平级分出两支：右支接 Qwen2-7B 联训做④专职转写（梯度回传更新塔），下支冻死塔只补线性 CTC 头做词级强制对齐；港研1 即直接复用此③节点编码器向⑤扩能。",
+      "stops": [
+        {
+          "id": "in",
+          "col": 1,
+          "track": 1,
+          "kind": "input",
+          "name": "80 维 FBank",
+          "data": "16 kHz · 10 ms 帧移",
+          "cost": "na",
+          "cards": [],
+          "refs": [
+            {
+              "key": "fire1",
+              "url": "https://arxiv.org/pdf/2501.14350#page=2",
+              "label": "S02·p2",
+              "title": "FireRedASR 初代技术报告（继承的配方）"
+            },
+            {
+              "key": "fire2",
+              "url": "https://arxiv.org/pdf/2603.10420#page=4",
+              "label": "S01·p4",
+              "title": "FireRedASR2S 技术报告（FireRedASR2 模块）"
+            }
+          ],
+          "method": "25 ms 窗长、10 ms 帧移加全局 CMVN，经卷积降采样入 Conformer。"
+        },
+        {
+          "id": "a",
+          "col": 3,
+          "track": 1,
+          "kind": "train",
+          "name": "Conformer AED",
+          "data": "20 万 h 多域转写",
+          "cost": "nd",
+          "cards": [
+            "fire-1"
+          ],
+          "refs": [
+            {
+              "key": "fire2",
+              "url": "https://arxiv.org/pdf/2603.10420#page=4",
+              "label": "S01·p4",
+              "title": "FireRedASR2S 技术报告（FireRedASR2 模块）"
+            },
+            {
+              "key": "fire_repo",
+              "url": "https://raw.githubusercontent.com/FireRedTeam/FireRedASR2S/main/README.md",
+              "label": "S06",
+              "title": "FireRedASR2S 官方实现说明"
+            },
+            {
+              "key": "fire2",
+              "url": "https://arxiv.org/pdf/2603.10420#page=5",
+              "label": "S01·p5",
+              "title": "FireRedASR2S 技术报告（FireRedASR2 模块）"
+            },
+            {
+              "key": "fire2",
+              "url": "https://arxiv.org/pdf/2603.10420#page=7",
+              "label": "S01·p7",
+              "title": "FireRedASR2S 技术报告（FireRedASR2 模块）"
+            },
+            {
+              "key": "fire1",
+              "url": "https://arxiv.org/pdf/2501.14350#page=2",
+              "label": "S02·p2",
+              "title": "FireRedASR 初代技术报告（继承的配方）"
+            },
+            {
+              "key": "fire1",
+              "url": "https://arxiv.org/pdf/2501.14350#page=7",
+              "label": "S02·p7",
+              "title": "FireRedASR 初代技术报告（继承的配方）"
+            }
+          ],
+          "method": "中英、20+ 方言、混说、唱词与非语音监督识别（该 encoder 另供 FireRedLID 复用）；逐段卡时未披露。"
+        },
+        {
+          "id": "l",
+          "col": 4,
+          "track": 1,
+          "kind": "train",
+          "name": "Qwen2-7B 转写",
+          "data": "复用同批 20 万 h",
+          "cost": "nd",
+          "cards": [
+            "fire-3"
+          ],
+          "refs": [
+            {
+              "key": "fire2",
+              "url": "https://arxiv.org/pdf/2603.10420#page=5",
+              "label": "S01·p5",
+              "title": "FireRedASR2S 技术报告（FireRedASR2 模块）"
+            },
+            {
+              "key": "firecfg",
+              "url": "https://huggingface.co/FireRedTeam/FireRedASR2-LLM/raw/main/Qwen2-7B-Instruct/config.json",
+              "label": "S05",
+              "title": "FireRedASR2-LLM 随包 Qwen2-7B-Instruct 配置"
+            },
+            {
+              "key": "fire2",
+              "url": "https://arxiv.org/pdf/2603.10420#page=3",
+              "label": "S01·p3",
+              "title": "FireRedASR2S 技术报告（FireRedASR2 模块）"
+            },
+            {
+              "key": "fire1",
+              "url": "https://arxiv.org/pdf/2501.14350#page=4",
+              "label": "S02·p4",
+              "title": "FireRedASR 初代技术报告（继承的配方）"
+            },
+            {
+              "key": "fllm_card",
+              "url": "https://huggingface.co/FireRedTeam/FireRedASR2-LLM/raw/main/README.md",
+              "label": "S04",
+              "title": "FireRedASR2-LLM 官方权重卡"
+            }
+          ],
+          "method": "帧拼接＋两层 adapter 接 Qwen2-7B-Instruct，联训 encoder、adapter 与语言 LoRA；复用同批 20 万 h 语料，不经下支 CTC 头。"
+        },
+        {
+          "id": "ts",
+          "col": 3,
+          "track": 2,
+          "kind": "side",
+          "name": "CTC 时间戳旁路",
+          "data": "支路数据未披露",
+          "cost": "nd",
+          "cards": [
+            "fire-2"
+          ],
+          "refs": [
+            {
+              "key": "fire2",
+              "url": "https://arxiv.org/pdf/2603.10420#page=4",
+              "label": "S01·p4",
+              "title": "FireRedASR2S 技术报告（FireRedASR2 模块）"
+            },
+            {
+              "key": "faed_card",
+              "url": "https://huggingface.co/FireRedTeam/FireRedASR2-AED/raw/main/README.md",
+              "label": "S03",
+              "title": "FireRedASR2-AED 官方权重卡"
+            }
+          ],
+          "method": "待 AED 训完后冻结 encoder 与 decoder，只训线性 CTC 头做词级强制对齐，在此结束不接入 LLM。"
+        }
+      ],
+      "transitions": [],
+      "edges": [
+        [
+          "in",
+          "a"
+        ],
+        [
+          "a",
+          "l"
+        ],
+        [
+          "a",
+          "ts"
+        ]
+      ],
+      "join": "分支"
+    },
+    {
+      "id": "hybrid",
+      "group": "监督识别路线",
+      "name": "联合 CTC＋AED → Qwen2",
+      "sub": "③真双损失联训对照",
+      "chains": [
+        [
+          "in",
+          "a",
+          "l"
+        ]
+      ],
+      "featured": false,
+      "note": "③阶段真正让 CTC 与 AED 梯度同时回传共享 Conformer 的标准对照（区别于 FireRedASR2 的事后冻塔补头），随后再接入④ Qwen2 验证“接 LLM 是否优于独立识别器”。",
+      "stops": [
+        {
+          "id": "in",
+          "col": 1,
+          "track": 1,
+          "kind": "input",
+          "name": "语音频谱特征",
+          "data": "英语配对语料",
+          "cost": "na",
+          "cards": [],
+          "refs": [
+            {
+              "key": "rwthpdf",
+              "url": "https://arxiv.org/pdf/2603.15045#page=3",
+              "label": "S09·p3",
+              "title": "Schmitt 等：原排版 PDF"
+            }
+          ],
+          "method": "分别在 960 h（LS）与 2.5 万 h（Loquacious）上独立对照；SpecAugment 属增强非② SSL。"
+        },
+        {
+          "id": "a",
+          "col": 3,
+          "track": 1,
+          "kind": "train",
+          "name": "共享梯度 Conformer",
+          "data": "960 h 或 2.5 万 h",
+          "cost": "nd",
+          "cards": [
+            "rw-1"
+          ],
+          "refs": [
+            {
+              "key": "rwthpdf",
+              "url": "https://arxiv.org/pdf/2603.15045#page=3",
+              "label": "S09·p3",
+              "title": "Schmitt 等：原排版 PDF"
+            },
+            {
+              "key": "rwth",
+              "url": "https://arxiv.org/html/2603.15045",
+              "label": "S08",
+              "title": "Schmitt 等：LLMs and Speech: Integration vs. Combination"
+            },
+            {
+              "key": "wenet",
+              "url": "https://arxiv.org/pdf/2102.01547#page=2",
+              "label": "S10·p2",
+              "title": "WeNet U2：联合 CTC/AED"
+            },
+            {
+              "key": "joint",
+              "url": "https://arxiv.org/pdf/1609.06773#page=2",
+              "label": "S11·p2",
+              "title": "Kim 等：Joint CTC-Attention Based End-to-End Speech Recognition"
+            }
+          ],
+          "method": "同一转写同时监督 6 层 AED decoder 与编码器顶部辅助 CTC 头，双梯度共同塑造 16 层 406M encoder。"
+        },
+        {
+          "id": "l",
+          "col": 4,
+          "track": 1,
+          "kind": "train",
+          "name": "接入 Qwen2 微调",
+          "data": "原语料库内微调",
+          "cost": "rwdev",
+          "cards": [
+            "rw-2"
+          ],
+          "refs": [
+            {
+              "key": "rwthpdf",
+              "url": "https://arxiv.org/pdf/2603.15045#page=3",
+              "label": "S09·p3",
+              "title": "Schmitt 等：原排版 PDF"
+            },
+            {
+              "key": "rwth",
+              "url": "https://arxiv.org/html/2603.15045",
+              "label": "S08",
+              "title": "Schmitt 等：LLMs and Speech: Integration vs. Combination"
+            }
+          ],
+          "method": "联调声学塔、adapter 与 Qwen2（全参或 LoRA）；表 IX 报 0.5B 跑 1 轮消融约 28–32 h（卡数未列）。"
+        }
+      ],
+      "transitions": [],
+      "edges": [
+        [
+          "in",
+          "a"
+        ],
+        [
+          "a",
+          "l"
+        ]
+      ],
+      "join": "单线"
+    },
+    {
+      "id": "qasr",
+      "group": "监督识别路线",
+      "name": "Qwen3-ASR · AuT",
+      "sub": "①→③→⑤→④ 先放宽再收窄",
+      "chains": [
+        [
+          "in",
+          "a",
+          "u",
+          "l"
+        ]
+      ],
+      "featured": false,
+      "note": "非单调路径典范：先用 4,000 万 h 伪标自训小尺寸 AuT（300M/180M），再走完 3T token 全模态预训，最后通过格式收敛 SFT 与 5 万句 GSPO 收回④专职转写，兼顾跨模态上下文与防指令注入。",
+      "stops": [
+        {
+          "id": "in",
+          "col": 1,
+          "track": 1,
+          "kind": "input",
+          "name": "128 维 FBank",
+          "data": "16 kHz · 10 ms 帧移",
+          "cost": "na",
+          "cards": [],
+          "refs": [
+            {
+              "key": "q3asr",
+              "url": "https://arxiv.org/pdf/2601.21337#page=2",
+              "label": "S19·p2",
+              "title": "Qwen3-ASR 技术报告"
+            },
+            {
+              "key": "q3asr",
+              "url": "https://arxiv.org/pdf/2601.21337#page=3",
+              "label": "S19·p3",
+              "title": "Qwen3-ASR 技术报告"
+            }
+          ],
+          "method": "3 层 Conv2d 做 8× 降采样至 12.5 Hz，支持动态注意力窗口。"
+        },
+        {
+          "id": "a",
+          "col": 3,
+          "track": 1,
+          "kind": "train",
+          "name": "小型号 AuT",
+          "data": "4,000 万 h 伪标 ASR",
+          "cost": "nd",
+          "cards": [
+            "q3-3"
+          ],
+          "refs": [
+            {
+              "key": "q3asr",
+              "url": "https://arxiv.org/pdf/2601.21337#page=3",
+              "label": "S19·p3",
+              "title": "Qwen3-ASR 技术报告"
+            },
+            {
+              "key": "q3asr",
+              "url": "https://arxiv.org/pdf/2601.21337#page=2",
+              "label": "S19·p2",
+              "title": "Qwen3-ASR 技术报告"
+            }
+          ],
+          "method": "AED 框架下用中英为主大规模伪标语音独立预训练 300M（配 1.7B）与 180M（配 0.6B）编码器。"
+        },
+        {
+          "id": "u",
+          "col": 5,
+          "track": 1,
+          "kind": "train",
+          "name": "Omni 多模态预训",
+          "data": "3T 混合 tokens",
+          "cost": "nd",
+          "cards": [
+            "q3-3"
+          ],
+          "refs": [
+            {
+              "key": "q3asr",
+              "url": "https://arxiv.org/pdf/2601.21337#page=3",
+              "label": "S19·p3",
+              "title": "Qwen3-ASR 技术报告"
+            },
+            {
+              "key": "q3asr",
+              "url": "https://arxiv.org/pdf/2601.21337#page=2",
+              "label": "S19·p2",
+              "title": "Qwen3-ASR 技术报告"
+            }
+          ],
+          "method": "音、视、文多任务联合预训练多模态基座，赋予跨模态理解底子。"
+        },
+        {
+          "id": "l",
+          "col": 4,
+          "track": 2,
+          "kind": "train",
+          "name": "ASR SFT → GSPO",
+          "data": "RL 约 5 万句",
+          "cost": "nd",
+          "cards": [
+            "q3-4"
+          ],
+          "refs": [
+            {
+              "key": "q3asr",
+              "url": "https://arxiv.org/pdf/2601.21337#page=3",
+              "label": "S19·p3",
+              "title": "Qwen3-ASR 技术报告"
+            },
+            {
+              "key": "q3asr_card",
+              "url": "https://huggingface.co/Qwen/Qwen3-ASR-1.7B/raw/main/README.md",
+              "label": "S20",
+              "title": "Qwen3-ASR-1.7B 官方模型卡"
+            }
+          ],
+          "method": "小规模多语/非语音/流式/偏置数据做格式收敛 SFT，再跑 GSPO 强化抗噪与稳定性；独立 0.6B 强制对齐模型另计。"
+        }
+      ],
+      "transitions": [],
+      "edges": [
+        [
+          "in",
+          "a"
+        ],
+        [
+          "a",
+          "u"
+        ],
+        [
+          "u",
+          "l"
+        ]
+      ],
+      "join": "单线"
+    },
+    {
+      "id": "af3",
+      "group": "通用理解路线",
+      "name": "AF-Whisper → AF3",
+      "sub": "③→描述造塔→⑤（港研1参照）",
+      "chains": [
+        [
+          "w",
+          "u"
+        ]
+      ],
+      "featured": true,
+      "note": "从③借 Whisper-v3 跨向⑤的标杆路线（港研1 直接参照）：先挂 24 层临时描述解码器，以 512×A100 跑 1,325 万对×5 遍重塑统一听觉塔 AF-Whisper，再拆临时头以 128×A100 接 Qwen2.5-7B 跑五段解冻课程。",
+      "stops": [
+        {
+          "id": "w",
+          "col": 3,
+          "track": 1,
+          "kind": "reuse",
+          "name": "Whisper large-v3",
+          "data": "继承 500 万 h 塔",
+          "cost": "up",
+          "cards": [
+            "af3-1"
+          ],
+          "refs": [
+            {
+              "key": "af3final",
+              "url": "https://proceedings.neurips.cc/paper_files/paper/2025/file/3babb6b453cb59d87cb58a1219ef914b-Paper-Conference.pdf#page=3",
+              "label": "S38·p3",
+              "title": "Audio Flamingo 3（NeurIPS 2025 正式记录）"
+            },
+            {
+              "key": "wh3release",
+              "url": "https://github.com/openai/whisper/discussions/1762",
+              "label": "S92",
+              "title": "Whisper large-v3 发布公告（OpenAI / jongwook）"
+            },
+            {
+              "key": "wh3_card",
+              "url": "https://huggingface.co/openai/whisper-large-v3/raw/main/README.md",
+              "label": "S23",
+              "title": "OpenAI Whisper large-v3 模型卡"
+            },
+            {
+              "key": "af3",
+              "url": "https://arxiv.org/pdf/2507.08128#page=3",
+              "label": "S36·p3",
+              "title": "Audio Flamingo 3（arXiv PDF，带逐数据集附表）"
+            }
+          ],
+          "method": "仅加载 large-v3 编码器权重；上游 500 万 h 为历史成本，不计入本次造塔新增语料。"
+        },
+        {
+          "id": "u",
+          "col": 5,
+          "track": 1,
+          "kind": "train",
+          "name": "AF3 / Qwen2.5-7B",
+          "data": "S1–S3 约 1,137–1,798 万对",
+          "cost": "af128",
+          "cards": [
+            "af3-3",
+            "af3-4",
+            "af3-5",
+            "af3-6",
+            "af3-7"
+          ],
+          "refs": [
+            {
+              "key": "af3final",
+              "url": "https://proceedings.neurips.cc/paper_files/paper/2025/file/3babb6b453cb59d87cb58a1219ef914b-Paper-Conference.pdf#page=41",
+              "label": "S38·p41",
+              "title": "Audio Flamingo 3（NeurIPS 2025 正式记录）"
+            },
+            {
+              "key": "af3",
+              "url": "https://arxiv.org/pdf/2507.08128#page=7",
+              "label": "S36·p7",
+              "title": "Audio Flamingo 3（arXiv PDF，带逐数据集附表）"
+            },
+            {
+              "key": "af3",
+              "url": "https://arxiv.org/pdf/2507.08128#page=33",
+              "label": "S36·p33",
+              "title": "Audio Flamingo 3（arXiv PDF，带逐数据集附表）"
+            },
+            {
+              "key": "af3",
+              "url": "https://arxiv.org/pdf/2507.08128#page=34",
+              "label": "S36·p34",
+              "title": "Audio Flamingo 3（arXiv PDF，带逐数据集附表）"
+            },
+            {
+              "key": "afs1",
+              "url": "https://raw.githubusercontent.com/NVIDIA/audio-flamingo/1337fb9dfffe6e40f1d204f137da71e7208b4742/scripts/stage1_af3.sh",
+              "label": "S42",
+              "title": "AF3 固定提交：Stage 1 脚本"
+            },
+            {
+              "key": "afs2",
+              "url": "https://raw.githubusercontent.com/NVIDIA/audio-flamingo/1337fb9dfffe6e40f1d204f137da71e7208b4742/scripts/stage2_af3.sh",
+              "label": "S43",
+              "title": "AF3 固定提交：Stage 2 脚本"
+            },
+            {
+              "key": "afs3",
+              "url": "https://raw.githubusercontent.com/NVIDIA/audio-flamingo/1337fb9dfffe6e40f1d204f137da71e7208b4742/scripts/stage3_af3.sh",
+              "label": "S44",
+              "title": "AF3 固定提交：Stage 3 脚本"
+            },
+            {
+              "key": "afdata",
+              "url": "https://huggingface.co/datasets/nvidia/AudioSkills/raw/main/README.md",
+              "label": "S47",
+              "title": "AudioSkills-XL 发布数据卡"
+            },
+            {
+              "key": "afs35",
+              "url": "https://raw.githubusercontent.com/NVIDIA/audio-flamingo/1337fb9dfffe6e40f1d204f137da71e7208b4742/scripts/stage35_af3.sh",
+              "label": "S45",
+              "title": "AF3 固定提交：Stage 3.5 脚本"
+            },
+            {
+              "key": "afthink",
+              "url": "https://huggingface.co/datasets/nvidia/AF-Think/raw/main/README.md",
+              "label": "S49",
+              "title": "AF-Think 发布数据卡"
+            },
+            {
+              "key": "aflong",
+              "url": "https://huggingface.co/datasets/nvidia/LongAudio/raw/main/README.md",
+              "label": "S48",
+              "title": "LongAudio-XL 发布数据卡"
+            },
+            {
+              "key": "af3",
+              "url": "https://arxiv.org/pdf/2507.08128#page=29",
+              "label": "S36·p29",
+              "title": "Audio Flamingo 3（arXiv PDF，带逐数据集附表）"
+            },
+            {
+              "key": "afs4",
+              "url": "https://raw.githubusercontent.com/NVIDIA/audio-flamingo/1337fb9dfffe6e40f1d204f137da71e7208b4742/scripts/stage4_af3.sh",
+              "label": "S46",
+              "title": "AF3 固定提交：Stage 4 脚本"
+            },
+            {
+              "key": "afchat",
+              "url": "https://huggingface.co/datasets/nvidia/AF-Chat/raw/main/README.md",
+              "label": "S50",
+              "title": "AF-Chat 发布数据卡"
+            }
+          ],
+          "method": "五步课程（S1 桥 → S2 塔+桥 → S3 全参 → S3.5 LoRA 扩 10 min → 可选 S4 全参多轮）；128×A100（折 H200 ≈41 张 / 910B2 ≈107 张，墙钟未知；前代 AF2-3B 同 128 卡三段合计 ≈29,184 A100 卡时）。"
+        }
+      ],
+      "transitions": [
+        {
+          "id": "w-u",
+          "fr": "w",
+          "to": "u",
+          "kind": "via",
+          "name": "描述 AED → AF-Whisper",
+          "data": "1,325 万对 · 5 遍",
+          "cost": "af512",
+          "cards": [
+            "af3-2"
+          ],
+          "refs": [
+            {
+              "key": "af3final",
+              "url": "https://proceedings.neurips.cc/paper_files/paper/2025/file/3babb6b453cb59d87cb58a1219ef914b-Paper-Conference.pdf#page=26",
+              "label": "S38·p26",
+              "title": "Audio Flamingo 3（NeurIPS 2025 正式记录）"
+            },
+            {
+              "key": "af3",
+              "url": "https://arxiv.org/pdf/2507.08128#page=3",
+              "label": "S36·p3",
+              "title": "Audio Flamingo 3（arXiv PDF，带逐数据集附表）"
+            },
+            {
+              "key": "af3",
+              "url": "https://arxiv.org/pdf/2507.08128#page=19",
+              "label": "S36·p19",
+              "title": "Audio Flamingo 3（arXiv PDF，带逐数据集附表）"
+            },
+            {
+              "key": "afwh_card",
+              "url": "https://huggingface.co/nvidia/audio-flamingo-3/resolve/main/sound_tower/config.json",
+              "label": "S41",
+              "title": "AF3 随包 sound_tower 的 Whisper 配置（非临时训练 decoder）"
+            }
+          ],
+          "method": "32 源精确 13,246,961 音频—富描述对，联训 encoder 与 24 层临时解码器（训完丢弃）；NeurIPS 正式版报 512×A100（墙钟未知，折 H200 ≈162 张 / 910B2 ≈425 张）。"
+        }
+      ],
+      "edges": [
+        [
+          "w",
+          "u"
+        ]
+      ],
+      "join": "单线"
+    },
+    {
+      "id": "afnext",
+      "group": "通用理解路线",
+      "name": "AF-Next · 长时推理",
+      "sub": "扩训 AF-Whisper → 30 min CoT",
+      "chains": [
+        [
+          "w",
+          "u"
+        ]
+      ],
+      "featured": false,
+      "note": "沿 AF-Whisper 深化：先在多语/多说话人数据上扩训声学塔，再换 RoTE 绝对时间旋转编码与 128k 上下文在 128×H100 上跑四段课程，在 30 分钟长音频上实现时间戳锚定推理链。",
+      "stops": [
+        {
+          "id": "w",
+          "col": 3,
+          "track": 1,
+          "kind": "reuse",
+          "name": "扩训版 AF-Whisper",
+          "data": "50 Hz 池化至 25 Hz",
+          "cost": "up",
+          "cards": [
+            "afnext-1"
+          ],
+          "refs": [
+            {
+              "key": "afnext",
+              "url": "https://arxiv.org/pdf/2604.10905#page=3",
+              "label": "S99·p3",
+              "title": "Audio Flamingo Next：长音频描述与时间定位推理"
+            },
+            {
+              "key": "afnext",
+              "url": "https://arxiv.org/pdf/2604.10905#page=4",
+              "label": "S99·p4",
+              "title": "Audio Flamingo Next：长音频描述与时间定位推理"
+            }
+          ],
+          "method": "继承 AF-Whisper 并扩训多语/多说话人 ASR 与多域声音（该步独立时长与卡数未单列）。"
+        },
+        {
+          "id": "u",
+          "col": 5,
+          "track": 1,
+          "kind": "train",
+          "name": "AF-Next 四段课程",
+          "data": "全库约 100 万 h / 1.08 亿条",
+          "cost": "afn128",
+          "cards": [
+            "afnext-2",
+            "afnext-3"
+          ],
+          "refs": [
+            {
+              "key": "afnext",
+              "url": "https://arxiv.org/pdf/2604.10905#page=5",
+              "label": "S99·p5",
+              "title": "Audio Flamingo Next：长音频描述与时间定位推理"
+            },
+            {
+              "key": "afnext",
+              "url": "https://arxiv.org/pdf/2604.10905#page=7",
+              "label": "S99·p7",
+              "title": "Audio Flamingo Next：长音频描述与时间定位推理"
+            },
+            {
+              "key": "afnext",
+              "url": "https://arxiv.org/pdf/2604.10905#page=18",
+              "label": "S99·p18",
+              "title": "Audio Flamingo Next：长音频描述与时间定位推理"
+            },
+            {
+              "key": "afnext",
+              "url": "https://arxiv.org/pdf/2604.10905#page=8",
+              "label": "S99·p8",
+              "title": "Audio Flamingo Next：长音频描述与时间定位推理"
+            },
+            {
+              "key": "afnext",
+              "url": "https://arxiv.org/pdf/2604.10905#page=19",
+              "label": "S99·p19",
+              "title": "Audio Flamingo Next：长音频描述与时间定位推理"
+            }
+          ],
+          "method": "接 Qwen2.5-7B（RoTE）：预训 → 长音频全参中训（30 min/128k）→ GRPO（Instruct）→ AF-Think-Time SFT+GRPO；128×H100（折 910B2 ≈337 张，墙钟未知）。"
+        }
+      ],
+      "transitions": [],
+      "edges": [
+        [
+          "w",
+          "u"
+        ]
+      ],
+      "join": "单线"
+    },
+    {
+      "id": "q2",
+      "group": "通用理解路线",
+      "name": "Qwen2-Audio / 2.5-Omni",
+      "sub": "Whisper-v3 直连 ⑤（免二次造塔）",
+      "chains": [
+        [
+          "w",
+          "u"
+        ]
+      ],
+      "featured": true,
+      "note": "合并展示阿里两代“继承 Whisper-v3 直奔⑤”演进：省去 AF-Whisper 512 卡中间造塔，Qwen2-Audio 用 52 万任务 h 直连 7B 主干；Qwen2.5-Omni 改为 2 s 分块注意力＋TMRoPE 后在 S2 灌入 300B 音频＋100B 音视 token 全参联训。",
+      "stops": [
+        {
+          "id": "w",
+          "col": 3,
+          "track": 1,
+          "kind": "reuse",
+          "name": "Whisper large-v3",
+          "data": "25 Hz（2.5 改 2 s 分块）",
+          "cost": "up",
+          "cards": [
+            "af3-1"
+          ],
+          "refs": [
+            {
+              "key": "qwen2",
+              "url": "https://arxiv.org/pdf/2407.10759#page=3",
+              "label": "S17·p3",
+              "title": "Qwen2-Audio 技术报告"
+            },
+            {
+              "key": "omni25",
+              "url": "https://arxiv.org/pdf/2503.20215#page=4",
+              "label": "S14·p4",
+              "title": "Qwen2.5-Omni 技术报告（Thinker-Talker 流式全模态）"
+            },
+            {
+              "key": "omni25",
+              "url": "https://arxiv.org/pdf/2503.20215#page=5",
+              "label": "S14·p5",
+              "title": "Qwen2.5-Omni 技术报告（Thinker-Talker 流式全模态）"
+            },
+            {
+              "key": "wh3_card",
+              "url": "https://huggingface.co/openai/whisper-large-v3/raw/main/README.md",
+              "label": "S23",
+              "title": "OpenAI Whisper large-v3 模型卡"
+            },
+            {
+              "key": "af3",
+              "url": "https://arxiv.org/pdf/2507.08128#page=3",
+              "label": "S36·p3",
+              "title": "Audio Flamingo 3（arXiv PDF，带逐数据集附表）"
+            }
+          ],
+          "method": "取 Whisper-v3 encoder 池化至 25 Hz（40 ms/帧）；Qwen2.5-Omni 将全序列注意力改为 2 s 分块支持流式预填充。"
+        },
+        {
+          "id": "u",
+          "col": 5,
+          "track": 1,
+          "kind": "train",
+          "name": "Qwen2 / 2.5 多模态课程",
+          "data": "52 万 h（2.0）→ 400B token（2.5）",
+          "cost": "nd",
+          "cards": [
+            "q12-2",
+            "q12-3",
+            "omni25-1",
+            "omni25-2"
+          ],
+          "refs": [
+            {
+              "key": "qwen2",
+              "url": "https://arxiv.org/pdf/2407.10759#page=4",
+              "label": "S17·p4",
+              "title": "Qwen2-Audio 技术报告"
+            },
+            {
+              "key": "omni25",
+              "url": "https://arxiv.org/pdf/2503.20215#page=6",
+              "label": "S14·p6",
+              "title": "Qwen2.5-Omni 技术报告（Thinker-Talker 流式全模态）"
+            },
+            {
+              "key": "omni25",
+              "url": "https://arxiv.org/pdf/2503.20215#page=7",
+              "label": "S14·p7",
+              "title": "Qwen2.5-Omni 技术报告（Thinker-Talker 流式全模态）"
+            },
+            {
+              "key": "qwen2",
+              "url": "https://arxiv.org/pdf/2407.10759#page=3",
+              "label": "S17·p3",
+              "title": "Qwen2-Audio 技术报告"
+            },
+            {
+              "key": "wh3_card",
+              "url": "https://huggingface.co/openai/whisper-large-v3/raw/main/README.md",
+              "label": "S23",
+              "title": "OpenAI Whisper large-v3 模型卡"
+            },
+            {
+              "key": "omni25",
+              "url": "https://arxiv.org/pdf/2503.20215#page=4",
+              "label": "S14·p4",
+              "title": "Qwen2.5-Omni 技术报告（Thinker-Talker 流式全模态）"
+            },
+            {
+              "key": "omni25",
+              "url": "https://arxiv.org/pdf/2503.20215#page=5",
+              "label": "S14·p5",
+              "title": "Qwen2.5-Omni 技术报告（Thinker-Talker 流式全模态）"
+            }
+          ],
+          "method": "Qwen2-Audio：语音 37 万＋环境 1 万＋音乐 14 万任务 h 预训→SFT→DPO；Qwen2.5-Omni：S1 锁主干训桥再训塔 → S2 含 300B 音频＋100B 音视 token 全参 → S3 32k 长序列。"
+        }
+      ],
+      "transitions": [],
+      "edges": [
+        [
+          "w",
+          "u"
+        ]
+      ],
+      "join": "单线"
+    },
+    {
+      "id": "omni",
+      "group": "通用理解路线",
+      "name": "Qwen3-Omni · AuT",
+      "sub": "从零自训多任务塔 → ⑤",
+      "chains": [
+        [
+          "in",
+          "a",
+          "u"
+        ]
+      ],
+      "featured": true,
+      "note": "彻底告别 Whisper 权重：从零用 2,000 万 h 监督音频训练 650M 多任务 AED（AuT，造塔即混入 10% 通用音频理解），再经 S1–S3 全模态课程接入 30B-A3B Thinker。",
+      "stops": [
+        {
+          "id": "in",
+          "col": 1,
+          "track": 1,
+          "kind": "input",
+          "name": "128 维 log-Mel",
+          "data": "16 kHz · 10 ms 帧移",
+          "cost": "na",
+          "cards": [],
+          "refs": [
+            {
+              "key": "qwen",
+              "url": "https://arxiv.org/html/2509.17765#S2.SS3",
+              "label": "S18",
+              "title": "Qwen3-Omni 技术报告"
+            }
+          ],
+          "method": "8× 卷积降采样至 12.5 Hz，支持 1–8 s 动态注意力窗口。"
+        },
+        {
+          "id": "a",
+          "col": 3,
+          "track": 1,
+          "kind": "train",
+          "name": "AuT · 多任务 AED",
+          "data": "2,000 万 h 多任务监督",
+          "cost": "nd",
+          "cards": [
+            "q3-1"
+          ],
+          "refs": [
+            {
+              "key": "qwen",
+              "url": "https://arxiv.org/html/2509.17765#S2.SS2",
+              "label": "S18",
+              "title": "Qwen3-Omni 技术报告"
+            },
+            {
+              "key": "qwen",
+              "url": "https://arxiv.org/html/2509.17765",
+              "label": "S18",
+              "title": "Qwen3-Omni 技术报告"
+            }
+          ],
+          "method": "80% 中英伪标 ASR＋10% 他语 ASR＋10% 音频理解联合训练 AED，取 650M encoder；无共享梯度 CTC。"
+        },
+        {
+          "id": "u",
+          "col": 5,
+          "track": 1,
+          "kind": "train",
+          "name": "Omni Thinker 课程",
+          "data": "S2 音频约 0.77T token",
+          "cost": "nd",
+          "cards": [
+            "q3-2"
+          ],
+          "refs": [
+            {
+              "key": "qwen",
+              "url": "https://arxiv.org/html/2509.17765#S3",
+              "label": "S18",
+              "title": "Qwen3-Omni 技术报告"
+            },
+            {
+              "key": "qwen",
+              "url": "https://arxiv.org/html/2509.17765",
+              "label": "S18",
+              "title": "Qwen3-Omni 技术报告"
+            }
+          ],
+          "method": "S1 冻 LLM 对齐 → S2 约 2T 多模态混合（音频约 0.77T token）全参 → S3 32k 长序列＋SFT/蒸馏/GSPO。"
+        }
+      ],
+      "transitions": [],
+      "edges": [
+        [
+          "in",
+          "a"
+        ],
+        [
+          "a",
+          "u"
+        ]
+      ],
+      "join": "单线"
+    },
+    {
+      "id": "sal",
+      "group": "通用理解路线",
+      "name": "SALMONN · 双塔冻结",
+      "sub": "Whisper＋BEATs 并行 AND → ⑤",
+      "chains": [
+        [
+          "s",
+          "u"
+        ],
+        [
+          "w",
+          "u"
+        ]
+      ],
+      "featured": false,
+      "note": "经典低成本双塔互补范式：Whisper-v2 管语音字词、微调 BEATs 管环境声与音乐，双塔全程冻结，仅用窗口 Q-Former 与 Vicuna-13B LoRA（约 33M 可训参数）以约 4,400 任务 h 达成通用听觉理解。",
+      "stops": [
+        {
+          "id": "s",
+          "col": 2,
+          "track": 2,
+          "kind": "reuse",
+          "name": "BEATs 微调版",
+          "data": "AudioSet-2M 声音塔",
+          "cost": "up",
+          "cards": [
+            "salmonn-1"
+          ],
+          "refs": [
+            {
+              "key": "beats",
+              "url": "https://arxiv.org/pdf/2212.09058#page=16",
+              "label": "S32·p16",
+              "title": "BEATs：Audio Pre-Training with Acoustic Tokenizers"
+            },
+            {
+              "key": "salmonn",
+              "url": "https://arxiv.org/pdf/2310.13289#page=5",
+              "label": "S33·p5",
+              "title": "SALMONN：听语音、声音与音乐（ICLR 配置）"
+            },
+            {
+              "key": "beats",
+              "url": "https://arxiv.org/pdf/2212.09058#page=3",
+              "label": "S32·p3",
+              "title": "BEATs：Audio Pre-Training with Acoustic Tokenizers"
+            }
+          ],
+          "method": "迭代掩码声学 token 预训后再经事件标签微调的 BEATs 编码器，下游全程冻结。"
+        },
+        {
+          "id": "w",
+          "col": 3,
+          "track": 1,
+          "kind": "reuse",
+          "name": "Whisper large-v2",
+          "data": "冻结语音塔（68 万 h）",
+          "cost": "up",
+          "cards": [
+            "wh-1"
+          ],
+          "refs": [
+            {
+              "key": "salmonn",
+              "url": "https://arxiv.org/pdf/2310.13289#page=5",
+              "label": "S33·p5",
+              "title": "SALMONN：听语音、声音与音乐（ICLR 配置）"
+            },
+            {
+              "key": "whisper",
+              "url": "https://arxiv.org/pdf/2212.04356#page=2",
+              "label": "S22·p2",
+              "title": "Whisper：Robust Speech Recognition via Large-Scale Weak Supervision"
+            },
+            {
+              "key": "whisper",
+              "url": "https://arxiv.org/pdf/2212.04356#page=4",
+              "label": "S22·p4",
+              "title": "Whisper：Robust Speech Recognition via Large-Scale Weak Supervision"
+            },
+            {
+              "key": "wh3_card",
+              "url": "https://huggingface.co/openai/whisper-large-v3/raw/main/README.md",
+              "label": "S23",
+              "title": "OpenAI Whisper large-v3 模型卡"
+            }
+          ],
+          "method": "与 BEATs 在时间窗内并行拼接特征（AND），下游全程冻结。"
+        },
+        {
+          "id": "u",
+          "col": 5,
+          "track": 1,
+          "kind": "train",
+          "name": "Q-Former＋Vicuna LoRA",
+          "data": "S2 约 4,400 h / 230 万条",
+          "cost": "nd",
+          "cards": [
+            "salmonn-2",
+            "salmonn-3",
+            "salmonn-4"
+          ],
+          "refs": [
+            {
+              "key": "salmonn",
+              "url": "https://arxiv.org/pdf/2310.13289#page=5",
+              "label": "S33·p5",
+              "title": "SALMONN：听语音、声音与音乐（ICLR 配置）"
+            },
+            {
+              "key": "salmonn",
+              "url": "https://arxiv.org/pdf/2310.13289#page=6",
+              "label": "S33·p6",
+              "title": "SALMONN：听语音、声音与音乐（ICLR 配置）"
+            }
+          ],
+          "method": "仅训 33M 参数（窗口 Q-Former＋Vicuna-13B LoRA）：S1 音文对齐 → S2 多任务指令微调 → S3 12 故事激活微调消除短答偏置。"
+        }
+      ],
+      "transitions": [],
+      "edges": [
+        [
+          "s",
+          "u"
+        ],
+        [
+          "w",
+          "u"
+        ]
+      ],
+      "join": "AND"
+    },
+    {
+      "id": "mel-asr",
+      "group": "无深塔与VAE",
+      "name": "Mel-LLM · 转写",
+      "sub": "①浅频谱直通 ④（去深塔）",
+      "chains": [
+        [
+          "in",
+          "l"
+        ]
+      ],
+      "featured": false,
+      "note": "从①直达④的去深塔对照：砍掉深层 Conformer，仅留浅卷积＋投影喂给带语音 LoRA 的 Phi-4-MM 主干；16×H100 训 6.4 万 h×3 遍（折 910B2 ≈43 张），证明“去深塔”须核对主干继承权重。",
+      "stops": [
+        {
+          "id": "in",
+          "col": 1,
+          "track": 1,
+          "kind": "input",
+          "name": "80 维 log-Mel",
+          "data": "浅卷积压至 12.5 Hz",
+          "cost": "na",
+          "cards": [],
+          "refs": [
+            {
+              "key": "melv",
+              "url": "https://arxiv.org/html/2606.10231v4",
+              "label": "S65",
+              "title": "Mel-LLM v4：去塔与随机塔/预训练塔的消融"
+            }
+          ],
+          "method": "浅层卷积与线性投影参数随下游转写损失联合更新，无独立造塔阶段。"
+        },
+        {
+          "id": "l",
+          "col": 4,
+          "track": 1,
+          "kind": "train",
+          "name": "Phi-4-MM＋语音 LoRA",
+          "data": "6.4 万 h · 3 遍",
+          "cost": "mel16",
+          "cards": [
+            "mel-1"
+          ],
+          "refs": [
+            {
+              "key": "melv",
+              "url": "https://arxiv.org/html/2606.10231v4",
+              "label": "S65",
+              "title": "Mel-LLM v4：去塔与随机塔/预训练塔的消融"
+            }
+          ],
+          "method": "冻结 LLM 基座，联训浅前端、投影与语音 LoRA；16×H100（折 910B2 ≈43 张，墙钟未知；OpenASR WER 7.12% vs 深塔 5.61%）。"
+        }
+      ],
+      "transitions": [],
+      "edges": [
+        [
+          "in",
+          "l"
+        ]
+      ],
+      "join": "单线"
+    },
+    {
+      "id": "mel-general",
+      "group": "无深塔与VAE",
+      "name": "Mel-LLM · 理解",
+      "sub": "①浅频谱直通 ⑤（港研2对照）",
+      "chains": [
+        [
+          "in",
+          "u"
+        ]
+      ],
+      "featured": true,
+      "note": "从①直达⑤的无深塔通用理解对照（与港研2 直接对标）：不经额外 ASR 初始化，Phi-4-MM 浅前端在 5,530 万加权样本上直接学习语音、环境声、音乐与说话人属性。",
+      "stops": [
+        {
+          "id": "in",
+          "col": 1,
+          "track": 1,
+          "kind": "input",
+          "name": "80 维 log-Mel 浅投影",
+          "data": "12.5 Hz · 无外置深塔",
+          "cost": "na",
+          "cards": [],
+          "refs": [
+            {
+              "key": "melv",
+              "url": "https://arxiv.org/html/2606.10231v4",
+              "label": "S65",
+              "title": "Mel-LLM v4：去塔与随机塔/预训练塔的消融"
+            }
+          ],
+          "method": "声学特征抽取与跨模态对齐全部交由浅前端及带 LoRA 的 Phi-4-MM 内部层承担。"
+        },
+        {
+          "id": "u",
+          "col": 5,
+          "track": 1,
+          "kind": "train",
+          "name": "Phi-4-MM 混合理解",
+          "data": "5,530 万加权样本 · 3 遍",
+          "cost": "mel16",
+          "cards": [
+            "mel-4"
+          ],
+          "refs": [
+            {
+              "key": "melv",
+              "url": "https://arxiv.org/html/2606.10231v4",
+              "label": "S65",
+              "title": "Mel-LLM v4：去塔与随机塔/预训练塔的消融"
+            }
+          ],
+          "method": "混合英语转写、口语问答、环境声/音乐指令、说话人与情绪样本训 3 遍；16×H100（折 910B2 ≈43 张，墙钟未知）。"
+        }
+      ],
+      "transitions": [],
+      "edges": [
+        [
+          "in",
+          "u"
+        ]
+      ],
+      "join": "单线"
+    },
+    {
+      "id": "gem",
+      "group": "无深塔与VAE",
+      "name": "Gemma 4 12B Unified",
+      "sub": "①原波形直通 ⑤（产业级）",
+      "chains": [
+        [
+          "in",
+          "u"
+        ]
+      ],
+      "featured": false,
+      "note": "产业级无深塔代表：16 kHz 原波形每 40 ms（640 点）直接线性投影为 25 Hz token 喂给 48 层统一主干；逐层探针显示前 12 层自发承担隐式声学与音素编码，可作为港研2 RedAE 压缩表征的上限参照。",
+      "stops": [
+        {
+          "id": "in",
+          "col": 1,
+          "track": 1,
+          "kind": "input",
+          "name": "原始波形块直投",
+          "data": "16 kHz · 40 ms / 25 Hz",
+          "cost": "na",
+          "cards": [],
+          "refs": [
+            {
+              "key": "gemtrv",
+              "url": "https://arxiv.org/html/2607.02770v2",
+              "label": "S71",
+              "title": "Gemma 4 技术报告 v2"
+            },
+            {
+              "key": "gemconfig",
+              "url": "https://huggingface.co/google/gemma-4-12B-it/raw/main/config.json",
+              "label": "S73",
+              "title": "Gemma 4 12B IT 模型配置"
+            },
+            {
+              "key": "probev",
+              "url": "https://arxiv.org/html/2611.20954v1#S2.SS1",
+              "label": "S80",
+              "title": "Gemma 的音素与说话人逐层探测"
+            }
+          ],
+          "method": "不做 STFT/Mel，每 640 采样点直接线性投影为 3,840 维音频 token。"
+        },
+        {
+          "id": "u",
+          "col": 5,
+          "track": 1,
+          "kind": "train",
+          "name": "统一多模态 12B 主干",
+          "data": "音频分项未拆（整机混训）",
+          "cost": "gem12",
+          "cards": [
+            "native-1"
+          ],
+          "refs": [
+            {
+              "key": "gemtrv",
+              "url": "https://arxiv.org/html/2607.02770v2",
+              "label": "S71",
+              "title": "Gemma 4 技术报告 v2"
+            },
+            {
+              "key": "gemma",
+              "url": "https://huggingface.co/google/gemma-4-12B-it/raw/main/README.md",
+              "label": "S72",
+              "title": "Gemma 4 12B IT 模型卡"
+            },
+            {
+              "key": "gemconfig",
+              "url": "https://huggingface.co/google/gemma-4-12B-it/raw/main/config.json",
+              "label": "S73",
+              "title": "Gemma 4 12B IT 模型配置"
+            }
+          ],
+          "method": "48 层共享 Transformer 文/码/图/音混训；12,288 片 TPUv4 为整机规模，无法拆出音频专属算力。"
+        }
+      ],
+      "transitions": [],
+      "edges": [
+        [
+          "in",
+          "u"
+        ]
+      ],
+      "join": "单线"
+    },
+    {
+      "id": "qvae",
+      "group": "无深塔与VAE",
+      "name": "Qwen-Audio-VAE",
+      "sub": "①可学习连续表征（RedAE参照）",
+      "chains": [
+        [
+          "v"
+        ]
+      ],
+      "featured": false,
+      "note": "停在①的连续音频自编码器参照（与港研2 的 RedAE 前端直接对标）：用 32×A100 跑 240 万步（满批曝光 25.6 万 h）将 24 kHz 波形压至 12.5 Hz×128 维连续高斯潜变量，证明可学习声学表征本身是一笔独立造塔投入。",
+      "stops": [
+        {
+          "id": "v",
+          "col": 1,
+          "track": 1,
+          "kind": "train",
+          "name": "连续高斯 VAE",
+          "data": "500 万 h 池（曝光 25.6 万 h）",
+          "cost": "qvae32",
+          "cards": [
+            "qvae-1"
+          ],
+          "refs": [
+            {
+              "key": "qvae",
+              "url": "https://arxiv.org/pdf/2607.11738#page=3",
+              "label": "S94·p3",
+              "title": "Qwen-Audio-VAE Technical Report（连续声学 VAE）"
+            },
+            {
+              "key": "qvae",
+              "url": "https://arxiv.org/pdf/2607.11738#page=14",
+              "label": "S94·p14",
+              "title": "Qwen-Audio-VAE Technical Report（连续声学 VAE）"
+            },
+            {
+              "key": "qvae",
+              "url": "https://arxiv.org/pdf/2607.11738#page=4",
+              "label": "S94·p4",
+              "title": "Qwen-Audio-VAE Technical Report（连续声学 VAE）"
+            },
+            {
+              "key": "qvae",
+              "url": "https://arxiv.org/pdf/2607.11738#page=5",
+              "label": "S94·p5",
+              "title": "Qwen-Audio-VAE Technical Report（连续声学 VAE）"
+            }
+          ],
+          "method": "24 kHz 单声道经因果卷积＋窗口 Transformer 压至 12.5 Hz×128 维，配四路判别器训重建/对抗/KL；32×A100 跑 240 万步（折 H200 ≈11 张 / 910B2 ≈27 张，墙钟未知）。"
+        }
+      ],
+      "transitions": [],
+      "edges": [],
+      "join": "单线"
+    },
+    {
+      "id": "vibe",
+      "group": "无深塔与VAE",
+      "name": "VibeVoice-ASR",
+      "sub": "①σ-VAE＋③语义塔 AND → ④",
+      "chains": [
+        [
+          "v",
+          "l"
+        ],
+        [
+          "a",
+          "l"
+        ]
+      ],
+      "featured": true,
+      "note": "低帧率连续表征接入 LLM 的成功案例：①的 7.5 Hz σ-VAE 声学塔与③的 7.5 Hz 确定性语义塔并行汇入④（AND），将 60 分钟长语音压至 2.7 万位置，单遍输出“谁、何时、说了什么”。",
+      "stops": [
+        {
+          "id": "v",
+          "col": 1,
+          "track": 1,
+          "kind": "reuse",
+          "name": "声学 σ-VAE 编码器",
+          "data": "24 kHz → 7.5 Hz（340M）",
+          "cost": "up",
+          "cards": [
+            "vvasr-1"
+          ],
+          "refs": [
+            {
+              "key": "vvoice",
+              "url": "https://arxiv.org/pdf/2508.19205#page=3",
+              "label": "S102·p3",
+              "title": "VibeVoice Technical Report（声学与语义 tokenizer 上游）"
+            },
+            {
+              "key": "vvasr",
+              "url": "https://arxiv.org/pdf/2601.18184#page=3",
+              "label": "S95·p3",
+              "title": "VibeVoice-ASR Technical Report（双连续编码器与带说话人的转写）"
+            }
+          ],
+          "method": "复用预训 340M 因果声学 tokenizer（3,200× 降采样、固定方差），保留音色与声学细节。"
+        },
+        {
+          "id": "a",
+          "col": 3,
+          "track": 2,
+          "kind": "reuse",
+          "name": "ASR 语义编码器",
+          "data": "7.5 Hz 确定性（340M）",
+          "cost": "up",
+          "cards": [
+            "vvasr-1"
+          ],
+          "refs": [
+            {
+              "key": "vvoice",
+              "url": "https://arxiv.org/pdf/2508.19205#page=3",
+              "label": "S102·p3",
+              "title": "VibeVoice Technical Report（声学与语义 tokenizer 上游）"
+            },
+            {
+              "key": "vvasr",
+              "url": "https://arxiv.org/pdf/2601.18184#page=3",
+              "label": "S95·p3",
+              "title": "VibeVoice-ASR Technical Report（双连续编码器与带说话人的转写）"
+            }
+          ],
+          "method": "并行复用同构 340M 语义 tokenizer（上游挂临时解码器用 ASR 代理任务预训后弃解码器）。"
+        },
+        {
+          "id": "l",
+          "col": 4,
+          "track": 1,
+          "kind": "train",
+          "name": "单遍长语音富转写",
+          "data": "上下文 65k · 合成 SFT 0.6 万 h",
+          "cost": "nd",
+          "cards": [
+            "vvasr-2",
+            "vvasr-3"
+          ],
+          "refs": [
+            {
+              "key": "vvasr",
+              "url": "https://arxiv.org/pdf/2601.18184#page=3",
+              "label": "S95·p3",
+              "title": "VibeVoice-ASR Technical Report（双连续编码器与带说话人的转写）"
+            },
+            {
+              "key": "vvasr",
+              "url": "https://arxiv.org/pdf/2601.18184#page=4",
+              "label": "S95·p4",
+              "title": "VibeVoice-ASR Technical Report（双连续编码器与带说话人的转写）"
+            },
+            {
+              "key": "vvasr",
+              "url": "https://arxiv.org/pdf/2601.18184#page=2",
+              "label": "S95·p2",
+              "title": "VibeVoice-ASR Technical Report（双连续编码器与带说话人的转写）"
+            },
+            {
+              "key": "vvasr",
+              "url": "https://arxiv.org/pdf/2601.18184#page=9",
+              "label": "S95·p9",
+              "title": "VibeVoice-ASR Technical Report（双连续编码器与带说话人的转写）"
+            },
+            {
+              "key": "vvasr",
+              "url": "https://arxiv.org/pdf/2601.18184#page=5",
+              "label": "S95·p5",
+              "title": "VibeVoice-ASR Technical Report（双连续编码器与带说话人的转写）"
+            }
+          ],
+          "method": "双塔连续特征接 Qwen2.5 主干，伪标长语音预训后混入 6,000 h GPT-5 合成热词、长稿校订与非语音事件做 SFT。"
+        }
+      ],
+      "transitions": [],
+      "edges": [
+        [
+          "v",
+          "l"
+        ],
+        [
+          "a",
+          "l"
+        ]
+      ],
+      "join": "AND"
+    },
+    {
+      "id": "spatial-mi",
+      "group": "空间音频路线",
+      "name": "MiDashengLM-Spatial",
+      "sub": "⑤语义＋②MAE空间双支 AND",
+      "chains": [
+        [
+          "u",
+          "f"
+        ],
+        [
+          "s",
+          "t",
+          "f"
+        ]
+      ],
+      "featured": true,
+      "note": "双耳空间理解的典型双支架构：上支复用⑤单声道 MiDashengLM 注入四层事件语义，下支从② Dasheng-Base 另训 12 层双耳 SELD 空间塔（1.3 万 h 合成双耳库），最后用 600 万空间 QA＋单声道回放联合微调。",
+      "stops": [
+        {
+          "id": "u",
+          "col": 5,
+          "track": 1,
+          "kind": "reuse",
+          "name": "MiDashengLM 语义支",
+          "data": "32 层单声道（1.92 万卡时）",
+          "cost": "up",
+          "cards": [
+            "midalm-3"
+          ],
+          "refs": [
+            {
+              "key": "midasp",
+              "url": "https://arxiv.org/pdf/2610.11156#page=5",
+              "label": "S96·p5",
+              "title": "MiDashengLM-Spatial：通用语义塔与 Spatial-Dasheng 空间塔"
+            },
+            {
+              "key": "midalm",
+              "url": "https://arxiv.org/pdf/2508.03983#page=8",
+              "label": "S101·p8",
+              "title": "MiDashengLM：Efficient Audio Understanding with General Audio Captions"
+            },
+            {
+              "key": "midalm",
+              "url": "https://arxiv.org/pdf/2508.03983#page=9",
+              "label": "S101·p9",
+              "title": "MiDashengLM：Efficient Audio Understanding with General Audio Captions"
+            }
+          ],
+          "method": "复用单声道语义编码器与主干，每隔 8 层通过 merge adapter 向空间支注入语义；上游算力另计。"
+        },
+        {
+          "id": "s",
+          "col": 2,
+          "track": 2,
+          "kind": "reuse",
+          "name": "Dasheng-Base 初始化",
+          "data": "12 层 MAE 权重",
+          "cost": "up",
+          "cards": [
+            "midalm-1"
+          ],
+          "refs": [
+            {
+              "key": "midasp",
+              "url": "https://arxiv.org/pdf/2610.11156#page=5",
+              "label": "S96·p5",
+              "title": "MiDashengLM-Spatial：通用语义塔与 Spatial-Dasheng 空间塔"
+            },
+            {
+              "key": "dasheng",
+              "url": "https://arxiv.org/pdf/2406.06992#page=2",
+              "label": "S100·p2",
+              "title": "Dasheng：Scaling up masked audio encoder learning for general audio classification"
+            },
+            {
+              "key": "dasheng",
+              "url": "https://arxiv.org/pdf/2406.06992#page=3",
+              "label": "S100·p3",
+              "title": "Dasheng：Scaling up masked audio encoder learning for general audio classification"
+            },
+            {
+              "key": "midalm",
+              "url": "https://arxiv.org/pdf/2508.03983#page=8",
+              "label": "S101·p8",
+              "title": "MiDashengLM：Efficient Audio Understanding with General Audio Captions"
+            },
+            {
+              "key": "midalm",
+              "url": "https://arxiv.org/pdf/2508.03983#page=9",
+              "label": "S101·p9",
+              "title": "MiDashengLM：Efficient Audio Understanding with General Audio Captions"
+            }
+          ],
+          "method": "以单声道 MAE 预训的 Base 档初始化空间塔（与语义支 0.6B 非同一检查点）。"
+        },
+        {
+          "id": "t",
+          "col": 6,
+          "track": 2,
+          "kind": "train",
+          "name": "I · 双耳 SELD 空间塔",
+          "data": "1.3 万 h（100 万双耳段）",
+          "cost": "nd",
+          "cards": [
+            "midsp-1"
+          ],
+          "refs": [
+            {
+              "key": "midasp",
+              "url": "https://arxiv.org/pdf/2610.11156#page=6",
+              "label": "S96·p6",
+              "title": "MiDashengLM-Spatial：通用语义塔与 Spatial-Dasheng 空间塔"
+            },
+            {
+              "key": "midasp",
+              "url": "https://arxiv.org/pdf/2610.11156#page=7",
+              "label": "S96·p7",
+              "title": "MiDashengLM-Spatial：通用语义塔与 Spatial-Dasheng 空间塔"
+            },
+            {
+              "key": "midasp",
+              "url": "https://arxiv.org/pdf/2610.11156#page=5",
+              "label": "S96·p5",
+              "title": "MiDashengLM-Spatial：通用语义塔与 Spatial-Dasheng 空间塔"
+            },
+            {
+              "key": "dasheng",
+              "url": "https://arxiv.org/pdf/2406.06992#page=3",
+              "label": "S100·p3",
+              "title": "Dasheng：Scaling up masked audio encoder learning for general audio classification"
+            }
+          ],
+          "method": "CNN 融合双通道特征，置换不变损失回归最多 3 个重叠声源的活动、方位与距离。"
+        },
+        {
+          "id": "f",
+          "col": 6,
+          "track": 1,
+          "kind": "train",
+          "name": "II 对齐 → III 空间 QA",
+          "data": "600 万 QA＋单声道回放",
+          "cost": "nd",
+          "cards": [
+            "midsp-2",
+            "midsp-3"
+          ],
+          "refs": [
+            {
+              "key": "midasp",
+              "url": "https://arxiv.org/pdf/2610.11156#page=6",
+              "label": "S96·p6",
+              "title": "MiDashengLM-Spatial：通用语义塔与 Spatial-Dasheng 空间塔"
+            },
+            {
+              "key": "midasp",
+              "url": "https://arxiv.org/pdf/2610.11156#page=7",
+              "label": "S96·p7",
+              "title": "MiDashengLM-Spatial：通用语义塔与 Spatial-Dasheng 空间塔"
+            },
+            {
+              "key": "midasp",
+              "url": "https://arxiv.org/pdf/2610.11156#page=4",
+              "label": "S96·p4",
+              "title": "MiDashengLM-Spatial：通用语义塔与 Spatial-Dasheng 空间塔"
+            },
+            {
+              "key": "midasp",
+              "url": "https://arxiv.org/pdf/2610.11156#page=5",
+              "label": "S96·p5",
+              "title": "MiDashengLM-Spatial：通用语义塔与 Spatial-Dasheng 空间塔"
+            },
+            {
+              "key": "midasp",
+              "url": "https://arxiv.org/pdf/2610.11156#page=8",
+              "label": "S96·p8",
+              "title": "MiDashengLM-Spatial：通用语义塔与 Spatial-Dasheng 空间塔"
+            }
+          ],
+          "method": "先场景/事件描述对齐融合 adapter，再在 600 万空间 QA（每段 6 问）与单声道回放上联调。"
+        }
+      ],
+      "transitions": [],
+      "edges": [
+        [
+          "u",
+          "f"
+        ],
+        [
+          "s",
+          "t"
+        ],
+        [
+          "t",
+          "f"
+        ]
+      ],
+      "join": "AND"
+    },
+    {
+      "id": "spatial-sph",
+      "group": "空间音频路线",
+      "name": "SpheraAudio",
+      "sub": "⑤Qwen3-Omni＋①FOA几何塔 AND",
+      "chains": [
+        [
+          "u",
+          "f"
+        ],
+        [
+          "in",
+          "t",
+          "f"
+        ]
+      ],
+      "featured": false,
+      "note": "通用多声道拓扑路线：上支复用⑤ Qwen3-Omni 4B，下支将 FOA / 立体声 / 校准麦阵统一映射为四通道复 STFT 从零训 5 层 Spatial AuT，再以 SMRoPE 时间交错融合跑 SFT 与 GRPO。",
+      "stops": [
+        {
+          "id": "u",
+          "col": 5,
+          "track": 1,
+          "kind": "reuse",
+          "name": "Qwen3-Omni 4B",
+          "data": "全向分量 W 走语义支",
+          "cost": "up",
+          "cards": [],
+          "refs": [
+            {
+              "key": "audsp",
+              "url": "https://arxiv.org/pdf/2611.18112#page=2",
+              "label": "S97·p2",
+              "title": "SpheraAudio：Any Channel Count, One Token Stream"
+            },
+            {
+              "key": "audsp",
+              "url": "https://arxiv.org/pdf/2611.18112#page=13",
+              "label": "S97·p13",
+              "title": "SpheraAudio：Any Channel Count, One Token Stream"
+            }
+          ],
+          "method": "继承 4B 全模态基座，单声道输入时仅走此语义支路。"
+        },
+        {
+          "id": "in",
+          "col": 1,
+          "track": 2,
+          "kind": "input",
+          "name": "多声道复 STFT",
+          "data": "FOA / 立体声 / 校准麦阵",
+          "cost": "na",
+          "cards": [],
+          "refs": [
+            {
+              "key": "audsp",
+              "url": "https://arxiv.org/pdf/2611.18112#page=4",
+              "label": "S97·p4",
+              "title": "SpheraAudio：Any Channel Count, One Token Stream"
+            },
+            {
+              "key": "audsp",
+              "url": "https://arxiv.org/pdf/2611.18112#page=5",
+              "label": "S97·p5",
+              "title": "SpheraAudio：Any Channel Count, One Token Stream"
+            },
+            {
+              "key": "audsp",
+              "url": "https://arxiv.org/pdf/2611.18112#page=13",
+              "label": "S97·p13",
+              "title": "SpheraAudio：Any Channel Count, One Token Stream"
+            }
+          ],
+          "method": "FOA 取四通道复 STFT 实部虚部，立体声做 mid/side 映射，阵列按实测传递函数投影。"
+        },
+        {
+          "id": "t",
+          "col": 6,
+          "track": 2,
+          "kind": "train",
+          "name": "Spatial AuT 几何预训",
+          "data": "模拟 FOA（时长未报）",
+          "cost": "nd",
+          "cards": [
+            "sph-1"
+          ],
+          "refs": [
+            {
+              "key": "audsp",
+              "url": "https://arxiv.org/pdf/2611.18112#page=5",
+              "label": "S97·p5",
+              "title": "SpheraAudio：Any Channel Count, One Token Stream"
+            },
+            {
+              "key": "audsp",
+              "url": "https://arxiv.org/pdf/2611.18112#page=14",
+              "label": "S97·p14",
+              "title": "SpheraAudio：Any Channel Count, One Token Stream"
+            },
+            {
+              "key": "audsp",
+              "url": "https://arxiv.org/pdf/2611.18112#page=13",
+              "label": "S97·p13",
+              "title": "SpheraAudio：Any Channel Count, One Token Stream"
+            }
+          ],
+          "method": "从零回归逐帧方位角、仰角、距离、声源活动及房间面积与吸声系数。"
+        },
+        {
+          "id": "f",
+          "col": 6,
+          "track": 1,
+          "kind": "train",
+          "name": "SMRoPE 融合 SFT→RL",
+          "data": "1,633 步 SFT / 1,000 步 RL",
+          "cost": "nd",
+          "cards": [
+            "sph-2",
+            "sph-3"
+          ],
+          "refs": [
+            {
+              "key": "audsp",
+              "url": "https://arxiv.org/pdf/2611.18112#page=15",
+              "label": "S97·p15",
+              "title": "SpheraAudio：Any Channel Count, One Token Stream"
+            },
+            {
+              "key": "audsp",
+              "url": "https://arxiv.org/pdf/2611.18112#page=16",
+              "label": "S97·p16",
+              "title": "SpheraAudio：Any Channel Count, One Token Stream"
+            },
+            {
+              "key": "audsp",
+              "url": "https://arxiv.org/pdf/2611.18112#page=17",
+              "label": "S97·p17",
+              "title": "SpheraAudio：Any Channel Count, One Token Stream"
+            },
+            {
+              "key": "audsp",
+              "url": "https://arxiv.org/pdf/2611.18112#page=5",
+              "label": "S97·p5",
+              "title": "SpheraAudio：Any Channel Count, One Token Stream"
+            },
+            {
+              "key": "audsp",
+              "url": "https://arxiv.org/pdf/2611.18112#page=6",
+              "label": "S97·p6",
+              "title": "SpheraAudio：Any Channel Count, One Token Stream"
+            },
+            {
+              "key": "audsp",
+              "url": "https://arxiv.org/pdf/2611.18112#page=13",
+              "label": "S97·p13",
+              "title": "SpheraAudio：Any Channel Count, One Token Stream"
+            }
+          ],
+          "method": "先单训空间投影，再全参放开跑空间 CoT SFT 与结果验证 GRPO（SpheraQA 2 万题属评测集）。"
+        }
+      ],
+      "transitions": [],
+      "edges": [
+        [
+          "u",
+          "f"
+        ],
+        [
+          "in",
+          "t"
+        ],
+        [
+          "t",
+          "f"
+        ]
+      ],
+      "join": "AND"
+    },
+    {
+      "id": "spatial-aura",
+      "group": "空间音频路线",
+      "name": "AURA · 冻结 Codec",
+      "sub": "①双耳 X-Codec 直通 ⑥",
+      "chains": [
+        [
+          "in",
+          "f"
+        ]
+      ],
+      "featured": false,
+      "note": "极轻量①→⑥捷径：左右耳分别通过完全冻结的通用 X-Codec，拼接显式耳间差特征后仅训 64.63M 投影与 Qwen3-8B LoRA，4×GPU 串行跑四步单轮课程即实现多声源方位绑定。",
+      "stops": [
+        {
+          "id": "in",
+          "col": 1,
+          "track": 1,
+          "kind": "reuse",
+          "name": "冻结 X-Codec × 双耳",
+          "data": "8 层 RVQ · 50 Hz",
+          "cost": "up",
+          "cards": [],
+          "refs": [
+            {
+              "key": "aura",
+              "url": "https://arxiv.org/pdf/2611.13687#page=3",
+              "label": "S98·p3",
+              "title": "AURA：从冻结通用 codec 学习双耳空间问答"
+            },
+            {
+              "key": "aura",
+              "url": "https://arxiv.org/pdf/2611.13687#page=6",
+              "label": "S98·p6",
+              "title": "AURA：从冻结通用 codec 学习双耳空间问答"
+            },
+            {
+              "key": "aura",
+              "url": "https://arxiv.org/pdf/2611.13687#page=15",
+              "label": "S98·p15",
+              "title": "AURA：从冻结通用 codec 学习双耳空间问答"
+            }
+          ],
+          "method": "复用无空间监督的通用 X-Codec 分别编码左右耳并提取耳间差分；部署仍需运行 codec 编码器。"
+        },
+        {
+          "id": "f",
+          "col": 6,
+          "track": 1,
+          "kind": "train",
+          "name": "投影＋Qwen3-8B LoRA",
+          "data": "172 万–194 万训练问",
+          "cost": "aura4",
+          "cards": [
+            "aura-1",
+            "aura-2"
+          ],
+          "refs": [
+            {
+              "key": "aura",
+              "url": "https://arxiv.org/pdf/2611.13687#page=17",
+              "label": "S98·p17",
+              "title": "AURA：从冻结通用 codec 学习双耳空间问答"
+            },
+            {
+              "key": "aura",
+              "url": "https://arxiv.org/pdf/2611.13687#page=25",
+              "label": "S98·p25",
+              "title": "AURA：从冻结通用 codec 学习双耳空间问答"
+            },
+            {
+              "key": "aura",
+              "url": "https://arxiv.org/pdf/2611.13687#page=26",
+              "label": "S98·p26",
+              "title": "AURA：从冻结通用 codec 学习双耳空间问答"
+            },
+            {
+              "key": "aura",
+              "url": "https://arxiv.org/pdf/2611.13687#page=15",
+              "label": "S98·p15",
+              "title": "AURA：从冻结通用 codec 学习双耳空间问答"
+            },
+            {
+              "key": "aura",
+              "url": "https://arxiv.org/pdf/2611.13687#page=16",
+              "label": "S98·p16",
+              "title": "AURA：从冻结通用 codec 学习双耳空间问答"
+            }
+          ],
+          "method": "4×GPU 串行跑四步单轮课程（单源对齐→联合→双源→关系题，附表 7 四步合计 1,720,888 条，表 4 累计 194 万条）；卡型与墙钟未报。"
+        }
+      ],
+      "transitions": [],
+      "edges": [
+        [
+          "in",
+          "f"
+        ]
+      ],
+      "join": "单线"
+    }
+  ],
+  "transitions": [
+    {
+      "id": "t12",
+      "path": "① 声学表征 → ② 掩码 SSL",
+      "public": "wav2vec 2.0、HuBERT、WavLM、Dasheng MAE、Seed-ASR LUISE、Qwen-Audio-3.0",
+      "own": "北京·盘古（SSL 底座）",
+      "task": "遮帧预测离散簇 / 随机投影码（BEST-RQ）或重建 75% 遮挡 Mel 块（MAE）；无需人工逐字稿，更新完整声学主干。",
+      "data": "小基线：960 h（LS）；中型开源：6 万–27.2 万 h；工业大规模：770 万–1,240 万 h 无标注语音/多域音频。",
+      "compute": "wav2vec 2.0 BASE：≈2,458 V100 卡时（H200 ≈311 / 910B2 ≈817 卡时）；LARGE LV-60k：≈15,974 V100 卡时（H200 ≈2,018 / 910B2 ≈5,311 卡时）；Dasheng-1.2B：≈768 A100 卡时（H200 ≈242 / 910B2 ≈637 卡时）。",
+      "notes": "无标注录音小时不可与下游配对转写小时混加；SSL 末层常因重建目标回退至局部声学，下游接线前须做逐层探针。"
+    },
+    {
+      "id": "t13",
+      "path": "① 声学表征 → ③ 监督 ASR 塔",
+      "public": "Whisper large-v3、OWSM v3.1、FireRedASR2-AED、Granite CTC、Qwen3-Omni AuT",
+      "own": "FireRed2 上游（港研1 继承起点）",
+      "task": "配对转写或大规模伪标监督；纯 AED（CE）、纯 CTC 或共享梯度联合 CTC+AED；产出可独立拆走复用的语音 encoder。",
+      "data": "中量级：6.05 万–20 万 h（Granite/OWSM/FireRed2）；大规模弱/伪标：68 万–500 万 h（Whisper v2/v3）；超大规模：2,000 万–4,000 万 h（AuT）。",
+      "compute": "OWSM v3.1 medium（18 万 h）：≈24,600 A100 卡时（H200 ≈7,757 / 910B2 ≈20,413 卡时）；small（18 万 h）：≈3,200 A100 卡时（H200 ≈1,009 / 910B2 ≈2,655 卡时）。Whisper/FireRed2/AuT 墙钟未披露。",
+      "notes": "区分“真联合 CTC+AED”与“事后冻塔挂 CTC 对齐头”；公开 ASR 塔直接继承时，上游百万小时属历史沉没成本，不重复计入下游增量。"
+    },
+    {
+      "id": "t24",
+      "path": "② 掩码 SSL → ④ LLM ASR（跳过③）",
+      "public": "Seed-ASR（CN/ML）、日语 HuBERT+GPT",
+      "own": "北京·盘古 → 北京（LLM ASR）",
+      "task": "将 SSL 连续帧拼接降采样（如 6.25–12.5 Hz）接文本 LLM；按转写算 CE（可选上下文 SFT＋MWER/GRPO）。可冻 LLM 反传更新塔与桥，或三端联调。",
+      "data": "小规模全联调：1.9 万 h（日语 HuBERT+GPT）；工业级中文：56.2 万 h 配对转写（Seed-ASR CN）；多语：31.4 万 h（Seed-ASR ML）。",
+      "compute": "日语 HuBERT+GPT（1.9 万 h 联训 5 遍）：≈224 A100 卡时（H200 ≈71 / 910B2 ≈186 卡时）；Seed-ASR 分段墙钟未披露。",
+      "notes": "若直接冻结 SSL 塔只训线性桥（不先微调塔或放开塔），WER 会大幅恶化（SLAM 表 4 几乎翻倍）；冻 LLM 仍会经反向传播更新声学塔。"
+    },
+    {
+      "id": "t34",
+      "path": "③ 监督 ASR 塔 → ④ LLM ASR",
+      "public": "SLAM-ASR、FireRedASR2-LLM、Granite 4.0、LegoSLM、Qwen-Audio-3.0-ASR",
+      "own": "FireRed2 官方 LLM 支路参照",
+      "task": "复用已对齐字词的 ASR encoder，经线性投影/Q-Former 或词表对齐 CTC 后验接入 LLM 做专职转写（含方言/热词/长音频切分与 RL）。",
+      "data": "轻接桥：960 h（SLAM）；中型：9 万–20 万 h（Granite 4.0 / FireRed2-LLM 复用原库）；超大规模：2,000 万 h 预训＋100 万 h 冷却（Qwen-Audio-3.0）。",
+      "compute": "双冻结轻接桥（SLAM）：≈16 原 GPU 卡时（4 卡×4 h）；异步 GRPO 末段（Qwen-Audio-3.0）：≤768 A100 卡时（H200 ≤242 / 910B2 ≤637 卡时）。",
+      "notes": "复用同批 20 万 h 训练 AED 与 LLM 支路不能相加为 40 万 h；纯朗读集上独立 AED 常与 LLM-ASR 打平，LLM 价值在方言、热词与长上下文。"
+    },
+    {
+      "id": "t35",
+      "path": "③ 监督 ASR 塔 → ⑤ LLM 通用理解",
+      "public": "AF-Whisper → AF3、AF-Next、Qwen2-Audio / 2.5-Omni、Qwen3-Omni、SALMONN",
+      "own": "港研1（FireRed2 塔扩通用 LLM）",
+      "task": "路线 A：先挂临时描述 decoder 重塑统一听觉塔（AF-Whisper）再接 LLM 跑多段课程；路线 B：ASR 塔直连多任务全模态课程（Qwen2/2.5）；路线 C：冻结语音塔＋声音塔 AND（SALMONN）。",
+      "data": "双塔轻量：约 4,400 任务 h（230 万条，SALMONN）；直连课程：52 万任务 h（Qwen2-Audio）→ 300B+100B token（2.5-Omni）；描述造塔＋课程：1,325 万对×5 遍＋千万级 QA（AF3）→ 100 万 h / 1.08 亿条（AF-Next）。",
+      "compute": "完整卡时锚点：AF2-3B 三段 ≈29,184 A100 卡时（H200 ≈9,202 / 910B2 ≈24,217 卡时）。并行规模参照：AF-Whisper 512×A100（H200 ≈162 张 / 910B2 ≈425 张）、AF3 128×A100（H200 ≈41 张 / 910B2 ≈107 张）、AF-Next 128×H100（910B2 ≈337 张）。",
+      "notes": "港研1 重点对照路线 A 与路线 B 的 ROI；切忌只看环境声/音乐涨分而把原 ASR/方言 CER 训崩，必须加静音/换轨反事实盲测。"
+    },
+    {
+      "id": "t25",
+      "path": "② 掩码 SSL → ⑤ LLM 通用理解（跳过③）",
+      "public": "Dasheng → MiDashengLM、SPIRIT LM（离散交错）",
+      "own": "无监督多域直通参照",
+      "task": "多域 MAE 频谱重建塔经轻量通用描述对齐（ACAVCaps）直接进入 LLM 预训与 SFT；或冻结 HuBERT＋音高/风格离散码与文本词级交错持续预训练。",
+      "data": "MiDashengLM：3.8 万 h 描述对齐＋110 万 h 预训（1.4 遍）＋35.2 万 h SFT；SPIRIT LM：57 万 h 语音（46 万纯语＋11 万对齐）＋300B 文本 token。",
+      "compute": "MiDashengLM 原版全流程：≈19,200 GPU 卡时（含 192 卡时对齐，80 卡×10 天）；SPIRIT LM 7B：≈21,504 A100 卡时（H200 ≈6,780 / 910B2 ≈17,844 卡时，64×A100×2 周）。",
+      "notes": "绕开③逐字转写可更好保留非语音事件与音乐信息，但纯离散语义单元会抹掉副语言音高/情感，需额外拼入 F0 与风格码。"
+    },
+    {
+      "id": "t15",
+      "path": "① 声学表征 → ④/⑤ Encoder-Free 直通",
+      "public": "Mel-LLM（转写/理解）、Gemma 4 12B Unified、Qwen-Audio-VAE（前端参照）、VibeVoice-ASR",
+      "own": "港研2（RedAE 表征直通通用 LLM）",
+      "task": "省去独立深层 ASR/SSL 语音塔：用固定频谱浅投影、原波形直投或低帧率连续自编码表征（如 7.5–12.5 Hz VAE / RedAE）直接送入共享主干＋LoRA/全参联合训练。",
+      "data": "连续前端预训参照：Qwen-Audio-VAE 500 万 h 池（满批曝光 25.6 万 h）；直通转写：6.4 万 h×3 遍（Mel-LLM）；直通理解：5,530 万加权样本×3 遍（Mel-LLM）。",
+      "compute": "连续 VAE 前端：32×A100 跑 240 万步（H200 ≈11 张 / 910B2 ≈27 张，墙钟未报）；Mel-LLM：16×H100（910B2 ≈43 张，墙钟未报）；Gemma 4 12B 为整机 12,288 TPUv4 无法拆分。",
+      "notes": "去深塔并非“零预训练”，而是把声学→音素编码负担转移到 LLM 前十几层；港研2 须将 RedAE 造前端成本与主干联训分开记账，并拉齐港研1 同数据对比噪声 WER 与环境声细粒度指标。"
+    },
+    {
+      "id": "t56",
+      "path": "①/②/⑤ → ⑥ 空间音频理解",
+      "public": "MiDashengLM-Spatial、SpheraAudio、AURA",
+      "own": "空间演进路线参照",
+      "task": "双支 AND 融合：冻结/复用⑤单声道语义模型＋另训几何监督双耳/FOA 空间塔（回归方位角、仰角、距离）；或①左右耳分走冻结 X-Codec 拼耳间差直训投影＋LoRA。",
+      "data": "双耳合成库：1.3 万 h（100 万段）衍生 600 万 QA＋单声道回放（MiDashengLM-Spatial）；四步课程样本：172 万–194 万条（AURA）；SpheraAudio SFT 1,633 步＋RL 1,000 步。",
+      "compute": "AURA：4×GPU 串行跑四步单轮课程（64.63M 可训参数，卡型/墙钟未列）；MiDashengLM-Spatial 与 SpheraAudio 分段卡时未披露（上游单声道底座另计）。",
+      "notes": "严禁混成单声道或按声道数/每景多问倍增音频小时；训练与测试必须严格隔离 RIR/HRTF，并做左右声道对调反事实检验。"
+    }
+  ],
+  "units": {
+    "orig": "作者原设备",
+    "H200": "H200 SXM 情景",
+    "910B2": "910B2 情景"
+  },
+  "convention": "列表示能力类别而非时间先后；只按每行箭头读训练顺序。蓝框＝继承既有权重（历史另计）；橙红虚框＝自研规划路线（港研1 / 北京·盘古→北京 / 港研2）；紫框＝挂临时头做中间造塔，不属于所跨过的能力站。"
+}

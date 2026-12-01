@@ -1,0 +1,430 @@
+=== PDF PAGE 1 ===
+      UniVoice: Unifying Autoregressive ASR and Flow-Matching based TTS with
+                           Large Language Models
+
+               Wenhao Guan1,2, Zhikang Niu3,2, Ziyue Jiang4, Kaidi Wang1, Peijie Chen1,
+                              Qingyang Hong∗1, Lin Li∗1, Xie Chen3,2
+
+                   1Xiamen University, China  2Shanghai Innovation Institute, China
+                    3Shanghai Jiao Tong University, China  4Zhejiang University, China
+                                        {lilin,qyhong}@xmu.edu.cn
+
+
+                      Abstract                           from text. VALL-E [6] frames TTS as a conditional audio codec
+                                                                       language modeling task with in context learning capabilities.
+        Large Language Models (LLMs) have become dominant in       CosyVoice [8] proposes supervised semantic tokens for audio
+        both Automatic Speech Recognition (ASR) and Text-to-Speech       codec modeling and flow matching for acoustic details model-
+        (TTS), but existing frameworks treat these tasks as isolated,        ing. These successes highlight the viability of leveraging LLMs2026   overlooking inherent synergies.  While discrete tokenization        for both ASR and TTS tasks.
+         enables joint modeling, information loss compromises accu-                                                           Some works have begun to explore the use of language
+         racy and synthesis quality. To address the limitations, we pro-                                                                   models as the backbone of the unified model for processing
+        pose UniVoice, a unified LLM integrating ASR and TTS viaSep                                                                  speech and text tasks [10, 11, 12, 13, 14, 15], thus complet-
+        continuous representations. Beyond discrete tokens, UniVoice                                                                            ing various related tasks in the speech modality.  SpeechNet
+4    preserves acoustic details for robust autoregressive recogni-                                                                             [16] and SpeechT5 [10] perform various speech tasks with an
+          tion and high-fidelity flow-matching generation. To bridge ar-                                                                         encoder-decoder model, specifically SpeechT5 needs to pretrain
+          chitectural divergence between understanding and generation,                                                                                                       first and then finetune on subsequent tasks. Viola [17] follows
+      we introduce a dual-attention masking mechanism to dynami-                                                                               the VALL-E paradigm and integrates speech recognition, ma-
+          cally switch between causal masks for ASR and bidirectional                                                                          chine translation, and speech synthesis into a unified codec lan-
+       masks for TTS. Additionally, text-prefix guided speech infill-                                                                   guage model. LauraGPT [11] encodes the input audio into con-
+         ing ensures superior zero-shot voice cloning. Experimental re-                                                                            tinuous representations using an audio encoder and generates
+          sults show UniVoice achieves competitive or superior perfor-                                                                               the output audio from discrete codec codes. OpusLM [12] is[eess.AS]   mance to state-of-the-art single-task models, marking a signif-       designed to accept and generate multistream discrete tokens in
+          icant step toward end-to-end speech interaction systems. The                                                                        both text and speech modalities with pre-trained LLM. Some
+        code and model weights are available at https://github.                                                                  omni-modal conversational models [18, 19] aim to achieve
+      com/gwh22/UniVoice.                                                                          end-to-end understanding and generation across all modalities.
+        Index Terms: Unified Speech Framework, Continuous Repre-                                                                    However, their massive parameter counts pose significant chal-
+          sentations, Dual-Attention Masking, Text Guided Speech Infill-                                                                            lenges for deployment on edge devices in real-world scenarios.
+          ing, Speech Understanding and Generation                                                                          Despite these strides, discrete representations inherently suffer
+                                                                  from information loss during quantization, which can limit re-
+                        1. Introduction                           construction fidelity. To transcend these boundaries, a parallel
+                                                                             research trajectory has embraced diffusion and flow matching
+         In the realm of human-computer interaction, speech technolo-
+                                                             (FM) models [20, 21]. Some systems [22, 23, 24, 25, 26] have
+         gies play a pivotal role, with Automatic Speech Recognition
+                                                                                       set new benchmarks for TTS by modeling speech within contin-
+       (ASR) and Text-to-Speech (TTS) serving as two cornerstone
+                                                                    uous feature spaces. However, while these continuous models
+        components. ASR enables machines to understand spoken lan-
+                                                                             excel in generative prowess, they often lack the autoregressive
+        guage, while TTS allows machines to generate natural-sounding
+                                                                          reasoning capabilities essential for ASR.
+         speech. The development of unified architectures that can han-
+                                                                                 In this work, we propose UniVoice, a unified framework
+         dle both ASR and TTS within a single framework is essen-
+                                                                                      that operates entirely in continuous signal space, bypassing thearXiv:2510.04593v4     tial for advancing spoken language technologies. Such unifi-                                                                                   limitations of discretization.  Inspired by [27, 28], UniVoice
+         cation is particularly important for embodied intelligent human-
+                                                                                   integrates autoregressive (AR) modeling for ASR and FM for
+        computer interaction, where seamless and context-aware speech
+                                                      TTS within a single Transformer backbone, leveraging the se-
+         processing is critical.
+                                                                                quential stability of AR alongside the generative fidelity of FM.
+            Recent advances in Large Language Models (LLMs) have
+                                                                 The contributions of our work are as follows:
+       shown great potential for both ASR and TTS. For ASR, some
+        models [1, 2] have demonstrated the effectiveness of LLMs in         • We present a novel architecture that integrates AR model-
+         transcribing speech with high accuracy. SALMONN [2] uses a          ing for ASR with FM for TTS within a single pre-trained
+         dual encoder from Whisper speech encoder [3] and BEATS au-       LLM. This allows UniVoice to operate in a continuous signal
+         dio encoder [4] for speech and audio understanding. SeedASR          space, preserving fine-grained acoustic details and enabling
+           is developed under the audio conditional LLM framework, uti-           joint speech understanding and generation.
+          lizing the capabilities of LLM by submitting continuous speech         • To bridge the gap between AR’s causal requirements and
+         representations, instructions, and contextual information into        FM’s bidirectional nature, we propose a dual-attention mech-
+      LLM. In the realm of TTS, some frameworks [5, 6, 7, 8, 9] have         anism that dynamically toggles masking strategies based
+         successfully adapted LLMs to generate high-quality speech        on the task.  Furthermore, we introduce text-prefix guided
+=== PDF PAGE 2 ===
+                                                                                                                                              It is UniVoice.
+
+                                                                                                Text De-tokenizer                                                                                         DeNoising
+
+
+                                              AR Training for ASR                       FM traning for TTS
+
+
+
+                                                                                                                                                                                                                                                                                                      Final Layer
+                                                             LLM
+
+
+                                                                                                                                                                                                                          DiT Block
+
+
+
+
+                                                                                                                                                                                                                                            Embedder
+
+                                                               Audio Adapter                                            Text Tokenizer
+
+                                                            Whisper Encoder                                  UniVoice is a unified model.
+
+                                                                                                                                                                Mask (Noising)
+
+
+
+
+                                                                                                            (a) High-level illustration of UniVoice                                                   (b) Flow Matching Transformer for TTS in UniVoice
+
+
+Figure 1: (a) An overview of UniVoice model. The Univoice model is composed of two branches: autoregressive (AR) Tranmsformer
+and flow matching (FM) transformer. The FM part is trained to denoise a masked noisy mel segment given its contextual counterpart,
+with prepending the text information. (b). The detailed architecture of the flow matching transformer in the UniVoice model.
+
+
+
+  speech infilling, enabling robust, high-fidelity zero-shot TTS.       This loss function drives the learned velocity field to match the
+• Experiments trained on the LibriHeavy dataset [29] demon-        desired transformation from the source to the target distribution.
+   strate that our unified approach matches or surpasses special-
+  ized state-of-the-art models in both ASR and zero-shot TTS        2.3. Architectural Design
+  performance, proving that a single, parameter-efficient model                                                       The architecture of UniVoice is illustrated in Figure 1.
+  can excel in both understanding and generative tasks.
+
+                                                                            2.3.1. Overall Architecture
+                    2. Model
+                                                                                  • ASR Branch: This branch handles speech-to-text tasks by
+2.1. Overview                                                          extracting acoustic features via a pre-trained Whisper en-
+                                                                         coder. These features are then processed by an adapter net-UniVoice  is a dual-branch hybrid architecture designed to
+                                                                work, employing adaptive average pooling, to achieve tem-bridge speech understanding and generation.   It comprises a
+                                                                        poral downsampling and semantic alignment with the LLM’scausal Transformer for ASR and a flow-matching-based Dif-
+                                                                                latent space.fusion Model for TTS, enabling the model to handle both tasks
+within a unified framework.                                                  • TTS Branch (Text-prefix guided speech  infilling):  This
+                                                                 branch reformulates speech synthesis as a flow-matching
+2.2. Flow Matching                                        (FM) task, adopting an in-context modeling paradigm to
+                                                                   maintain the structural integrity of the LLM. The input se-
+The goal of Flow Matching is to learn a velocity field uθt param-         quence follows a text-prefix strategy, where transcript to-
+eterized by θ, which guides the evolution of samples over time,                                                                 kens precede speech features to serve as the textual condi-
+transforming samples from the source distribution X0 ∼p0                                                                         tioning signal. While our generative backbone is based on
+into samples from the target distribution X1 ∼q.                                                                        the Diffusion Transformer (DiT) [30], we introduce critical
+   The source distribution p0 is typically a standard normal                                                                      modifications to ensure architectural homogeneity with the
+distribution N(x|0, 1). The probability path pt is constructed                                             ASR branch. We omit the AdaLN-zero modulation mecha-
+by aggregating conditional probability paths pt|1(x|x1), each         nism characteristic of standard DiT. This design choice en-
+conditioned on a data example X1 = x1 from the training                                                                        sures that the Transformer blocks remain identical across
+dataset.  This path is also known as the conditional optimal                                                                  both understanding and generation tasks, facilitating a truly
+transport path. Using this probability path, the random vari-                                                                          unified backbone. To preserve the standard LLM input for-
+able Xt ∼pt is defined by drawing X0 ∼p0 and X1 ∼q, and                                                                   mat, time embeddings are concatenated at the head of the
+taking the linear combination Xt = tX1 + (1 −t)X0.                                                                    noisy Mel-spectrogram sequence rather than being injected
+   The Flow Matching loss is defined as:                                                                        via global modulation. We integrate Rotary Positional Em-
+        LF M(θ) = Et,Xt||uθt (Xt) −ut(Xt)||         (1)         beddings (RoPE) [31] within the self-attention layers to cap-
+                                                                            ture long-range dependencies. Furthermore, we implement a
+where ut is the true velocity field that generates the desired          mask-and-infilling strategy inspired by Voicebox [26, 32] to
+probability path pt.                                                       predict speech features for masked segments, thereby signifi-
+    In practice, the true velocity field ut is unknown. However,          cantly bolstering the model’s capacity for high-fidelity, zero-
+by conditioning on a single target example X1 = x1 from the          shot voice cloning.
+training dataset, we can simplify the loss function. This leads
+to the conditional Flow Matching (CFM) loss:                                                                            2.3.2. Dual-Attention Masking
+    LCF M(θ) = Et,Xt,X1||uθt (Xt) −ut(Xt|X1)||2    (2)      To facilitate the simultaneous optimization of speech under-
+                                                                   standing and generation, we meticulously design the attentionFinally, using the conditional optimal transport path, we derive
+                                                           masking strategy to accommodate the distinct requirements ofthe Optimal Transport Conditional Flow Matching (OT-CFM)
+                                                              each task. For ASR, UniVoice employs a standard causal mask,loss:
+                                                                       consistent with the autoregressive nature of LLMs. Conversely,
+    LOTCF M(θ) = Et,X0,X1||uθt (Xt) −(X1 −X0)||2    (3)        for TTS, we implement a bidirectional attention mask to fully
+=== PDF PAGE 3 ===
+Table 1: Performance Comparisons of UniVoice and prior works. A-WER-clean, A-WER-other represents the ASR WER evaluation
+result on LibriSpeech test-clean dataset and LibriSpeech test-other dataset, respectively.
+
+
+             Type           Method       Params Data-hrs SIM↑WER↓UTMOS↑SMOS↑  MOS↑  A-WER-clean↓A-WER-other↓
+
+                            Ground Truth            -           -      0.69    2.43      4.07      3.82   4.33±0.10           -                     -
+
+                              SpeechT5       0.14B   0.96K    0.33    5.91      3.32      3.35   3.36±0.09        4.4             10.4
+                            LauraGPT       2.0B    60K        -     8.62         -            -            -             4.4              7.7
+           Unified Models      OpusLM-0.4B      0.4B   213K       -     19.8         -            -            -             4.2              8.7
+                         OpusLM-7B      7B    213K       -     4.60         -            -            -             2.3              5.2
+                             UniVoice (Ours)      0.4B    50K     0.56    4.06      3.72      3.88   3.96±0.06        3.0              6.3
+
+                               CosyVoice       0.4B   170K    0.66    3.59      4.17      3.96   4.15±0.07           -                     -
+                              CosyVoice2       0.6B   167K    0.66    2.23      4.38      3.98   4.29±0.09           -                     -
+                         MaskGCT       1.0B   100K    0.66    2.49      3.85      3.92   4.12±0.06           -                     -
+                             F5-TTS        0.3B   100K    0.66    2.54      3.84      3.90   3.98±0.10           -                     -
+        Only TTS Models
+                             FireRedTTS      0.6B   248K    0.47    2.69      3.91      3.85   4.01±0.09           -                     -
+                              Spark-TTS       0.3B   102K    0.55    2.89      4.23      3.95   4.11±0.08           -                     -
+                          UniVoice-TTS (Ours)   0.4B    50K     0.56    4.66      3.92      3.86   4.06±0.06           -                     -
+
+                               Whisper-small      0.2B   680K       -         -            -            -            -             3.4              7.6
+                               Whisper-large-v2    1.5B   680K       -         -            -            -            -             2.7              5.2
+                               Whisper-large-v3    1.5B   680K       -         -            -            -            -             1.9              3.6
+                            Whisper-large-v3-turbo  0.8B   680K       -         -            -            -            -             1.9              3.5
+        Only ASR Models
+                                 Paraformer       0.2B    20K        -         -            -            -            -             3.5              8.2
+                                 Zipformer       0.15B   0.96K       -         -            -            -            -             2.0              4.4
+                         UniVoice-ASR (Ours)   0.4B    50K        -         -            -            -            -             2.5              4.2
+
+
+
+capture the global context of the text. Inspired by the in-context         • TTS Inference: Follows a prompt-based infilling workflow.
+learning paradigm in VALL-E [6], this approach leverages the         Given a reference audio (Xref), its transcript (Yref), and
+LLM’s inherent text-modeling strengths to condition the speech          the target text (Ygen), the model calculates the target dura-
+                                                                                                                                                                                         .  It constructs thesynthesis process. The synergy of these task-specific strategies           tion based on the ratio ratio =  len(Ygen)                                                                                                                            len(Yref )
+constitutes our proposed Dual-Attention Masking mechanism.                                                                               text condition z and acoustic context Xctx, solves the flow
+                                           ODE starting from Gaussian noise X0 to reach the target mel-
+2.4. Training Strategy                                                                  spectrogram X1, and converts the resulting mel-spectrogram
+The model is trained using a multi-task objective to effectively           into a waveform using a neural vocoder.
+integrate audio and text modalities.                            By  integrating these components, UniVoice  effectively
+• ASR Training: Employs an autoregressive objective where        bridges the gap between speech recognition and generation,
+  a standard Transformer, enhanced by an audio encoder and       providing a robust framework for handling complex tasks.
+   adapter, predicts text token probabilities from audio embed-
+  dings. We define the ASR loss as LLM(θ), which follows the                       3. Experiments
+   training strategy of original LM.
+                                                                            3.1. Experimental Setup
+• TTS Training: Uses the OT-CFM framework to frame speech
+  generation as a text-prefix guided infilling task. The model     We trained UniVoice on the 50K-hour LibriHeavy dataset. For
+   learns to reconstruct masked speech m ⊙X1 conditioned on      TTS, the original 16kHz audio was upsampled to 22.05kHz, and
+  both the unmasked context Xctx and text tokens z.                  for ASR, it was maintained at 16kHz. Evaluations were con-
+                                                                ducted using LibriSpeech-PC test set for zero-shot TTS and the
+   The unified loss function is defined as a weighted sum:
+                                                                LibriSpeech [34] test-clean/test-other subsets for ASR. All au-
+                                                                   dio was processed into 80-bin mel-spectrograms with a 1024               Ltotal = λLLM(θ) + Lcfmaudio(θ)            (4)                                                             frame size and a 256 hop size.
+where LLM is the autoregressive loss for ASR, and Lcfmaudio is        3.1.1. Implementation Details
+the flow matching loss:
+                                                             UniVoice uses SmolLM2-360M [35] as the backbone language
+Lcfmaudio(θ) = Et,X0,X1,m||m⊙(uθt (Xt, Xctx, z)−(X1−X0))||2     model, paired with a Whisper-large-v3-turbo encoder for audio
+                                                              (5)        feature extraction and BigvGAN [36] for waveform reconstruc-
+    Classifier-Free Guidance [33] (CFG) is incorporated by         tion. The model was trained for 10 epochs using the AdamW
+randomly dropping conditions during training to enhance gen-       optimizer with a learning rate of 1.5e-3, β1 = 0.9, β2 = 0.95,
+eration quality.                                               and a 20,000-step warmup, alongside a cosine scheduler. The
+                                                                  batch size was 160,000 audio frames. ASR was assigned a sec-
+2.5. Inference Process                                         ondary task weight of λ = 0.005, while TTS training involved
+                                                           masking 70% to 100% of Mel-spectrogram frames. During in-
+During inference, the model operates in two modes depending        ference, CFG weight was applied with probabilities of 0.2 for
+on the task.                                                                text and 0.3 for masked speech tokens, using a CFG weight of
+• ASR Inference:  Performs conventional autoregressive de-      2 and 32 sampling steps.
+  coding, iteratively sampling the most probable tokens con-           For baseline comparison, UniVoice-TTS-speaker was de-
+  ditioned on the input audio features.                              signed with a  simplified  architecture.     It  generates mel-
+=== PDF PAGE 4 ===
+Table 2: Comparison of the zero-shot TTS capability of different       Table 4: Comparison of performance using different λ. WER-c
+TTS model variants of UniVoice on LibriSpeech-PC test set.         and WER-o represent the ASR WER evaluated on LibriSpeech
+                                                                         test-clean dataset and test-other dataset, respectively.
+
+           Method         WER↓SIM↑UTMOS↑
+             UniVoice-TTS-speaker   5.72    0.29     3.65                           Method   WER↓SIM↑UTMOS↑WER-c↓WER-o↓
+              UniVoice-TTS-infilling   4.66    0.56     3.92                      λ = 0.01    4.66    0.54     3.69       4.21      7.82
+            UniVoice                4.06    0.56     3.72                      λ = 0.005   4.06    0.56     3.72       3.01      6.36
+
+
+Table 3: Comparison of performance using different attention
+                                                                            3.2.2. ASR Resultsmasks for TTS on LibriSpeech-PC test set.
+                                                             UniVoice was compared with state-of-the-art models, including
+            Method WER↓SIM↑UTMOS↑                      Whisper-small, Whisper-large-v2, Whisper-large-v3, Whisper-
+            AR Mask    9.85    0.49     2.23                           large-v3-turbo, Paraformer, and Zipformer, as well as previous
+                     Full Mask   4.66    0.56     3.92                           unified models. The results indicate that UniVoice achieves ex-
+                                                                           cellent audio comprehension despite being a relatively small
+                                                         model trained on a smaller dataset. As shown in Table 1, com-
+                                                                pared to UniVoice-ASR, UniVoice performs slightly worse due
+spectrograms directly from text embeddings, using speaker em-        to the competing objectives of joint training.
+beddings derived from the first layer of the XLSR-53 model
+[37] to capture speaker timbre, thus supporting voice cloning.        3.2.3. Ablation Study
+This approach bypasses masked infilling paradigms for a more
+                                            We conducted ablation studies to validate the design choices ofstraightforward mel-spectrogram generation process.
+                                                                our proposed UniVoice model.
+                                                                 Ablation Study of TTS model variants As shown in Table
+3.1.2. Evaluation Metrics                                                                            2, we compared two variants of UniVoice: a speech-infilling
+                                                         model and a speaker-embedding-conditioned baseline. Results
+Zero-shot TTS was evaluated using UTMOS and MOS for natu-
+                                                        showed that the infilling approach significantly outperformed
+ralness, cosine similarity (SIM) and SMOS for speaker similar-
+                                                                      the baseline across all evaluation metrics.  It achieved an 18%
+ity, and WER for robustness. ASR performance was measured
+                                                                    reduction in WER and improvements in SIM and UTMOS by
+by WER on LibriSpeech test-clean/test-other, using Whisper-
+                                                                       0.27. This demonstrates the effectiveness of the speech-infilling
+large-v3 for transcription.
+                                                            paradigm and its integration within our unified architecture.
+                                                                 Ablation Study on Attention Mask Strategies We ex-
+3.1.3. Baselines                                                   plored different attention mask configurations for our text-
+                                                                     prefix-guided speech-infilling TTS approach. As shown in Ta-
+UniVoice was compared to several baselines: unified models                                                                      ble 3, our findings confirmed that using full bidirectional at-
+(SpeechT5 [10], LauraGPT [11], OpusLM [12]), zero-shot TTS                                                                        tention masks consistently outperformed autoregressive mask-
+models (F5-TTS [22], CosyVoice [8], CosyVoice2 [38], Spark-                                                                   ing in all metrics, including WER, SIM, and UTMOS. This re-
+TTS [39], FireRedTTS [40], MaskGCT [7]), and ASR models                                                                               sult underscores the importance of complete context access for
+(Whisper series, Paraformer [41], Zipformer [42]). UniVoice-                                                                  achieving high-quality speech synthesis.
+TTS and UniVoice-ASR were trained solely for TTS and ASR                                                                 Ablation Study on Different λ We evaluated the impact
+within our framework, which were also included as baselines.                                                                    of the balancing parameter λ on the joint optimization of ASR
+                                                           and TTS objectives. As shown in Table 4, experiments showed
+3.2. Main Results                                                       that setting λ to 0.005 yielded better performance than 0.01. We
+                                                                             attribute this to the higher complexity of training TTS based on
+3.2.1. Zero-Shot TTS Results                                      flow matching, which benefits from a larger weight. In contrast,
+                                            ASR tasks are relatively simpler and thus assigned a smaller
+As shown in Table 1, UniVoice demonstrated strong robustness                                                                   weight. This arrangement allows the model to prioritize learn-
+with a 12% relative WER reduction on LibriSpeech test-clean                                                                   ing the more challenging TTS task during training.
+compared to advanced unified models.   It also outperformed                                                               These ablation studies collectively highlight the importance
+UniVoice-TTS by 13% in WER, indicating that joint ASR-TTS                                                                    of our design choices, including the speech-infilling mecha-
+training improves intelligibility through shared linguistic rep-                                                                 nism, full bidirectional attention masks, and careful tuning of
+resentations. Although there is a slight performance gap com-                                                                       task weighting.  They provide insights into optimizing our
+pared to specialized single-task systems, likely due to parame-                                                         model for improved performance in both TTS and ASR tasks.
+ter sharing and task competition, UniVoice effectively denoises
+during mel-spectrogram synthesis.
+                                                                          4. Conclusion
+    In terms of speaker similarity, UniVoice achieved compet-
+itive results but lagged behind some baselines like CosyVoice       This paper introduces UniVoice, a unified Transformer frame-
+and F5-TTS. This might stem from the absence of the AdaLN-      work integrating autoregressive ASR with flow-matching-based
+zero modulation mechanism, which  is crucial for speaker-      TTS. By employing a dual attention mechanism and text-
+specific adaptation. For speech quality, UniVoice achieved the        prefix-guided speech-infilling, UniVoice effectively balances
+highest UTMOS among unified models but showed a 0.2 UT-        causal and bidirectional patterns for high-fidelity speech un-
+MOS decrease compared to UniVoice-TTS. This suggests that       derstanding and zero-shot synthesis. Our results validate the
+joint training requires a trade-off in naturalness.                     synergy between these complementary paradigms in a sin-
+=== PDF PAGE 5 ===
+gle LLM-based architecture.  Despite its performance, Uni-         [14]  S. Maiti, Y. Peng, S. Choi, J.-w. Jung, X. Chang, and S. Watan-
+Voice currently focuses on ASR and TTS. Future work will              abe, “Voxtlm:  Unified decoder-only models for consolidating
+extend this framework to a broader speech processing tasks.             speech recognition, synthesis and speech, text continuation tasks,”
+                                                                                        in ICASSP 2024-2024 IEEE International Conference on Acous-
+To support reproducibility, we will open-source our code and
+                                                                                                         tics, Speech and Signal Processing (ICASSP).  IEEE, 2024, pp.
+checkpoints.  Demo samples are available  at: https://                                                                     13 326–13 330.
+univoice-demo.github.io/UniVoice.
+                                                                             [15] H. O. Toyin, H. Li, and H. Aldarmaki, “Sttatts: Unified speech-to-
+                                                                                            text and text-to-speech model,” arXiv preprint arXiv:2410.18607,
+       5. Generative AI Use Disclosure                     2024.
+During the preparation of this manuscript, the authors used gen-         [16] Y.-C. Chen, P.-H. Chi, S.-w. Yang, K.-W. Chang, J.-h. Lin, S.-F.
+                                                                       Huang, D.-R. Liu, C.-L. Liu, C.-K. Lee, and H.-y. Lee, “Speech-
+erative AI tools to polish the English language, improve read-                                                                                           net: A universal modularized model for speech processing tasks,”
+ability, and assist with LATEX formatting. These tools were not             arXiv preprint arXiv:2105.03070, 2021.
+used to generate any scientific claims, experimental results, or
+                                                                             [17]  T. Wang, L. Zhou, Z. Zhang, Y. Wu, S. Liu, Y. Gaur, Z. Chen,
+significant parts of the manuscript.                                                                                                           J. Li, and F. Wei, “Viola: conditional language models for speech
+                                                                                      recognition, synthesis, and translation,” IEEE/ACM Transactions
+                 6. References                               on Audio, Speech, and Language Processing, 2024.
+                                                                             [18]  J. Xu, Z. Guo, H. Hu, Y. Chu, X. Wang,  J. He, Y. Wang,
+ [1] Y. Bai, J. Chen, J. Chen, W. Chen, Z. Chen, C. Ding, L. Dong,
+                                                                       X. Shi, T. He, X. Zhu et al., “Qwen3-omni technical report,” arXiv
+     Q. Dong, Y. Du, K. Gao et al., “Seed-asr: Understanding diverse
+                                                                                     preprint arXiv:2509.17765, 2025.
+     speech and contexts with llm-based speech recognition,” arXiv
+      preprint arXiv:2407.04675, 2024.                                       [19]  I. AI, B. Gong, C. Zou, C. Zheng, C. Zhou, C. Yan, C. Jin,
+                                                                           C. Shen, D. Zheng, F. Wang et al., “Ming-omni: A unified mul-
+ [2] C. Tang, W. Yu, G. Sun, X. Chen, T. Tan, W. Li, L. Lu, Z. Ma, and                                                                               timodal model for perception and generation,” arXiv preprint
+     C. Zhang, “Salmonn: Towards generic hearing abilities for large                                                                             arXiv:2506.09344, 2025.
+     language models,” arXiv preprint arXiv:2310.13289, 2023.
+                                                                             [20]  J. Ho, A. Jain, and P. Abbeel, “Denoising diffusion probabilistic
+ [3] A. Radford, J. W. Kim, T. Xu, G. Brockman, C. McLeavey, and             models,” Proc. NeurIPS, vol. 33, pp. 6840–6851, 2020.
+        I. Sutskever, “Robust speech recognition via large-scale weak su-
+      pervision,” in Proc. ICML.  PMLR, 2023, pp. 28 492–28 518.           [21] Y. Lipman,  R.  T. Chen,  H. Ben-Hamu, M.  Nickel,  and
+                                                            M. Le, “Flow matching for generative modeling,” arXiv preprint
+ [4]  S. Chen, Y. Wu, C. Wang, S. Liu, D. Tompkins, Z. Chen, and             arXiv:2210.02747, 2022.
+      F. Wei, “Beats:  Audio pre-training with acoustic tokenizers,”
+                                                                             [22] Y. Chen, Z. Niu, Z. Ma, K. Deng, C. Wang, J. Zhao, K. Yu, and     arXiv preprint arXiv:2212.09058, 2022.
+                                                                       X. Chen, “F5-tts: A fairytaler that fakes fluent and faithful speech
+ [5] Z. Jiang, Y. Ren, Z. Ye,  J. Liu, C. Zhang, Q. Yang, S.  Ji,             with flow matching,” arXiv preprint arXiv:2410.06885, 2024.
+     R. Huang, C. Wang, X. Yin et al., “Mega-tts: Zero-shot text-
+                                                                             [23] K. Shen, Z. Ju, X. Tan, Y. Liu, Y. Leng, L. He, T. Qin, S. Zhao,
+     to-speech at scale with intrinsic inductive bias,” arXiv preprint
+                                                                       and J. Bian, “Naturalspeech 2: Latent diffusion models are natu-
+     arXiv:2306.03509, 2023.
+                                                                                                  ral and zero-shot speech and singing synthesizers,” arXiv preprint
+ [6] C. Wang, S. Chen, Y. Wu, Z. Zhang, L. Zhou, S. Liu, Z. Chen,             arXiv:2304.09116, 2023.
+     Y. Liu, H. Wang,  J. Li et al., “Neural codec language mod-                                                                             [24] W. Guan, Q. Su, H. Zhou, S. Miao, X. Xie, L. Li, and Q. Hong,
+      els are zero-shot text to speech synthesizers,” arXiv preprint                                                                                     “Reflow-tts: A rectified flow model for high-fidelity text-to-
+     arXiv:2301.02111, 2023.                                                                                  speech,” in Proc. ICASSP.  IEEE, 2024, pp. 10 501–10 505.
+ [7] Y. Wang, H. Zhan, L. Liu, R. Zeng, H. Guo, J. Zheng, Q. Zhang,         [25] K. Lee, D. W. Kim, J. Kim, S. Chung, and J. Cho, “Ditto-tts: Dif-
+     X. Zhang, S. Zhang, and Z. Wu, “Maskgct: Zero-shot text-to-              fusion transformers for scalable text-to-speech without domain-
+     speech with masked generative codec transformer,” arXiv preprint               specific factors,” arXiv preprint arXiv:2406.11427, 2024.
+     arXiv:2409.00750, 2024.
+                                                                             [26] M. Le,  A. Vyas,  B.  Shi,  B.  Karrer,  L.  Sari,  R.  Moritz,
+ [8] Z. Du, Q. Chen, S. Zhang, K. Hu, H. Lu, Y. Yang, H. Hu,          M. Williamson, V. Manohar, Y. Adi, J. Mahadeokar et al., “Voice-
+      S. Zheng, Y. Gu, Z. Ma et al., “Cosyvoice: A scalable multi-             box:  Text-guided multilingual universal speech generation at
+      lingual zero-shot text-to-speech synthesizer based on supervised                scale,” Proc. NeurIPS., vol. 36, 2024.
+     semantic tokens,” arXiv preprint arXiv:2407.05407, 2024.
+                                                                             [27] C. Zhou, L. Yu, A. Babu, K. Tirumala, M. Yasunaga, L. Shamis,
+ [9]  P. Anastassiou, J. Chen, J. Chen, Y. Chen, Z. Chen, Z. Chen,                  J. Kahn, X. Ma, L. Zettlemoyer, and O. Levy, “Transfusion:
+       J. Cong, L. Deng, C. Ding, L. Gao et al., “Seed-tts: A family of              Predict the next token and diffuse images with one multi-modal
+      high-quality versatile speech generation models,” arXiv preprint             model,” arXiv preprint arXiv:2408.11039, 2024.
+     arXiv:2406.02430, 2024.
+                                                                             [28] C. Zhao, Y. Song, W. Wang, H. Feng, E. Ding, Y. Sun, X. Xiao,
+[10]  J. Ao, R. Wang, L. Zhou, C. Wang, S. Ren, Y. Wu, S. Liu, T. Ko,            and J. Wang, “Monoformer: One transformer for both diffusion
+     Q. Li, Y. Zhang et al., “Speecht5: Unified-modal encoder-decoder            and autoregression,” arXiv preprint arXiv:2409.16280, 2024.
+      pre-training for spoken language processing,” arXiv preprint                                                                             [29] W. Kang, X. Yang, Z. Yao, F. Kuang, Y. Yang, L. Guo, L. Lin,
+     arXiv:2110.07205, 2021.                                                                       and D. Povey, “Libriheavy: A 50,000 hours asr corpus with punc-
+[11] Z. Du, J. Wang, Q. Chen, Y. Chu, Z. Gao, Z. Li, K. Hu, X. Zhou,               tuation casing and context,” in Proc. ICASSP.  IEEE, 2024, pp.
+       J. Xu, Z. Ma et al., “Lauragpt: Listen, attend, understand, and re-            10 991–10 995.
+     generate audio with gpt,” arXiv preprint arXiv:2310.04673, 2023.         [30] W. Peebles and S. Xie, “Scalable diffusion models with transform-
+[12]  J. Tian, W. Chen, Y. Peng,  J. Shi, S. Arora, S. Bharadwaj,                ers,” in Proc. ICCV, October 2023, pp. 4195–4205.
+      T. Maekaku, Y. Shinohara, K. Goto, X. Yue et al., “Opuslm: A         [31]  J. Su, M. Ahmed, Y. Lu, S. Pan, W. Bo, and Y. Liu, “Roformer:
+     family of open unified speech language models,” arXiv preprint            Enhanced transformer with rotary position embedding,” Neuro-
+     arXiv:2506.17611, 2025.                                                 computing, vol. 568, p. 127063, 2024.
+[13]  P. K. Rubenstein, C. Asawaroengchai, D. D. Nguyen, A. Bapna,         [32] H. Bai, R. Zheng, J. Chen, M. Ma, X. Li, and L. Huang, “A 3 t:
+     Z. Borsos, F. d. C. Quitry, P. Chen, D. E. Badawy, W. Han,             Alignment-aware acoustic and text pretraining for speech synthe-
+     E. Kharitonov et al., “Audiopalm: A large language model that                 sis and editing,” in International Conference on Machine Learn-
+     can speak and listen,” arXiv preprint arXiv:2306.12925, 2023.                   ing.  PMLR, 2022, pp. 1399–1411.
+=== PDF PAGE 6 ===
+[33]  J. Ho and T. Salimans, “Classifier-free diffusion guidance,” arXiv
+      preprint arXiv:2207.12598, 2022.
+
+[34] V. Panayotov, G. Chen, D. Povey, and S. Khudanpur, “Lib-
+      rispeech: an asr corpus based on public domain audio books,”
+      in Proc. ICASSP.  IEEE, 2015, pp. 5206–5210.
+
+[35] L.  B.  Allal,  A.  Lozhkov,  E. Bakouch,  G. M.  Bl´azquez,
+     G. Penedo, L. Tunstall, A. Marafioti, H. Kydl´ıˇcek, A. P. Lajar´ın,
+     V. Srivastav, J. Lochner, C. Fahlgren, X.-S. Nguyen, C. Fourrier,
+     B. Burtenshaw, H. Larcher, H. Zhao, C. Zakka, M. Morlon,
+     C. Raffel, L. von Werra, and T. Wolf, “Smollm2: When smol
+     goes big – data-centric training of a small language model,” 2025.
+      [Online]. Available: https://arxiv.org/abs/2502.02737
+
+[36]  S.-g. Lee, W. Ping, B. Ginsburg, B. Catanzaro, and S. Yoon,
+     “Bigvgan: A universal neural vocoder with large-scale training,”
+     arXiv preprint arXiv:2206.04658, 2022.
+
+[37] A. Conneau, A. Baevski, R. Collobert, A. Mohamed, and M. Auli,
+     “Unsupervised cross-lingual representation learning for speech
+      recognition,” arXiv preprint arXiv:2006.13979, 2020.
+
+[38] Z. Du, Y. Wang, Q. Chen, X. Shi, X. Lv, T. Zhao, Z. Gao,
+     Y. Yang, C. Gao, H. Wang et al., “Cosyvoice 2: Scalable stream-
+     ing speech synthesis with large language models,” arXiv preprint
+     arXiv:2412.10117, 2024.
+
+[39] X. Wang, M. Jiang, Z. Ma, Z. Zhang, S. Liu, L. Li, Z. Liang,
+     Q. Zheng, R. Wang, X. Feng et al., “Spark-tts: An efficient llm-
+     based text-to-speech model with single-stream decoupled speech
+      tokens,” arXiv preprint arXiv:2503.01710, 2025.
+
+[40] H.-H. Guo, K. Liu, F.-Y. Shen, Y.-C. Wu, F.-L. Xie, K. Xie,
+     and K.-T. Xu, “Fireredtts: A foundation text-to-speech framework
+      for industry-level generative speech applications,” arXiv preprint
+     arXiv:2409.03283, 2024.
+
+[41] Z. Gao, S. Zhang, I. McLoughlin, and Z. Yan, “Paraformer: Fast
+     and accurate parallel transformer for non-autoregressive end-to-
+     end speech recognition,” arXiv preprint arXiv:2206.08317, 2022.
+
+[42] Z. Yao, L. Guo, X. Yang, W. Kang, F. Kuang, Y. Yang, Z. Jin,
+     L. Lin, and D. Povey, “Zipformer: A faster and better encoder for
+     automatic speech recognition,” arXiv preprint arXiv:2310.11230,
+     2023.

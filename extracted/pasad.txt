@@ -1,0 +1,521 @@
+=== PDF PAGE 1 ===
+       LAYER-WISE ANALYSIS OF A SELF-SUPERVISED SPEECH REPRESENTATION MODEL
+
+                                    Ankita Pasad, Ju-Chieh Chou, Karen Livescu
+
+                                    Toyota Technological Institute at Chicago
+                                      {ankitap, jcchou, klivescu}@ttic.edu
+
+
+
+
+
+                                                                                                                                                                                 local                                                                                                                                                                       acoustic                                                                                                                                                                                     features                     ABSTRACT                                                                          BASE                                                                                                                                                                 (Sec.                                                                                                                                                                             5.2.1)
+          Recently proposed self-supervised learning approaches have              2.0                                        phone identity (Sec. 5.2.2)
+         been successful for pre-training speech representation mod-                                                    word identity (Sec. 5.2.3)
+                                                                                                                                          word meaning (Sec. 5.3)2022     els.  The utility of these learned representations has been                                wav2vec  1  2  3  4  5  6  7  8  9  10 11 12
+          observed empirically, but not much has been studied about
+           the type or extent of information encoded in the pre-trained                                                                                                                                                                                                                                           LARGEDec    representations themselves.  Developing such insights can              2.0
+          help understand the capabilities and limits of these mod-
+3
+            els and enable the research community to more efﬁciently                                                                                                                                                                                                                                                                                                                                         wav2vec
+          develop their usage for downstream applications.  In this
+          work, we begin to ﬁll this gap by examining one recent and                 1  2  3  4  5  6  7Transformer8  9 10 11 12 layer13 14 15number16 17 18 19 20 21 22 23 24
+           successful pre-trained model (wav2vec 2.0), via its interme-
+                                                                           Fig. 1. Visualization of properties encoded at different W2V2           diate representation vectors, using a suite of analysis tools.
+                                                                                layers.  The curves measure different metrics on different
+       We use the metrics of canonical correlation, mutual infor-[cs.CL]                                                                      scales; they are shown together only to compare where ma-
+          mation, and performance on simple downstream tasks with
+                                                                               jor peaks and valleys occur. Details in the indicated sections.
+          non-parametric probes, in order to (i) query for acoustic and
+            linguistic information content, (ii) characterize the evolution     We seek to ﬁll this gap by analyzing pre-trained models
+          of information across model layers, and (iii) understand how    to understand how the representations evolve across layers,
+          ﬁne-tuning the model for automatic speech recognition (ASR)   how they relate to a range of linguistic properties, and how
+            affects these observations. Our ﬁndings motivate modifying    they change when ﬁne-tuned for a downstream task. We are
+           the ﬁne-tuning protocol for ASR, which produces improved    especially interested in developing tools to study represen-
+         word error rates in a low-resource setting.1                        tations directly, rather than training additional classiﬁers as
+                                                                         probes, to avoid the overhead and unclear dependence on de-            Index Terms— Self-supervised pre-training, representa-
+                                                                         sign decisions involved in training classiﬁers. In this work, we           tion analysis, speech representation learning
+                                                                       focus our analysis on the open-source wav2vec 2.0 (W2V2)
+                                1. INTRODUCTION                   models [11], which have been successful for speech recogni-
+                                                                               tion [14–16] and translation [17]. Our main ﬁndings are:
+           Self-supervised learning (SSL) techniques leverage large-
+                                                                                       • The W2V2 transformer layers follow an autoencoder-style
+           scale unlabeled data to learn meaningful representations [1–arXiv:2107.04734v3                                                                      behavior, where as we go deeper into the model, the repre-
+            3]. In such techniques, the unlabeled data is used to design
+                                                                              sentation starts deviating from the input speech features fol-
+         an input and corresponding target output, without any man-
+                                                                 lowed by a reverse trend where even deeper layers become
+           ual annotations. The learned representations are then used
+                                                             more similar to the input, as if reconstructing the input.
+          as input to a supervised model (and often ﬁne-tuned) for a
+                                                                                       • The layer-wise evolution of the representations follows an
+         downstream task. The expected outcome is to either improve
+                                                                                 acoustic-linguistic hierarchy, where the shallowest layers
+         downstream task performance or to reduce the amount of
+                                                                   encode acoustic features, followed by phonetic, word iden-
+           labeled data required for training.  For the speech domain,
+                                                                                                       tity, and word meaning information (and then followed by
+          various SSL techniques have recently been shown to improve
+                                                                       a reverse trend as described above), as illustrated in Fig. 1.
+         downstream task performance [4–13]. Although new and im-
+                                                                                       • Fine-tuning the model for ASR breaks the autoencoder-
+          proved approaches are being proposed at a rapid rate, the pre-
+                                                                                   style behavior in the ﬁnal few layers, which accordingly
+           trained representations themselves are not well-understood,
+                                                                              also get better at encoding word identity.
+          leaving the development and application of SSL models as a
+                                                                                       • The ﬁnal convolutional (CNN) layers and  initial trans-
+          time- and resource-consuming process of trial and error.
+                                                                     former layers are highly correlated with mel spectrogram
+               1Codebase: https://github.com/ankitapasad/layerwise-analysis/               features, suggesting that the model learns to extract features
+=== PDF PAGE 2 ===
+                         Layer L                                                             Model-internal analysis
+                     (𝐿∈{12, 24})                                    Name       W2V2         W2V2
+                                                        pool      𝒘𝒓𝒅                      representation 1   representation 2                                   𝒇𝒓𝒂𝒎𝒆                                                                                       𝒚𝒍,[𝒕𝟑,𝒕𝟒]       Transformer                         𝒚𝒍, 𝒕                                                                                     CCA-intra          𝑦!,$%&'(#                  𝑦),$%&'(#
+            layers         Layer 𝑙
+                                          𝑡  𝑡2  𝑡3 𝑡!    𝑡"                        CCA-inter          𝑦!,$%&'(#                     𝑥!,$%&'(#
+                                                                                       𝒚𝒍,[𝒕𝟏,𝒕𝟐]𝒑𝒉𝒏                                                     pool                                Acoustic/linguistic property analysis
+         𝒎𝒆𝒍           Layer 1                                       Name       W2V2           External        𝒚𝒕                                                                                                   representation    label/feature
+                                    7 CNN layers                          CCA-mel            𝑦!,$%&'(#                𝑦#'(!
+          𝑡                                                                MI-phone           𝑦!,[#%,#&],-.                [ay]
+         Mel filter bank                                                                        /%0                                                                          MI-word            𝑦!,[#',#(]           agree             extraction
+                                      Yes I do agree                       CCA-agwe           𝑦!,[#',#(]/%0         AGWE(agree)
+                                       [y eh s ay d uw ah g r iy]                     CCA-glove           𝑦!,[#',#(]/%0          GloVe(agree)
+
+Fig. 2. Summary of our analyses using CCA and MI. Left: W2V2 architecture sketch. The Base and Large models have L = 12
+and 24 transformer layers respectively. Right: Representations/labels used for each experiment. “Pool” refers to a pooling
+operation to combine frame representations into a phone/word segment representation, shown here for a segment corresponding
+to the phone [ay] and the word “agree”; in our experiments we use mean pooling. “AGWE” and “GloVe” refer to acoustically
+grounded word embeddings and GloVe word embeddings respectively. See Sec. 4.2 for details.
+
+  similar to human-engineered ones.                          a range of linguistic properties using non-parametric probes.
+• The model encodes some word meaning information.
+• The last two layers often defy the previous layers’ trends.
+                                                                                       3. ANALYSIS METHODS
+• A ﬁne-tuning protocol, designed based on these ﬁndings,
+  improves ASR performance in low-resource settings.          Fig. 2 sketches the W2V2 model structure and the represen-
+                                                                     tations used in many of our analyses.
+                    2. RELATED WORK                      Canonical Correlation Analysis. CCA [28] is a statis-
+There has been extensive work on analyzing supervised     tical technique that measures the relationship between two
+speech models [18–20], but research on analyzing SSL mod-    continuous-valued random vectors as represented by the max-
+els has been limited. Some very recent work has explored the   imum correlations between their linear projections. CCA has
+phonetic, paralinguistic, and semantic content in SSL models    been previously used as a measure of similarity to compare
+using classiﬁer probes [10, 16, 21, 22] and relationships be-    representations within and across neural network models [27,
+tween models with different training objectives and architec-    29, 30]. Here we use it in the same way, and also to mea-
+tures [23]. The 2021 Zero Resource Speech Benchmark [24]    sure the similarity between a layer representation and another
+introduces zero-shot analysis datasets and metrics to evaluate    vector, such as word embeddings or acoustic features.
+the ability of SSL speech representations to encode different     CCA takes n pairs of vectors {(x1, y1), ..., (xn, yn)},
+levels of linguistic information. While we share much of the    sampled from the random vectors (or “views”) X ∈Rd1, Y ∈
+motivation of [21, 22, 24], we focus on layer-wise analysis    Rd2, as input and returns a correlation score as a measure of
+of a range of acoustic-linguistic content using lightweight    similarity between the two views. The solution can be de-
+methods that don’t rely on training classiﬁers or collecting   ﬁned iteratively as follows: First we deﬁne the directions of
+any additional labels for analysis, making it easier to scale.     maximum correlation between linear projections of X and
+   Layer-wise analysis of linguistic structure has also been   Y : v1, w1 = arg maxv,w corr(vT X, wT Y ). The subsequent
+done before for visually grounded speech [25] and SSL text    directions vi, wi ∀i ∈[2, k], k = min(d1, d2), maximize
+models [26].  Our methods of canonical correlation analy-    the same correlation subject to each new projection being
+sis (CCA) and discrete mutual information (MI) estimates    uncorrelated with others in the same view.
+are closest to Voita et al.’s work on text models [27]. MI        In standard CCA the canonical correlation CCA(X, Y ) is
+has also been used to analyze supervised ASR models [20].    the sum (or mean) of the correlations ρi = corr(vTi X, wTi Y ).
+Unlike prior work, we apply these methods to the analysis   We use a variant, projection-weighted CCA (PWCCA) [31],
+of the relationship between representations and both discrete   which computes a weighted mean of the ρis, with higher
+labels and continuous embeddings, and between representa-    weights for directions accounting for a higher proportion of
+tions from pre-trained and ﬁne-tuned models. To our knowl-    the input. PWCCA has been found to be more robust to
+edge, this is the ﬁrst work to analyze an SSL speech model on    spurious correlations in the data.  Since PWCCA is asym-
+=== PDF PAGE 3 ===
+metric, we report the mean of the two quantities CCA(X, Y )       Experiment   # labels     # representation examples
+and CCA(Y, X). Henceforth we refer to this average as the        CCA-intra,
+                                                                      CCA-inter,     n/a         150k frames“CCA similarity”, and it has a maximum value of 1.
+                                                        CCA-mel
+   As illustrated in Fig. 2, we use PWCCA to measure sim-
+                                                           CCA-agwe,
+ilarity between the W2V2 layer representations and various                       2.7k words   4.8k word segments
+                                                             CCA-glove
+continuous-valued quantities of interest, either  (i) from a
+                                                                                                                          train: 187k phone segments
+different layer of the same model (CCA-intra), (ii) from a       MI-phone     39 phones                                                                                                      dev: 7.6k phone segments
+ﬁne-tuned version of the model (CCA-inter), or (iii) from an                                                                                                                          train: 427k word segments
+external representation. For the third type of analysis we use       MI-word      500 words    dev: 6.9k word segments
+mel ﬁlter bank features (CCA-mel), acoustically grounded                                    2.4k word segments
+                                                                      word-disc     300 wordsword embeddings [32] (cca-agwe)2 and GloVe word embed-                                (2.9M pairs)
+dings [33] (cca-glove) as ways to assess the local acoustic,
+                                                        Table 1. Data subsets curated for our analysis. We repeat
+word-level acoustic-phonetic, and word meaning information
+                                                        each experiment on four sample sets. The numbers here are
+encoded in the W2V2 representations respectively.
+                                                           averages across the four sets. For MI experiments, the train
+   Mutual information. While CCA is natural for relating
+                                                               subsets are used to deﬁne the clustering. For word-disc, we
+continuous-valued vectors, we use mutual information (MI)
+                                                           use words that are at least 5 characters and 500ms long.
+to measure dependence between the representations, yphn or
+ywrd from Fig. 2, and the corresponding phone (MI-phone)     layers, trained on 960 hours of LibriSpeech, (iii) Large-60k:
+or word (MI-word) label. We cluster the continuous-valued   24 layers, trained on 60k hours of LibriVox [41]. We also
+representations to obtain discrete clusters, as in [20,27].         analyze W2V2 ﬁne-tuned for ASR with 10 minutes (ft-10m),
+  Word discrimination. (word-disc) is the task of detecting   100 hours (ft-100h), and 960 hours (ft-960h) of labeled Lib-
+whether two speech segments correspond to the same or dif-    riSpeech.4  Fine-tuning consists of adding a randomly ini-
+ferent words [34] and is commonly used to evaluate acoustic     tialized linear layer to the pre-trained model, and then train-
+word embeddings and other acoustic representations [35–38].    ing with character-level connectionist temporal classiﬁcation
+We follow a typical evaluation protocol, where we label a pair   (CTC) loss [42], while keeping the CNN layers frozen [11].
+of segments as “same word” if the cosine similarity between   We refer to this as the “standard approach” in Sec. 6.
+their word-level representations is above some threshold, and
+measure performance via the average precision as the thresh-     4.2. Setup Details
+old is varied. We use this task-speciﬁc measure primarily to   We perform all experiments on LibriSpeech. The sampled
+corroborate our ﬁndings from MI-word.                         utterances (details in Tab. 1) are passed through each W2V2
+  Word similarity tasks. We perform a suite of 11 stan-    model, and the outputs from all layers are extracted. Random
+dard word similarity tasks (word-sim) [39] as an additional    masking is turned off except for experiments analyzing the
+measure of word meaning information.3 We extract context-     effect of masking (Sec. 5.5).
+independent word embeddings from W2V2, as described in       Representation extraction: We use LibriSpeech align-
+Sec. 4.2. The semantic similarity score for each word pair is    ments generated using the Montreal forced aligner [43, 44]
+measured as the cosine similarity between these embeddings.    to deﬁne phone and word segments. As illustrated in Fig. 2,
+Performance is measured as the Spearman’s ρ correlation be-    word-level representations ywrd are obtained by averaging the
+tween these scores and the human similarity judgements.       frame representations of all frames in a given word segment.
+                                                             Phone-level representations yphn are obtained by averaging               4. EXPERIMENTAL SETUP
+                                                                the frame representations of the central third of each phone
+4.1. Representation Learning Model                       segment; the ﬁrst and last third are discarded to reduce co-
+The W2V2 model [11] maps raw waveforms to higher-level    articulation effects. These segment representations are used
+contextual features via a set of convolutional layers followed    for all experiments in Tab. 1 except the ﬁrst row. The context-
+by self-attention (transformer) layers, as shown in Fig. 2, and    independent embedding (used for the word-sim experiments)
+is trained with a contrastive objective that measures the abil-    for each word is computed by averaging the ywrd representa-
+ity of the model to differentiate between a true masked input    tions across all the instances of that word in train-clean.5
+segment and a set of distractors. The self-attention layers in      Mel ﬁlter bank features: 80-dimensional mel ﬁlter bank
+the transformer allow the model to encode information from    (fbank) features are extracted using a frame length of 25ms
+the context surrounding a given masked segment.             and an overlap of 10ms. In order to make the W2V2 represen-
+  We analyze three W2V2 variants:  (i) Base: 12 layers,    tations comparable to the fbank features, we compute moving
+trained on 960 hours of LibriSpeech [40], (ii) Large-960: 24
+                                                                               4All  models  are  downloaded  from  the  wav2vec  2.0  repository:
+  2AGWEs are trained to be close to acoustic embeddings of the corre-     https://github.com/pytorch/fairseq/blob/master/examples/wav2vec
+sponding words, so we expect they encode mainly acoustic-phonetics.          5We also tried weighted mean pooling, using averaged attention weights
+   3https://github.com/vecto-ai/word-benchmarks                          from all the attention heads, which produced similar results.
+=== PDF PAGE 4 ===
+averages of CNN features or downsample fbank features as    context-encoding and reconstruction, has been observed for
+needed to ensure their strides and receptive ﬁelds match.         the BERT text model [27], where the objective is based on
+   Discrete cluster IDs: For MI experiments, we discretize   masked reconstruction rather than contrastive prediction.
+the continuous-valued W2V2 representations.  Speciﬁcally,
+we cluster a set of phone/word-level representations sampled
+                                                                      5.2. Where is acoustic/linguistic information encoded?from the train-clean LibriSpeech split with roughly the same
+number of examples of each label,6 using mini-batch k-means    Next we consider how certain properties are encoded in differ-
+with k=500 for MI-phone and k=5000 for MI-word, and as-    ent layers. As a reminder, all our experiments are performed
+sign each development set example to the nearest cluster.       on features extracted locally from a short span of frames
+                                                              (frame/phone/word-level).  Any increase in “information”
+                        5. FINDINGS                          across layers for these local representations is possible due
+We present results for experiments done on the dev-clean split    to contextualization from the self-attention layers that enable
+on some of the W2V2 variants (base, base-ft-960, large-60k,    each frame-level output to access the whole utterance. For
+large-60k-ft-960); the ﬁndings generalize to dev-other and to    the same reason, any decrease in “information” across layers
+the large-960 model unless stated otherwise. We analyze pre-    could be attributed to de-localization, i.e. the information is
+trained models in Sec. 5.1-5.3 and their ﬁne-tuned counter-   no longer localized to the frame/phone/word segment.
+parts in Sec. 5.4.7  Each plot below gives the mean of the
+                                                                      5.2.1. Frame-level acoustic contentrelevant measure across the four sample sets; typical varia-
+tion across the sets is < 0.02 for CCA measures, < 0.07 for         0.8
+MI, and < 2% for word-disc. We refer to the output of trans-former layer l as the representation at layer l and the output             CCA-mel                                                                                                0.6      Base
+of the CNN feature encoder as layer 0 or ”local features”.
+                                                                             C1  2  3  4  5  6  7 T1  2  3  4  5  6  7  8  9  10 11 12
+5.1. How do the representations evolve across layers?                                    Layer number
+
+        0.8                                                          Fig. 4. CCA similarity between layer representations and
+                                                             pre-trained        fbank; Ci: CNN layer i, Tj: transformer layer j.
+        0.6                                              ft-10m
+                                                                  Fig. 4 shows the layer-wise CCA similarity between fbank                                                          ft-100h
+                                                                vectors and Base model layers. For the ﬁrst few layers the cor-              CCA-intra 0.4                                                 ft-960h
+            (a) Base                                                   relation increases with depth. The Large models follow a sim-
+        0.2            1   2   3   4   5   6   7   8   9  10  11  12                              ilar curve, with high correlation for layers C4-T2 (> 0.75).
+        0.8                                    We can infer that the model learns to compute features much
+                                                                      like fbank, suggesting a potential simpliﬁcation to W2V2 to
+        0.6                                                        take fbank as input (which we leave to future work).
+              CCA-intra 0.4
+                                                                      5.2.2. Phonetic information
+            (b) Large-60k
+        0.2
+             1  2  3  4  5  6  7  8  9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24                    3
+                         Transformer layer number
+                                                                                            2                                                                                                                                                                                                                                                                                                MI-phone                                                                                        (a) Base          pre-trained           ft-960h         Fig. 3. CCA similarity with local features.                                                                                            1
+In Fig. 3 we compare (via CCA similarity) the transformer                 0    1    2    3    4    5    6    7    8    9    10   11   12
+layer representations with the “local features” extracted by           0.75
+                                                                                     (b) Base
+the CNN module (layer 0). We see that the pre-trained model                                                                                                                                                                                                                                                                                        CCA-agwe 0.50(solid black curve) follows an autoencoder-style behavior,
+where as we go deeper into the model, the representation                 0    1    2    3    4    5    6    7    8    9    10   11   12
+starts deviating from the input features, followed by a reverse             3
+trend where even deeper layers become more similar to the             2                                                                                                                                                                                                                                                                                                MI-phone      (c) Large-60k
+input, as if reconstructing the input (although this trend seems             1
+to break for the last two layers; see Sec. 5.5). Since the train-                 0  1  2  3  4  5  6  7  8  9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24
+ing objective is to distinguish the masked input segment from           0.75
+                                                                                     (d) Large-60k
+distractors,  it is natural for the ﬁnal layers to have similar                                                                                                                                                                                                                                                                                        CCA-agwe 0.50properties to the input. A similar behavior, referred to as
+                                                                                                 0  1  2  3  4  5  6  7  8  9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24
+   6Similar trends are obtained when the chosen instances are uniformly                            Transformer layer number
+sampled from the data instead.
+                                                                Fig. 5. MI with phone labels (max: 3.6) and CCA similarity   7The Sec. 5.1-5.3 ﬁgures combine both pre-trained and ﬁne-tuned models.
+                                                             with AGWE.
+=== PDF PAGE 5 ===
+We measure the phonetic information encoded in the pre-    experiments on Large-960 (not shown here), the MI-phone
+trained model in two ways, MI-phone and CCA-agwe8 (see    and CCA-agwe scores do not show this drop either, implying
+Sec. 3), both shown in Fig. 5. We expect AGWEs to en-     that this effect is the result of the larger training set of Large-
+code mostly phonetic information, and indeed the phone and    60k, and not its larger model size.
+AGWE curves in Fig. 5 follow broadly similar trends.
+  We notice that phonetic information appears to be most                                                                      5.3. Does the pre-trained model learn word meaning?
+salient around layer 6-7 for Base (similarly to [10], which
+includes a similar experiment). For Large-60k (Fig. 5), how-            0.6                                                    pre-trained
+ever, layers 11 and 18/19 appear equally adept at encoding            Base                                          ft-960hphonetic information, with a drop in between.                                                                                                 CCA-glove 0.4
+5.2.3. Word identity                                                                    0  1  2  3  4  5  6  7  8  9  10 11 12                                                                                   Transformer layer number
+     6                                                     pre-trained
+                                                                       Fig. 8. CCA similarity with GloVe embeddings.
+                                                        ft-960h    MI-word        (a) Base                                          While some linguistic properties seem essential for the model
+     4
+        0   1   2   3   4   5   6   7   8   9  10  11  12                         to learn to solve the self-supervised task,  it is not obvious
+     6                                                                 that word meaning is one such property. We probe for word
+                                                     meaning in W2V2 by measuring the CCA similarity between    MI-word         (b) Large-60k                                    word segment representations and the popular text-based
+     4
+         0  1  2  3  4  5  6  7  8  9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24      GloVe embeddings [33], shown in Fig. 8. These plots (also a
+                      Transformer layer number                       part of Fig. 1) provide further evidence that the central layers
+           Fig. 6. MI with word labels (max: 6.2).               (7-8 for Base and 14-16 for Large-60k) encode the most con-
+                                                                    textual information. Note that these curves have a narrower
+Fig. 6 shows the mutual information between the layer repre-
+                                                               plateau of maximum performance around these layers than
+sentations and word labels. For Base, the trends are similar to
+                                                                the MI-word curves (Fig. 6), suggesting that the most con-
+those of MI-phone (Fig. 5a). For Large-60k (Fig. 6b), word
+                                                                    textual layers are better at encoding word meaning while the
+identity appears to be encoded similarly well by layers 12 to
+                                                                 peripheral layers are good at encoding lower-level linguistic
+18, without the dip seen in the MI-phone curve.
+                                                              content but not meaning.
+
+                                                           pre-trained
+  (%) 50                                                                                GloVe
+                                                        ft-960h               Speech2Vec
+ AP     Base                                                                         Large-60k-ft-960
+      0                                                                                    Large-60k
+          0  1  2  3  4  5  6  7  8  9  10 11 12                            AGWE
+              Transformer layer number                                        Naïve Baseline
+   Fig. 7. Average precision (AP) for word discrimination.                           0.0       0.1       0.2       0.3       0.4       0.5       0.6
+                                                                                       Spearman’s Ω (%)
+   As another measure of word identity content,  Fig. 7
+shows word discrimination performance, which follows a      Fig. 9. Word similarity performance (mean across tasks).
+similar trend to MI-word (Fig. 6a). We experiment with all of                                                      To further calibrate our measure of semantic information,
+the W2V2 variants (including ones not shown here), and ﬁnd                                             we evaluate the W2V2 representations on standard word sim-
+that MI-word and word-disc are always highly correlated.                                                                             ilarity benchmarks, as described in Sec. 3. Fig. 9 reports the
+                                                         performance of the best layers for Large-60k and Large-60k-5.2.4. Evidence for the most contextual layers
+                                                                    ft-960. The best performance for both models occurs at layer
+For the Large-60k model, the curves measuring acoustic-
+                                                               15, which again agrees with our hypothesis that layers 14-16
+phonetic information (Figs. 3b, 5c, 5d) all have a dip around
+                                                              contain the most semantic information.
+layers 13-17 (see also Fig. 1). These are also the same layers
+                                          We also present two baselines: (i) the naive baseline de-
+that seem to have the most word content (Fig. 6b). This sug-
+                                                       ﬁnes word distance as the character edit distance for each
+gests that around these layers, the model may be extracting
+                                                   word pair; this baseline has non-trivial performance when or-
+the most contextual and high-level information, and retaining
+                                                          thography is a helpful clue (ii) the AGWE baseline uses AG-
+less lower-level information like phonetic content. Beyond
+                                        WEs in place of the W2V2 representations, and may succeed
+these layers, the model enters the reconstruction phase, thus
+                                                                   for word pairs where acoustic-phonetic similarity correlates
+encoding more local representations at even deeper layers.
+                                                           with semantic similarity. We also include two models that are
+   The Base model does not have the same signiﬁcant inter-
+                                                                  trained speciﬁcally to encode semantics: (i) Speech2Vec [45]
+mediate drop for phonetic content (Figs. 1, 5a, 5b) as does
+                                                                  learns word embeddings from speech using an approach sim-
+Large-60k, which could indicate less contextualization.  In
+                                                                               ilar to word2vec [46] and is trained on LibriSpeech, and (ii)
+  8We use AGWEs trained on LibriSpeech similarly to [32].             GloVe embeddings [33]. Since W2V2 is not trained with an
+=== PDF PAGE 6 ===
+explicit semantic criterion, it is not surprising that it is out-                       standard →re-init 12-n layers                                                                   train set  n
+performed by Speech2Vec and GloVe. It is interesting, how-                            test-clean       test-other
+ever, that W2V2 representations perform better than the non-        10m     9   49.0 →44.1     56.7 →51.8
+semantic baselines, suggesting that some meaning is being          1h     11   20.3 →19.8     29.8 →29.3
+encoded.                                                    10h    11   11.3 →10.9     20.6 →19.4
+
+                                                        Table 2. Word error rates (%) for the modiﬁed ﬁne-tuning
+5.4. How does ﬁne-tuning affect the above observations?
+                                                               protocol for the Base model, using the best value of n based
+        1.0                                               on dev-clean performance, compared to standard ﬁne-tuning.
+                                    A→B indicates that standard ﬁne-tuning produces WER A,
+        0.8
+                                                    and the proposed protocol produces WER B.
+        0.6                       ft-10m              CCA-inter
+                                 ft-100h                                         6. PRACTICAL IMPLICATIONS FOR ASR
+        0.4   Base
+                                 ft-960h                    We have noted that the last few layers of W2V2 change the
+             1     2     3     4                                    5     6                                               7
+                                                    8     9    10    11    12        most during ﬁne-tuning (Fig. 10), and that the linguistic con-                         Transformer                                            layer                                    number
+                                                                      tent that should be helpful for ASR is less well representedFig. 10. CCA similarity between each layer of a pre-trained
+                                                                   in the ﬁnal few layers (Figs. 5a, 6a). Based on these obser-model and the same layer of ﬁne-tuned models.
+                                                                   vations, we hypothesize that some of these ﬁnal layers do not
+We see in CCA-intra, Fig. 3, that ﬁne-tuning breaks the    provide a good initialization for the task. To test this hypoth-
+autoencoder-style behavior.  After ﬁne-tuning for ASR, the     esis we modify the “standard approach” by re-initializing the
+deeper layers that were originally reconstructing the input are    top layer(s) before ﬁne-tuning. We conduct all ASR exper-
+now diverging from the input, and presumably learning more    iments using the SpeechBrain toolkit [49]. We experiment
+task-speciﬁc information. We also see from Fig. 10 that the    with W2V2-base and ﬁnd that re-initializing the ﬁnal 1-3 lay-
+higher layers change the most in ﬁne-tuning, suggesting that    ers indeed outperforms the standard approach of initializing
+the pre-trained model may not serve as a good initialization of     all layers from the pre-trained model (Tab. 2), with large im-
+these top layers for ASR. This ﬁnding suggests re-initializing    provements when ﬁne-tuning on the 10-minute training set
+these layers before ﬁne-tuning, as has been recently discov-    and minor improvements for larger training sets.
+ered for BERT [47]. We design a ﬁne-tuning experiment to
+validate this idea, described in Sec. 6.                                                   7. CONCLUSION
+   MI-word consistently improves across the top layers (19-
+                                        We have presented a set of analyses to assess the layer-
+24) after ﬁne-tuning (Fig. 6). The same does not always hold
+                                                            speciﬁc information in pre-trained speech representations,
+for phone identity (Fig. 5).  These results indicate that, as
+                                                              applied to wav2vec 2.0 models. We ﬁnd that various acous-
+might be expected, ﬁne-tuning with character-level CTC loss
+                                                                               tic and linguistic properties tend to be encoded in different
+is more directly related to the word identity than to phone
+                                                                     layers, and the pre-trained model follows an autoencoder-
+identity. For the semantic measures (CCA-glove and word-
+                                                                     style behavior. We also ﬁnd that the model encodes some
+sim) as well we don’t see the same large improvements as for
+                                                                     non-trivial word meaning information, although more work
+MI-word, again as may be expected since ASR does not nec-
+                                                                              is needed to determine the nature of the semantic content.
+essarily require high-quality word meaning representations.
+                                        We corroborate most of our ﬁndings with multiple analyti-
+                                                                   cal measures and certain downstream tasks. Such analyses
+5.5. What about those peculiar last two layers?
+                                                         can help understand the abilities and limitations of models
+We see a peculiar pattern in most of the CCA similarity curves    trained without external supervision, and also help direct re-
+for pre-trained W2V2 models, where at least one of the last    search toward additional useful modiﬁcations. For example,
+two layers fails to follow the trend of the previous layers.   some of our ﬁndings have motivated a modiﬁcation to the
+We ﬁnd that this peculiarity disappears when we turn ran-    ﬁne-tuning protocol, which leads to improved downstream
+dom masking on and consider only the representations of the   ASR performance in the very low-resource setting.
+masked segments. Moreover, the phonetic and word content,      Our analyses focus on representations extracted locally
+as measured by MI, improves for the last two layers (while    (over a frame/phone/word), so it does not measure the infor-
+reducing for the rest) when working with the representations    mation delocalization that may be happening as a result
+of masked segments. This ﬁnding suggests that the represen-    of the self-attention layers. We leave in-depth analysis of
+tations of the ﬁnal two layers are more meaningful when the     self-attention to future work. Additional future directions in-
+input segment is masked. Furthermore, this discrepancy is not    clude applying the same analytical tools to additional models
+present in the ﬁne-tuned models, suggesting that this effect is    with different architectures or training objectives, and further
+connected to the training objective, but the exact relationship    studying the implications for additional downstream tasks.
+is unclear. We also note that this peculiarity has been ob-
+                                                    Acknowledgements. We thank Shane Settle for providing the
+served for local representations extracted from BERT [48].
+=== PDF PAGE 7 ===
+AGWEs, and David Yunis, Puyuan Peng, and Shubham Tosh-    [12] Shaoshi Ling, Yuzong Liu, Julian Salazar, and Ka-
+niwal for help with preliminary experiments and ideation.           trin Kirchhoff,  “Deep contextualized acoustic repre-
+This research was funded by NSF award IIS-1816627, by          sentations for semi-supervised speech recognition,”  in
+Air Force Ofﬁce of Scientiﬁc Research award FA9550-18-1-        ICASSP, 2020.
+0166, and by an AWS Machine Learning Research Award.
+                                                               [13] Shu-wen  Yang,  Po-Han  Chi,  Yung-Sung Chuang,
+                                                             Cheng-I Jeff Lai, Kushal Lakhotia, Yist Y Lin, Andy T
+                      8. REFERENCES                                                                     Liu, Jiatong Shi, Xuankai Chang, Guan-Ting Lin, et al.,
+                                                  “SUPERB: Speech processing universal PERformance
+ [1] Carl Doersch, Abhinav Gupta, and Alexei A Efros, “Un-
+                                                              benchmark,” in Interspeech, 2021.
+     supervised visual representation learning by context pre-
+      diction,” in CVPR, 2015.                                                               [14] Wei-Ning Hsu, Anuroop Sriram, Alexei Baevski, Ta-
+                                                                         tiana Likhomanenko, Qiantong Xu, Vineel Pratap, Ja-
+ [2] Jacob Devlin, Ming-Wei Chang, Kenton Lee, and
+                                                           cob Kahn, Ann Lee, Ronan Collobert, Gabriel Syn-
+     Kristina Toutanova, “BERT: Pre-training of deep bidi-
+                                                                   naeve, et al., “Robust wav2vec 2.0: Analyzing domain
+      rectional transformers for language understanding,”  in
+                                                                                shift in self-supervised pre-training,”  arXiv preprint
+    NAACL, 2019.
+                                                                arXiv:2104.01027, 2021.
+ [3] Alec Radford, Karthik Narasimhan, Tim Salimans, and
+                                                               [15] Alexis Conneau, Alexei Baevski, Ronan Collobert, Ab-      Ilya Sutskever, “Improving language understanding by
+                                                            delrahman Mohamed, and Michael Auli, “Unsupervised     generative pre-training,”   Technical Report, OpenAI,
+                                                                       cross-lingual representation learning for speech recogni-     2018.
+                                                                              tion,” arXiv preprint arXiv:2006.13979, 2020.
+ [4] Aaron van den Oord, Yazhe Li, and Oriol Vinyals, “Rep-
+                                                               [16] Alexei Baevski, Wei-Ning Hsu, Alexis Conneau, and     resentation learning with contrastive predictive coding,”
+                                                             Michael Auli,   “Unsupervised speech recognition,”     arXiv preprint arXiv:1807.03748, 2018.
+                                                                arXiv preprint arXiv:2105.11084, 2021.
+ [5] Santiago Pascual, Mirco Ravanelli, Joan Serra, Antonio
+                                                               [17] Changhan Wang, Anne Wu, Juan Pino, Alexei Baevski,     Bonafonte, and Yoshua Bengio,  “Learning problem-
+                                                             Michael Auli, and Alexis Conneau, “Large-scale self-     agnostic speech  representations from  multiple  self-
+                                                           and semi-supervised learning for speech translation,”     supervised tasks,” in Interspeech, 2019.
+                                                                arXiv preprint arXiv:2104.06678, 2021.
+ [6] Steffen Schneider, Alexei Baevski, Ronan Collobert,
+                                                               [18] Yonatan Belinkov and James Glass, “Analysis methods     and Michael Auli, “wav2vec: Unsupervised pre-training
+                                                                         in neural language processing: A survey,” TACL, vol. 7,      for speech recognition,” in Interspeech, 2019.
+                                                                    pp. 49–72, 2019.
+ [7] Yu-An Chung and James Glass,   “Generative pre-
+      training for speech with autoregressive predictive cod-    [19] Shruti Palaskar, Vikas Raunak, and Florian Metze,
+      ing,” in ICASSP, 2020.                                    “Learned in speech recognition:  Contextual acoustic
+                                                       word embeddings,” in ICASSP, 2019.
+ [8] Weiran Wang, Qingming Tang, and Karen Livescu,
+     “Unsupervised pre-training of bidirectional speech en-    [20] Archiki Prasad and Preethi Jyothi, “How accents con-
+     coders via masked reconstruction,” in ICASSP, 2020.           found:  Probing for accent information in end-to-end
+                                                              speech recognition systems,” in ACL, 2020.
+ [9] Andy T Liu, Shu-wen Yang, Po-Han Chi, Po-chun Hsu,
+     and Hung-yi Lee, “Mockingjay: Unsupervised speech    [21] Danni Ma, Neville Ryant, and Mark Liberman, “Prob-
+     representation learning with deep bidirectional trans-         ing acoustic representations for phonetic properties,” in
+     former encoders,” in ICASSP, 2020.                        ICASSP, 2021.
+
+[10] Wei-Ning Hsu, Yao-Hung Hubert Tsai, Benjamin Bolte,    [22] Jui Shah, Yaman Kumar Singla, Changyou Chen, and
+     Ruslan Salakhutdinov, and Abdelrahman Mohamed,         Rajiv Ratn Shah,   “What  all do audio transformer
+    “HuBERT: How much can a bad teacher beneﬁt ASR        models hear?   Probing acoustic representations for
+      pre-training?,” in ICASSP, 2021.                             language delivery and its structure,”   arXiv preprint
+                                                                arXiv:2101.00387, 2021.
+[11] Alexei Baevski, Henry Zhou, Abdelrahman Mohamed,
+     and Michael Auli,  “wav2vec 2.0: A framework for    [23] Yu-An Chung, Yonatan Belinkov, and James Glass,
+     self-supervised learning of speech representations,”  in          “Similarity analysis of self-supervised speech represen-
+     NeurIPS, 2020.                                                       tations,” in ICASSP, 2021.
+=== PDF PAGE 8 ===
+[24] Tu Anh Nguyen, Maureen de Seyssel, Patricia Roz´e,    [37] Robin Algayres, Mohamed Zaiem, Benoˆıt Sagot, and
+    Morgane Rivi`ere, Evgeny Kharitonov, Alexei Baevski,       Emmanuel Dupoux, “Evaluating the reliability of acous-
+    Ewan Dunbar, and Emmanuel Dupoux, “The Zero Re-            tic speech embeddings,” in Interspeech, 2020.
+     source Speech Benchmark 2021: Metrics and baselines
+                                                               [38] Christiaan Jacobs, Yevgen Matusevych, and Herman      for unsupervised spoken language modeling,”  in Self-
+                                                          Kamper, “Acoustic word embeddings for zero-resource     Supervised Learning for Speech and Audio Processing
+                                                                languages using self-supervised contrastive learning and    Workshop @ NeurIPS, 2020.
+                                                                      multilingual adaptation,” in SLT, 2021.
+[25] Grzegorz Chrupała, Lieke Gelderloos, and Afra Al-
+                                                               [39] Manaal Faruqui and Chris Dyer, “Community evalua-      ishahi, “Representations of language in a model of vi-
+                                                                         tion and exchange of word vectors at wordvectors. org,”     sually grounded speech signal,” in ACL, 2017.
+                                                                         in ACL: System Demonstrations, 2014.
+[26] Ian Tenney, Dipanjan Das, and Ellie Pavlick, “BERT
+                                                               [40] Vassil Panayotov, Guoguo Chen, Daniel Povey, and San-     rediscovers the classical NLP pipeline,” in ACL, 2019.
+                                                                     jeev Khudanpur, “LibriSpeech: An ASR corpus based
+[27] Elena Voita, Rico Sennrich, and Ivan Titov,   “The        on public domain audio books,” in ICASSP, 2015.
+     bottom-up evolution of representations in the trans-
+                                                               [41] Jacob Kahn, Morgane Rivi`ere, Weiyi Zheng, Evgeny     former: A study with machine translation and language
+                                                                  Kharitonov, Qiantong Xu, Pierre-Emmanuel Mazar´e,     modeling objectives,” in NAACL, 2019.
+                                                                       Julien Karadayi, Vitaliy Liptchinsky, Ronan Collobert,
+[28] Harold Hotelling, “Relations between two sets of vari-          Christian Fuegen, et al., “Libri-light: A benchmark for
+      ates,” Biometrika, vol. 28, no. 3/4, pp. 321–377, 1936.       ASR with limited or no supervision,” in ICASSP, 2020.
+
+[29] Maithra Raghu,  Justin Gilmer, Jason Yosinski, and    [42] Alex Graves, Santiago Fern´andez, Faustino Gomez, and
+     Jascha Sohl-Dickstein,   “SVCCA: Singular  vector          J¨urgen Schmidhuber, “Connectionist temporal classiﬁ-
+     canonical correlation analysis for deep learning dynam-          cation: labelling unsegmented sequence data with recur-
+      ics and interpretability,” in NIPS, 2017.                           rent neural networks,” in ICML, 2006.
+
+[30] Simon Kornblith, Mohammad Norouzi, Honglak Lee,    [43] Michael McAuliffe, Michaela Socolof, Sarah Mihuc,
+     and Geoffrey Hinton, “Similarity of neural network rep-        Michael Wagner, and Morgan Sonderegger, “Montreal
+     resentations revisited,” in ICML, 2019.                         forced aligner: Trainable text-speech alignment using
+                                                                               kaldi.,” in Interspeech, 2017.
+[31] Ari S Morcos, Maithra Raghu, and Samy Bengio, “In-
+      sights on representational similarity in neural networks    [44] Loren  Lugosch,  Mirco  Ravanelli,  Patrick  Ignoto,
+     with canonical correlation,” in NeurIPS, 2018.                  Vikrant Singh Tomar, and Yoshua Bengio,  “Speech
+                                                         model pre-training for end-to-end spoken language un-
+[32] Shane Settle, Kartik Audhkhasi, Karen Livescu, and                                                                      derstanding,” in Interspeech, 2019.
+     Michael Picheny, “Acoustically grounded word embed-
+     dings for improved acoustics-to-word speech recogni-    [45] Yu-An Chung and James Glass,   “Speech2vec: A
+      tion,” in ICASSP, 2019.                                      sequence-to-sequence framework for learning word em-
+                                                               beddings from speech,” in Interspeech, 2018.
+[33] Jeffrey Pennington, Richard Socher, and Christopher D
+    Manning, “GloVe: Global vectors for word representa-    [46] Tomas Mikolov, Ilya Sutskever, Kai Chen, Greg S Cor-
+      tion,” in EMNLP, 2014.                                         rado, and Jeff Dean,  “Distributed representations of
+                                                          words and phrases and their compositionality,” in NIPS,
+[34] Michael A Carlin, Samuel Thomas, Aren Jansen, and                                                               2013.
+    Hynek Hermansky, “Rapid evaluation of speech repre-
+     sentations for spoken term discovery,”  in Interspeech,    [47] Tianyi Zhang, Felix Wu, Arzoo Katiyar, Kilian Q Wein-
+     2011.                                                             berger, and Yoav Artzi, “Revisiting few-sample BERT
+                                                                    ﬁne-tuning,” in ICLR, 2020.
+[35] Herman Kamper, Micha  Elsner, Aren Jansen, and
+     Sharon Goldwater, “Unsupervised neural network based    [48] Kawin Ethayarajh,  “How contextual are contextual-
+     feature extraction using weak top-down constraints,” in         ized word representations? Comparing the geometry of
+    ICASSP, 2015.                                     BERT, ELMo, and GPT-2 embeddings,”  in EMNLP,
+                                                               2019.
+[36] Yushi Hu, Shane Settle, and Karen Livescu, “Multilin-
+     gual jointly trained acoustic and written word embed-    [49] Mirco Ravanelli, Titouan Parcollet,  Peter Plantinga,
+     dings,” in Interspeech, 2020.                         Aku  Rouhe,  Samuele  Cornell,  Loren  Lugosch,
+=== PDF PAGE 9 ===
+Cem Subakan, Nauman Dawalatabad,  Abdelwahab
+Heba,  Jianyuan Zhong,  et  al.,   “SpeechBrain: A
+general-purpose  speech  toolkit,”     arXiv  preprint
+arXiv:2106.04624, 2021.

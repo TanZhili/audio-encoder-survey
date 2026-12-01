@@ -1,0 +1,586 @@
+=== PDF PAGE 1 ===
+           LARGE-SCALE CONTRASTIVE LANGUAGE-AUDIO PRETRAINING WITH
+             FEATURE FUSION AND KEYWORD-TO-CAPTION AUGMENTATION
+
+                  Yusong Wu 1∗, Ke Chen 2∗, Tianyu Zhang 1∗, Yuchen Hui 1,3∗, Marianna Nezhurina 1,3
+                                       Taylor Berg-Kirkpatrick 2, Shlomo Dubnov 2
+
+                           1Mila, Quebec Artificial Intelligence Institute, Universit´e de Montr´eal
+                                      2University of California San Diego  3LAION
+
+
+
+                       ABSTRACT                                 variations of ImageNet dataset [2]. Additionally, CLIP shows great2024                                                                        success in downstream tasks such as text-to-image retrieval and text-            Contrastive learning has shown remarkable success in the field of                                                                           guided captioning. Similar to vision, audio and natural languages
+           multimodal representation learning.  In this paper, we propose a                                                                                    also contain overlapping information. In audio event classification
+            pipeline of contrastive language-audio pretraining to develop an                                                                                           task, for instance, some text descriptions of an event can be mapped
+           audio representation by combining audio data with natural lan-Mar                                                                                to the corresponding audio. These text descriptions share a similar
+          guage descriptions.  To accomplish this target, we  first release                                                                     meaning that could be learned together with the related audio to
+        LAION-Audio-630K, a large collection of 633,526 audio-text                                                                      form an audio representation of crossmodal information. Addition-21     pairs from different data sources. Second, we construct a contrastive                                                                                                     ally, training such a model requires simply paired audio and text
+           language-audio pretraining model by considering different audio en-                                                                                         data, which is easy to collect.
+           coders and text encoders. We incorporate the feature fusion mecha-                                                                                    Several recent studies [3–9] have presented the prototype of the
+          nism and keyword-to-caption augmentation into the model design to                                                                                      contrastive language-audio pretraining model for the text-to-audio
+            further enable the model to process audio inputs of variable lengths                                                                                             retrieval task. [6] utilizes Pretrained Audio Neural Network (PANN)
+          and enhance the performance.  Third, we perform comprehensive                                                                                 [10] as the audio encoder, BERT [11] as the text encoder, and several
+           experiments to evaluate our model across three tasks: text-to-audio[cs.SD]                                                                                loss functions to evaluate the text-to-audio retrieval performance.
+              retrieval, zero-shot audio classification, and supervised audio clas-                                                                                       [5] further ensemble HTSAT [12] and RoBERTa [13] into the en-
+              sification. The results demonstrate that our model achieves superior                                                                            coder list to further enhance performance. Then, [4] investigates the
+           performance in text-to-audio retrieval task.  In audio classification                                                                                      effectiveness of the learned representation in the downstream task
+             tasks, the model achieves state-of-the-art performance in the zero-                                                                                 of audio classification. Some other studies, such as AudioClip [3]
+            shot setting and is able to obtain performance comparable to models’                                                                       and WaveCLIP [9], focus more on the contrastive image-audio (or
+             results in the non-zero-shot setting. LAION-Audio-630K1 and                                                                             image-audio-language) pretraining model.  All these models show
+            the proposed model2 are both available to the public.                                                                                     great potential for contrastive learning in the audio domain.
+              Index Terms— Contrastive Learning, Representation Learning,        Nonetheless, current studies have not shown the full strength
+           Text-to-Audio Retrieval, Audio Classification, Audio Dataset           of the language-audio contrastive learning.  First, the models men-
+                                                                                 tioned above are trained on relatively small datasets, showing that
+                                                                                       large-scale data collection and augmentation for training are needed.
+                                     1. INTRODUCTION
+                                                                          Second, prior work lacks a full investigation of selections and hyper-
+                                                                            parameter settings of audio/text encoders, which is essential for de-          Audio is one of the most common information types in the world
+                                                                               termining the basic contrastive language-audio architecture. Third,           alongside text and image data. However, different audio tasks typi-
+                                                                                   the model struggles to accommodate varied audio lengths, particu-            cally require finely-annotated data, which limits the amount of avail-
+                                                                                             larly for the transformer-based audio encoder. There should be a so-            able audio data due to the labor-intensive collection procedure. Con-arXiv:2211.06687v4                                                                                lution to handle audio inputs of variable-length. Finally, the majority            sequently, designing an effective audio representation for many au-
+                                                                                 of language-audio model studies focuses solely on text-to-audio re-           dio tasks without requiring a lot of supervision remains a challenge.
+                                                                                               trieval without assessing their audio representations in downstream             The contrastive learning paradigm is a successful solution for
+                                                                                          tasks. As a representation model, we expect more discoveries of its            training a model on large-scale noisy data collected from internet.
+                                                                                    generalization ability to more downstream tasks.         The recently proposed Contrastive Language-Image Pretraining
+                                                                                     In this paper, we make contributions to improve the dataset,          (CLIP) [1] learns the correspondence between text and image by
+                                                                    model design and the experiment setting from above concerns:            projecting them into a shared latent space. The training is conducted
+          by regarding the ground-truth image-text pair as the positive sample     • We release LAION-Audio-630K, currently the largest public au-
+          and left as negative. In contrast to training on unimodal data, CLIP       dio caption dataset of 633,526 audio-text pairs. To facilitate the
+               is not constrained by data annotation and shows great robustness       learning process, we employ the keyword-to-caption model to
+          by achieving high accuracy in a zero-shot setting on out-of-domain      augment labels of AudioSet [14] into corresponding captions.
+                                                                              This dataset can also contribute to other audio tasks.
+              *The first four authors have equal contribution.  Marianna Nezhurina
+           was not listed as the author in the paper of the ICASSP 2023 proceedings.     • We construct a pipeline of contrastive language-audio pretraining.
+        We acknowledge her contribution to the LAION-Audio-630K collection.       Two audio encoders and three text encoders are selected for test-
+                 1Dataset: https://github.com/LAION-AI/audio-dataset/                        ing. We employ feature fusion mechanisms to enhance the perfor-
+              2Model: https://github.com/LAION-AI/CLAP                        mance and enable our model to handle variable-length inputs.
+=== PDF PAGE 2 ===
+  Dataset                   Pairs    Audio Durations (hrs)             Audio Waveforms                        Text Data
+
+  Clotho [15]             5,929           37.00                                                                      Captions        Labels
+  SoundDescs [16]       32,979         1060.40
+  AudioCaps [17]        52,904          144.94                                                                                                 Keyword-to-CaptionAugmentation  LAION-Audio-630K   633,526         4325.39                                                                                                                                                                                                                                                                                                                                                  downsample
+                                                                                                          Repeat + Pad                                                      Captions
+
+  Table 1: LAION-Audio-630K compared with existing datasets.
+• We conduct comprehensive experiments on the model, including          Mel-FilterBank              Mel-FilterBank                      Text Encoder
+  the text-to-audio retrieval task, as well as zero-shot and supervised
+                                                                                   Conv2D               Conv2D
+  audio classification downstream tasks. We demonstrate that scal-                                                 MLP Layer
+  ing of the dataset, keyword-to-caption augmentation, and feature                              Merge Conv2D
+  fusion can improve the model’s performance in different perspec-                                Attention Feature Fusion
+   tives.  It achieves the state-of-the-art (SOTA) in the text-to-audio
+                                                                                                  Audio          1  retrieval and audio classification tasks, even comparable to the per-                    Other Encoder Layers
+                                                                                                      Encoder             1  formance of supervised models.
+We make both LAION-Audio-630K and the proposed model avail-                MLP Layer                                  1
+able to the public.                                                                                                                     1
+
+                                                                                                                                           1
+     2. LAION-AUDIO-630K AND TRAINING DATASET
+                                                                                                     Zero-shot Audio Classification
+2.1. LAION-Audio-630K
+                                                                                                                    Audio                              match
+                                                                                               MLP
+We collect LAION-Audio-630K, a large-scale audio-text dataset                            Encoder
+consisting of 633,526 pairs with the total duration of 4,325.39 hours.
+                                                                                                                                                                 Text
+It contains audios of human activities, natural sounds and audio ef-                                                      Encoder     MLP
+fects, consisting of 8 data sources from publicly available websites3.
+We collect these datasets by downloading audios and relevant text                         Supervised Audio Classification
+descriptions. Based on our current knowledge, LAION-Audio-630K
+is the largest audio-text dataset publicly available and a magnitude                            EncoderAudio                                              Class Prob.                                                                                               MLP      Projection Layers      Vector (1,C)
+larger than previous audio-text datasets as shown in Table 1.
+
+2.2. Training Dataset                                                                                     Finetune
+
+To test how model performance will scale on different sizes and
+types of dataset, we use three training set setting in the paper, vary-     Fig. 1: The architecture of our proposed model, including audio/text
+ing from small to large size. These settings employ three datasets: 1)    encoders, feature fusion, and keyword-to-caption augmentation.
+AudioCaps+Clotho (AC+CL) [15,17] contains about 55K training
+                                                                 encoders to separately process the input of audio data Xai and textsamples of audio-text pairs. 2) LAION-Audio-630K (LA.) consists
+                                                                      data Xti , where (Xai , Xti ) is one of audio-text pairs indexed by i.of around 630K audio-text pairs. 3) Audioset [14] consists of 1.9
+                                                        The audio embedding Eai and the text embedding Eti are respec-million audio samples with only labels available for each sample.
+                                                                              tively obtained by the audio encoder faudio(·) and the text encoderWhen processing these datasets, we exclude all overlapping data in
+                                                                             ftext(·), with projection layers:evaluation sets. More details of the training datasets can be found at
+the online appendix.
+                                                         Eai = MLPaudio(faudio(Xai ))               (1)
+2.3. Dataset Format and Preprocessing
+                                                                Eti = MLPtext(ftext(Xti ))                   (2)
+All audio files used in this work are preprocessed to mono channel at
+a sample rate of 48kHz in FLAC format. For datasets with only tags    Where the audio/text projection layer is a 2-layer multilayer percep-
+or labels available, we extend labels into captions using the tem-     tron (MLP) with ReLU [18] as the activation function to map the
+plate “The sound of label-1, label-2, ..., and label-n” or    encoder outputs into the same dimension D (i.e., Eai , Eti ∈RD).
+the keyword-to-caption model (detail in section 3.5). As a result, we       The model is trained with the contrastive learning paradigm be-
+can leverage more data into the training of the contrastive language-    tween the audio and text embeddings in pair, following the same loss
+audio pretraining model. Combining all the datasets, we increase the     function in [1]:
+total number of audio samples with text caption to 2.5 million.
+                                                                                                                     exp(Et                                                                                                         /τ)                                                                                                                                   /τ)                                                                                                                                                                             i ·Ea                                                                                                                                                                                 i                                                                                                                                         i ·Et                                                                                                                                              i
+                                                                                                          ·Et                                                                                                                        ·Ea                                                                                                                        exp(Et                                          L = 2N1 PNi=1(log PNj=1exp(Eaexp(Ea                                                                                                                                             i                                                                                                          j/τ)                                                         + log PNj=1                                                                                                                                                                                i                                                                                                                                                                    j /τ))
+                  3. MODEL ARCHITECTURE                                                                                                                                              (3)
+
+3.1. Contrastive Language-Audio Pretraining                                                       Where τ is a learnable temperature parameter for scaling the loss.
+Figure 1 depicts the general architecture of our proposed contrastive   Two logarithmic terms consider either audio-to-text logits or text-to-
+language-audio encoder model. Similar to CLIP [1], we have two    audio logits. N is usually the number of data, but during the training
+                                                                     phase, N is used as the batch size, as we cannot compute the whole
+   3Dataset details are appended at: https://retrocirce.github.io/appendix/       matrix of all data but update the model by batch gradient descent.
+=== PDF PAGE 3 ===
+    After we train the model, the embeddings (Ea, Eb) can be used         Model               AudioCaps (mAP@10)   Clotho (mAP@10)
+for different tasks as shown in Figure 1 and listed in the below sub-                    A→T   T→A    A→T  T→A
+                                                                PANN+CLIP Trans.       4.7         11.7         1.9        4.4
+section.                                                             PANN+BERT           34.3        44.3        10.8      17.7
+                                                                PANN+RoBERTa        37.5        45.3        11.3      18.4
+3.2. Downstream Tasks in Inference Stage                            HTSAT+CLIP Trans.     2.4          6.0          1.1        3.2
+                                                              HTSAT+BERT          43.7        49.2        13.8      20.8
+Text-to-Audio Retrieval The target audio embedding Eap can find        HTSAT+RoBERTa       45.7        51.3        13.8      20.4
+the nearest text embedding Etq among M texts Et = {Et1, ..., EtM}
+                                                              Table 2: The text-to-audio retrieval result (mAP@10) of using dif-
+by the cosine similarity function, determining the best match.
+                                                                           ferent audio/text encoder on AudioCaps and Clotho.
+Zero-shot Audio Classification   For M  audio classes C =
+{C1, ..., CM}, we can construct M prompt texts Xt = {Xt1, ..., XtM}     with 3-stride in the time axis. Finally, the local feature Xalocal and
+(e.g., “the sound of class-name”). For a given audio Xap , we de-       the global feature Xaglobal will be fused as:
+termine the best match Xtq among Xt by the cosine similarity
+function over their embeddings. One advantage of using the con-            Xafusion = αXaglobal + (1 −α)Xalocal           (4)
+trastive language-audio pretraining is that the categories of audio
+are unrestricted (i.e., zero-shot) since the model can convert the
+                                                        Where α = fAF F (Xaglobal, Xalocal) is a factor obtained by at-classification task into the text-to-audio retrieval task.
+                                                                            tention feature fusion (AFF) [21], a two-branch CNN model for
+Supervised Audio Classification  After training the model, for a                                                                         learning the fusion factor of two inputs. Comparing with the “slice
+given audio Xap , its embedding Eap can be further mapped into a    & vote” method, the feature fusion also saves the training time as
+fixed-category classification task by adding a projection layer at the                                                   we only process audio slices in the first few layers.
+back and finetuning (i.e., the non-zero-shot setting).
+
+                                                                              3.5. Keyword-to-Caption Augmentation
+3.3. Audio Encoders and Text Encoders
+                                                    As mentioned in section 2.1, some datasets contains reasonable la-
+We select two models, PANN [10] and HTSAT [12], to construct                                                                        bels or tags as keywords of the corresponding audios. As shown in
+the audio encoder. PANN is a CNN-based [19] audio classifica-                                                                       the right of Figure 1, we used a pre-trained language model T5 [22]
+tion model with 7 downsampling CNN blocks and 7 upsampling                                                                           to make captions on top of these keywords. We also de-bias the out-
+blocks. HTSAT is a transformer-based model with 4 groups of swin-                                                                    put sentence as post-processing. For example, we replace “woman”
+transformer blocks [20], which achieves SOTAs on three audio clas-                                                            and “man” with ‘person’ as gender de-biasing. Due to the page limit,
+sification datasets. For both of them, we use their penultimate layer’s                                                  we provide examples of the augmentation in the online appendix.
+output, a L-dimension vector as the output sent to the projection
+MLP layer, where LP ANN = 2048 and LHT SAT = 768.
+                                                                                                      4. EXPERIMENTS
+   We select three models, CLIP transformer [1] (text encoder of
+CLIP), BERT [11], and RoBERTa [13], to construct the text encoder.     In this section, we conduct three experiments on our proposed
+The output dimension of text encoders is respectively LCLIP =    model.  First, we train with different audio and text encoders to
+512. LBERT = 768, and LRoBERT a = 768. We apply both 2-     find the best baseline combination.  Then, we train our model on
+layer MLPs with ReLU activation [18] to map both audio and text     various dataset size, with the feature fusion and keyword-to-caption
+outputs into 512 dimensions, which is the size of audio/text repre-    augmentation to verify the efficacy of the proposed methods. For
+sentations when training with the contrastive learning paradigm.        the  first two experiments, we evaluate our model’s performance
+                                                                       via recall and mean average precision (mAP) on audio-to-text and
+                                                                         text-to-audio retrieval.  Lastly, we use the best model to conduct3.4. Feature Fusion for Variable-Length Audio
+                                                                      zero-shot and supervised audio classification experiments to evalu-
+Unlike RGB image data that can be resized to a unified resolution,     ate the generalization ability to the downstream tasks.
+audio has a nature of variable length.  Conventionally, one would
+input the full audio into the audio encoder and take the average of                                                                              4.1. Hyperparameters and Training Details
+per-frame or per-chunk audio embeddings as output (i.e., slice &
+vote). However, the conventional method is computationally ineffi-   As mentioned in section 2.2, we use AudioCaps, Clotho, LAION-
+cient on long audio. As shown in the left of Figure 1, we train and    Audio-630K, along with the additional dataset — AudioSet by
+inference on different lengths of audio inputs in constant computa-    keyword-to-caption augmentation, to train our model. For the audio
+tion time by combining both coarsely global and randomly sampled     data, we use 10-second input length, 480 hop size, 1024 window
+local information. For an audio in T seconds and a fixed chunk du-     size, 64 mel-bins to compute STFTs and mel-spectrograms.  As
+ration d = 10 seconds:                                                 the result, each input sent to the audio encoder is of the shape
+                                                          (T = 1024, F = 64). For the text data, we tokenize the text with a• T ≤d: we first repeat the input, then pad it with zero values. For
+                                                  maximum token length of 77.  example, a 3-second input will be repeated as 3 × 3 = 9-second
+  and padded with 1-second zero values.                        When training the model without the feature fusion, the audio
+                                                                    longer than 10-second will be randomly chunked to a 10-second
+• T > d: we first downsample the input from T to d-second as a                                                                 segment.  During training, we use the Adam [23] optimizer with
+  global input. Then we randomly slice three d-second clips, respec-
+                       1         1           1                     β1 = 0.99, β2 = 0.9 with a warm-up [24] and cosine learning rate
+  tively from the front 3, middle 3 and back 3 of the input, as local    decay at a basic learning rate of 10−4. We train the model using
+  inputs. We send these 4 × d inputs into the first layer of audio                                                                  a batch size of 768 on AudioCaps+Clotho dataset, 2304 on train-
+  encoder to get the initial features, then three local features will be                                                                    ing dataset containing LAION-Audio-630K, and 4608 on training
+  further converted to one feature by another 2D-Convolution layer                                                                         dataset containing AudioSet. We train the model for 45 epochs.
+=== PDF PAGE 4 ===
+                                                                                AudioCaps Eval.                                  Clotho Eval.
+          Model                             Training Set                    T-A Retrieval          A-T Retrieval          T-A Retrieval          A-T Retrieval
+                                                R@1  R@5  R@10  R@1  R@5  R@10  R@1  R@5  R@10  R@1  R@5  R@10
+ MMT [7]                           AudioCaps or Clotho               36.1    72.0    84.5    39.6    76.8    86.7     6.7    21.6    33.2     7.0    22.7    34.6
+ ML-ACT [8]                        AudioCaps or Clotho               33.9    69.7    82.6    39.4    72.0    83.9    14.4    36.6    49.9    16.2    37.6    50.2
+  CLAP-HTSAT [5]                AudioCaps + Clotho + WT5K           34.6    70.2    82.0    41.9    73.1    84.6    16.7    41.1    54.1    20.0    44.9    58.7
+  HTSAT-RoBERTa                    AudioCaps + Clotho                36.7    70.9    83.2    45.3    78.0    87.7    12.0    31.6    43.9    15.7    36.9    51.3
+  HTSAT-RoBERTa                  AudioCaps + Clotho + LA.             32.7    68.0    81.2    43.9    77.7    87.6    15.6    38.6    52.3    23.7    48.9    59.9
+  HTSAT-RoBERTa (fusion)           AudioCaps + Clotho + LA.             36.2    70.3    82.5    45.0    76.7    88.0    17.2    42.9    55.4    24.2    51.1    66.9
+  HTSAT-RoBERTa          ACaps. + Clotho + LA. + AudioSet (template)    34.7    70.5    83.2    45.3    79.5    89.2    16.4    39.0    51.0    21.8    44.6    60.1
+  HTSAT-RoBERTa          ACaps. + Clotho + LA. + AudioSet (K2C aug.)   36.1    71.8    83.9    46.8    82.9    90.7    16.1    38.3    51.1    22.7    48.5    60.8
+  HTSAT-RoBERTa (fusion)   ACaps. + Clotho + LA. + AudioSet (K2C aug.)   35.1    71.9    83.7    44.2    80.8    90.3    16.9    41.6    54.4    24.4    49.3    65.7
+
+Table 3: The text-to-audio retrieval performance on AudioCaps and Clotho datasets, where “LA.” refers to LAION-Audio-630K, “template”
+refers to the text prompting by templates, “K2C aug.” refers to the keyword-to-caption augmentation, and “fusion” refers to the feature fusion.
+
+4.2. Text-to-Audio Retrieval                                                                  Audio Classification Dataset & Setting
+                                                                    Model           ESC-50   US8K      VGGSound     FSD50K
+Audio and Text Encoders We first conduct experiments to choose                           ZS.       ZS.       ZS.       SV.        SV.
+the best audio encoder and text encoder for the text-to-audio retrieval      Wav2CLIP [9]        41.4      40.4      10.0       46.6       43.1
+                                                                            AudioClip [3]        69.4      65.3          -             -              -
+task. We combine two audio encoders with three text encoders in       Microsoft [5]         82.6      73.2          -             -         58.6
+section 3.3 where both are loaded from pretrained checkpoints as     CLAP               89.1      73.2      29.1       75.4       64.9
+the same to [5,7,8]. In this experiment, we only train on AudioCaps      CLAP+Fusion        88.0      75.8      26.3       75.3       64.4
+and Clotho datasets (∼55K data), and report the best mAP@10 on     CLAP+K2C Aug.     91.0      77.0      46.2       75.3       59.7
+audio-to-text (A→T) and text-to-audio (T→A) perspectives.            SoTA*             82.6 [5]   73.2 [5]   10.0 [9]   64.1 [25]   65.6 [26]
+    According to the results in Table 2, for audio encoder, HTSAT
+performs better than PANN combined with the RoBERTa or BERT    Table 4: The zero-shot (ZS.) and supervised (SV.) audio classifi-
+text encoder. For the text encoder, RoBERTa achieves better per-     cation results. The SoTA of each dataset/setting is denoted by the
+formance than BERT while the CLIP transformer performs the ex-     reference after the number.
+tremely worst.  This coincides with the choice of text encoder in
+previous works [4,8]. When further analyzing the loss convergence    keyword-to caption augmentation), and feature fusion can effec-
+trends of CLIP transformer model, we find that RoBERTa is less     tively improve model performance.
+over-fitting, while CLIP transformer is of high-over-fitting, thus re-
+sulting its low generalization performance.
+Dataset Scale Consequently, we apply HTSAT-RoBERTa as our
+                                                                              4.3. Zero-shot and Supervised Audio Classificationbest model setting to conduct the text-to-audio retrieval experiments
+as a comprehensive evaluation in Table 3. We adopt the same met-
+rics in [7, 8] to compute recall scores at different ranks in this task.    Zero-shot Audio Classification To study the model generalization
+In the training set, we gradually increase the scale of the dataset. We    and robustness, we conduct zero-shot audio classification experi-
+find that scaling up the dataset from “AudioCaps + Clotho” to “LA.”    ments on three top-performing models in previous experiments. We
+does not improve the result on AudioCaps evaluation set but gets     evaluate models on three audio classification dataset, namely ESC-
+better performance on Clotho evaluation set, which is similar to the    50 [27], VGGSound [28], and Urbansound8K (US8K) [29]. We
+comparison between MMT [7] and CLAP-HTSAT [5]. One reason    use top-1 accuracy as the metric. We classify audio by performing
+is that AudioCaps contains audios similar to AudioSet on which the     audio-to-text retrieval with each text corresponds to the text prompt
+audio encoder’s loaded checkpoint is pretrained. When the model    converted from class label via “This a sound of label.”. We no-
+receives more data from other sources, it increases its generalization     ticed a dataset overlap between our training data and the zero-shot
+but moves the distribution out of AudioSet data.  Therefore, the     dataset we are evaluating on. We excluded all the overlap samples
+performance on AudioCaps drops but that on Clotho increases a    and perform zero-shot evaluation on the whole remaining dataset.
+lot, demonstrating a trade-off of the model to keep the performance
+                                                              Supervised Audio Classification We perform supervised audioamong different types of audios.
+                                                                              classification by fine-tuning the audio encoder on FSD50K [30] and
+Keyword-to-Caption and Feature Fusion When adding the fea-                                                             VGGSounddatasets. We do not conduct this experiment on ESC-
+ture fusion mechanism and keyword-to-caption augmentation to the                                                          50 and Urbansound8K because the potential data leakage issue in
+model, we can observe that either of them improves the performance.                                                                     those dataset will makes the results incomparable with the previous
+The feature fusion is effective especially in Clotho dataset because it                                                                methods. Specially, mAP is used as the metric to evaluate FSD50K.
+contains longer audio data (> 10-second). When we add AudioSet
+into the training set with either template prompting or keyword-to-      As shown in the in Table 4, our models achieves new SoTAs
+caption augmentation, we can see the performance increases again     of zero-shot audio classification across all three datasets, demon-
+on AudioCaps while decreases on Clotho.  This further confirms     strating the high generalization ability of our model to unseen data.
+the trade-off performance between AudioCaps and Clotho datasets    Keyword-to-Caption augmentation increases the performance of
+mentioned above. And the keyword-to-caption augmentation does   VGGsound and US8K a lot as it adds more text captions to “enrich”
+bring in better performance than the simple template text prompting     the text embedding space. Feature fusion not only enables the model
+method on most metrics.                                                 to handle variable-length input, but also achieves better performance
+                                                                    than previous models. Our best supervised audio classification result   As the result, our best model outperforms previous methods on
+                                                                 outperforms the current state-of-the-art on VGGSound dataset andmost metrics (mainly R@1=36.7% on AudioCaps and R@1=18.2%
+                                                                                       is close to state-of-the-art on FSD50K dataset. The results verifyon Clotho) in the text-to-audio retrieval tasks. We show that training
+                                                                              that the proposed model also learns efficient audio representationon large-scale datasets (LAION-Audio-630K and AudioSet with
+                                                                   during contrastive learning paradigm.
+=== PDF PAGE 5 ===
+            5. CONCLUSION AND FUTURE WORK               [14] Jort F. Gemmeke, Daniel P. W. Ellis, and Dylan Freedman
+                                                                                       et al., “Audio set: An ontology and human-labeled dataset for
+In this paper, we propose a large-scale audio-text dataset and im-         audio events,” in Proc. ICASSP, 2017. (Cited on pages 1 and 2.)
+provements on current language-audio contrastive learning paradigm.
+                                                                      [15] Konstantinos Drossos, Samuel Lipping, and Tuomas Virtanen,
+We show  that LAION-Audio-630,  AudioSet with keyword-to-
+                                                                         “Clotho: an audio captioning dataset,” in Proc. ICASSP, 2020.
+caption augmentation, and feature fusion effectively leads to better
+                                                                                     (Cited on page 2.)
+audio understanding, task performance, and enables effective learn-
+ings on variable-length data. Future works include collecting even     [16] A. Sophia Koepke, Andreea-Maria Oncescu, Jo˜ao F. Hen-
+larger dataset on training, applying representations into more down-           riques, Zeynep Akata, and Samuel Albanie, “Audio retrieval
+stream tasks such as audio synthesis and separation.                        with natural language queries: A benchmark study,” CoRR,
+                                                                                   vol. abs/2112.09418, 2021. (Cited on page 2.)
+                         6. REFERENCES                            [17] Chris Dongjoo Kim, Byeongchang Kim, Hyunmin Lee, and
+                                                            Gunhee Kim, “Audiocaps: Generating captions for audios in
+ [1] Alec Radford, Jong Wook Kim, and Chris Hallacy et  al.,          the wild,” in Proc. NAACL-HLT, 2019. (Cited on page 2.)
+     “Learning transferable visual models from natural language su-     [18] Abien Fred Agarap, “Deep learning using rectified linear units
+      pervision,” CoRR, vol. abs/2103.00020, 2021. (Cited on pages            (relu),” CoRR, vol. abs/1803.08375, 2018.  (Cited on pages 2
+       1, 2, and 3.)                                                          and 3.)
+ [2]  Jia Deng, Wei Dong, and Richard Socher et al., “Imagenet: A     [19] Yann LeCun,  L´eon Bottou, Yoshua Bengio, and  Patrick
+      large-scale hierarchical image database,” in Proc. CVPR, 2009.          Haffner, “Gradient-based learning applied to document recog-
+      (Cited on page 1.)                                                             nition,” Proc. IEEE, 1998. (Cited on page 3.)
+ [3] Andrey Guzhov, Federico Raue, J¨orn Hees, and Andreas Den-     [20] Ze Liu, Yutong Lin, and Yue Cao et al., “Swin transformer: Hi-
+      gel, “Audioclip: Extending clip to image, text and audio,” in          erarchical vision transformer using shifted windows,” in Proc.
+     Proc. ICASSP, 2022. (Cited on pages 1 and 4.)                       ICCV, 2021. (Cited on page 3.)
+ [4] Benjamin Elizalde, Soham Deshmukh, Mahmoud Al Ismail,     [21] Yimian Dai, Fabian Gieseke, and Stefan Oehmcke et al., “At-
+     and Huaming Wang, “CLAP: learning audio concepts from           tentional feature fusion,” in Proc. WACV, 2021. (Cited on pages
+      natural language supervision,”  CoRR, vol. abs/2206.04769,         3 and 8.)
+     2022. (Cited on pages 1 and 4.)
+                                                                      [22] Colin Raffel, Noam Shazeer, and Adam Roberts et al., “Ex-
+ [5] Soham Deshmukh, Benjamin Elizalde, and Huaming Wang,          ploring the limits of transfer learning with a unified text-to-text
+     “Audio retrieval with wavtext5k and CLAP training,” CoRR,          transformer,” JMLR, 2020. (Cited on pages 3 and 8.)
+      vol. abs/2209.14275, 2022. (Cited on pages 1 and 4.)
+                                                                      [23] Diederik P Kingma and Jimmy Ba,  “Adam: A method for
+ [6] Yusong Wu, Tianyu Zhang, and Ke Chen, “Text-to-audio re-          stochastic optimization,” in Proc. ICLR, 2014. (Cited on page 3.)
+      trieval via large-scale contrastive learning,”  Proc. DCASE,
+                                                                      [24] Priya Goyal, Piotr Doll´ar, Ross Girshick, Pieter Noordhuis,
+     2022. (Cited on page 1.)
+                                                                 Lukasz Wesolowski, Aapo Kyrola, Andrew Tulloch, Yangqing
+ [7] Andreea-Maria Oncescu, A. Sophia Koepke, and Jo˜ao F. Hen-            Jia, and Kaiming He, “Accurate, large minibatch sgd: Training
+     riques et al., “Audio retrieval with natural language queries,”         imagenet in 1 hour,” arXiv preprint arXiv:1706.02677, 2017.
+      in Proc. Interspeech, 2021. (Cited on pages 1, 4, and 6.)                     (Cited on page 3.)
+ [8] Xinhao Mei, Xubo Liu, and Jianyuan Sun et al., “On metric     [25] Arsha Nagrani, Shan Yang, Anurag Arnab, Aren Jansen,
+     learning for audio-text cross-modal retrieval,”  in Proc. Inter-          Cordelia Schmid, and Chen Sun,  “Attention bottlenecks for
+     speech, 2022. (Cited on pages 1, 4, and 6.)                             multimodal fusion,” in Proc. NeurIPS, 2021. (Cited on page 4.)
+ [9] Ho-Hsiang Wu, Prem Seetharaman, Kundan Kumar, and     [26] Khaled Koutini, Jan Schl¨uter, Hamid Eghbal-zadeh, and Ger-
+     Juan Pablo Bello,  “Wav2clip: Learning robust audio repre-         hard Widmer,  “Efficient training of audio transformers with
+      sentations from clip,” in Proc. ICASSP, 2022. (Cited on pages 1          patchout,” in Proc. Interspeech, 2022. (Cited on page 4.)
+     and 4.)
+                                                                      [27] Karol J. Piczak, “ESC: dataset for environmental sound classi-
+[10] Qiuqiang Kong, Yin Cao, and Turab Iqbal et al.,  “Panns:           fication,” in Proc. ACM Multimed., 2015. (Cited on page 4.)
+     Large-scale pretrained audio neural networks for audio pat-
+                                                                      [28] Honglie Chen, Weidi Xie, Andrea Vedaldi, and Andrew Zis-
+      tern recognition,” IEEE Trans. Audio, Speech, Lang. Process.,
+                                                                      serman, “Vggsound: A large-scale audio-visual dataset,”  in
+     2020. (Cited on pages 1 and 3.)
+                                                                         Proc. ICASSP, 2020. (Cited on page 4.)
+[11] Jacob Devlin, Ming-Wei Chang, Kenton Lee, and Kristina
+                                                                      [29] Justin Salamon, Christopher Jacoby, and Juan Pablo Bello, “A
+     Toutanova, “BERT: pre-training of deep bidirectional trans-
+                                                                               dataset and taxonomy for urban sound research,” in Proc. ACM
+     formers for language understanding,”  in Proc. NAACL-HLT,
+                                                                        Multimed., 2014. (Cited on page 4.)
+     2019. (Cited on pages 1 and 3.)
+                                                                      [30] Eduardo Fonseca, Xavier Favory, Jordi Pons, Frederic Font,
+[12] Ke Chen, Xingjian Du, Bilei Zhu, Zejun Ma, Taylor Berg-
+                                                                 and Xavier Serra, “FSD50K: an open dataset of human-labeled
+     Kirkpatrick, and Shlomo Dubnov, “HTS-AT: A hierarchical
+                                                                  sound events,” IEEE Trans. Audio, Speech, Lang. Process.,
+     token-semantic audio transformer for sound classification and
+                                                                      2022. (Cited on page 4.)
+      detection,” in Proc. ICASSP, 2022. (Cited on pages 1 and 3.)
+                                                                      [31] Frederic Font Corbera, Gerard Roma Trepat, and Xavier Serra,
+[13] Yinhan Liu, Myle Ott, and Naman Goyal et al., “Roberta: A
+                                                                    “Freesound technical demo,” in Proc. ACM Multimed., 2013.
+     robustly optimized BERT pretraining approach,” CoRR, vol.
+                                                                                     (Cited on pages 6 and 7.)
+     abs/1907.11692, 2019. (Cited on pages 1 and 3.)
+=== PDF PAGE 6 ===
+                                                   A. APPENDIX
+
+                                                B. ACKNOWLEDGEMENT
+
+Yusong Wu, Ke Chen, Tianyu Zhang are opensource contributors to LAION projects. Our codebase is build on following open-source
+projects: PANN4, HTSAT5, open clip6, PyTorch7. We would like to thank the support of computation infrastructure from LAION,
+Stability.ai and Summit cluster from Oak Ridge National Laboratory. This project was proposed in IFT-6167 at University of Monreal and
+Mila given by Prof. Irina Rish. We would like to thank the support from Christoph Schuhmann, Richard Vencu,, Romain Beaumon, as this
+project would not be possible without them. We would like to thank the Institute for Research and Coordination in Acoustics and Music
+(IRCAM)8 and Project REACH9: Raising Co-creativity in Cyber-Human Musicianship for supporting this project. We would like to thank
+all the community contributors for contributing the collection of LAION-630k dataset. Those community contributors (Discord ids) include
+but not limited to: @marianna13#7139, @Chr0my#0173, @PiEquals4#1909, @Yuchen Hui#8574, @Antoniooooo#4758, @IYWO#9072,
+krishna#1648, @dicknascarsixtynine#3885, and @turian#1607. We would like to thank Xinhao Mei for explaining and helping on retrieval
+metrics.
+
+
+                             C. DETAILS OF EVALUATING RETRIEVAL PERFORMANCE
+
+In this study, the primary focus is on assessing the efficacy of the models in terms of retrieval performance, utilizing metrics such as R@1,
+R@5, R@10 and Mean Average Precision (mAP). The Clotho and AudioCaps datasets, in particular, are characterized by the presence of five
+text ground-truths per audio sample. Therefore, in evaluating the retrieval performance on these datasets, we adopt the same metrics as used
+in previous studies, specifically, those outlined in [7,8]10.
+    For text-to-audio retrieval, we treat each text from an audio as independent test sample, and calculate the average of text-to-audio retrieval
+metrics on test samples that are five times the size of test set. In evaluating audio-to-text recall, the recall for each audio is calculated by
+taking the best audio-to-text retrieval result from the five text ground-truths. Additionally, audio-to-text Mean Average Precision (mAP) is
+calculated as mAP@10 = R1 P10r=1(P(r) ∗rel(r)), where P(r) represents the precision at recall level r, and rel(r) is a binary indicator of
+whether the text at recall level r is relevant or not.
+    In the case of other datasets, such as Freesound, in which there is only one text associated with each audio sample, the recall and mean
+average precision (mAP) are measured in the standard manner.
+
+
+                                         D. DETAILS OF LAION-AUDIO-630K
+
+Regarding the section 2.1 and section 2.2 of the paper:
+
+• We list the specifications of website/sources from which we collect the audio samples and text captions for LAION-Audio-630K in Table 5.
+
+• We list the details of three datasets in Table 6. We use the combination of them to train the model in the section 4 of the submission.
+
+• Regarding the section 3.4 of the paper, we present the distribution of audio length on Epidemic Sound and Freesound [31], as parts of
+  LAION-Audio-630K, to demonstrate the existence of variable-length problem in audio data processing and model training.
+
+
+                Data Source                  Number of Samples   Duration            Data Type
+
+           BBC sound effects                    15973         463.48hrs    1 caption per audio, audio
+                 Free To Use Sounds                   6370          175.73hrs    Filename as caption, audio
+                 Sonniss Game effects                  5049           84.6hrs     Filename as caption, audio
+            We Sound Effects                      488           12.00hrs    Filename as caption, audio
+                Paramount Motion Sound Effects         4420           19.49hrs    Filename as caption, audio
+                 Audiostock                          10000          46.30hrs    1 caption per audio, audio
+                 Freesound [31]                      515581         3003.38rs   1-2 captions per audio, audio
+                Epidemic Sound                      75645         220.41hrs   2 captions per audio, audio
+
+
+                                           Table 5: LAION-Audio-630k Datasets
+
+
+
+  4https://github.com/qiuqiangkong/audioset_tagging_cnn
+  5https://github.com/RetroCirce/HTS-Audio-Transformer
+  6https://github.com/mlfoundations/open_clip
+  7https://pytorch.org/
+  8https://www.ircam.fr/
+  9https://www.ircam.fr/projects/pages/reach-project
+  10We implemented  the  exact  evaluation  metric  in https://github.com/XinhaoMei/audio-text_retrieval/blob/main/tools/
+utils.py#L74
+=== PDF PAGE 7 ===
+              Data Source                  Number of Samples   Duration                 Data Type
+                                                  AudioCaps + Clotho
+              AudioCaps                          49274          136.87hrs        1 caption per audio, audio
+               Clotho                              3839           23.99hrs        5 captions per audio, audio
+                                                LAION-Audio-630K
+          BBC sound effects                    15973          463.48hrs        1 caption per audio, audio
+              Episodesound                        75645          220.41hrs        2 captions per audio, audio
+               freesound                           414127         2528.15hrs       1-2 captions per audio, audio
+               Free To Use Sounds                   6370          175.73hrs         Filename as caption, audio
+               Sonniss Game effects                  5049            84.6hrs          Filename as caption, audio
+          We Sound Effects                      488            12.00hrs         Filename as caption, audio
+              Paramount Motion Sound Effects         4420           19.49hrs         Filename as caption, audio
+               Audiostock                          10000           46.30hrs         1 caption per audio, audio
+
+           FSD50K                            36796           70.39hrs         1 caption per audio, audio
+          MACS                              3537           9.825hrs    Several (2∼) captions per audio, audio
+              Wavtext5K                          4072            23.2hrs         1 caption per audio, audio
+                                                           AudioSet
+              AudioSet                          1912024         463.48hrs        2 captions per audio,audio
+
+                                                Table 6: Training Datasets
+
+                                Epidemic Sound Audio Duration                                        Freesound Audio Duration
+               6000
+                                                                               50000
+               5000
+                                                                               40000               4000                                      frequency                                                                                                                                                                                                                                           frequency 30000               3000
+
+               2000                                                            20000                                  relative                                                                                                                                                                       relative
+               1000                                                            10000
+
+                  0                                                                0
+                             10 1        100         101         102                     10 3  10 2  10 1  100   101   102   103   104   105
+                                      sound length                                                   sound length
+
+                   (a) The audio length distribution of Epidemic Sound                     (b) The audio length distribution of Freesound
+
+                                  Fig. 2: The audio length distribution of Epidemic Sound and Freesound.
+
+
+
+D.1. Freesound Dataset
+
+The samples in Freesound dataset are collected from Freesound [31]. All audio clips from Freesound are released under Creative Commons
+(CC) licenses, while each clip has its own license as defined by the clip uploader in Freesound, some of them requiring attribution to their
+original authors and some forbidding further commercial reuse. Specifically, here is the statistics about licenses of audio clips involved in
+LAION-Audio-630K:
+
+     • CC-BY: 196884
+
+     • CC-BY-NC: 63693
+
+     • CC0: 270843
+
+     • CC Sampling+: 11556
+
+   We listed the licenses for each sample in our dataset release page11.
+
+
+                                          E. ATTENTIONAL FEATURE FUSION
+
+Regarding the section 3.4 of the paper, we demonstrate the “attentional feature fusion” architecture, a two-branch CNN network, to show how
+we combine the global information and the local information of input audios together.
+   As shown in Figure 3, the fusion architecture accepts two inputs: X is the global information (Xaglobal), and Y  is the merged local
+information (Xalocal) Two inputs are sent to two CNN networks to generate the coefficient, then X and Y are added by this coefficient.
+
+  11https://github.com/LAION-AI/audio-dataset/tree/main/laion-audio-630k
+=== PDF PAGE 8 ===
+                                        Fig. 3: The attentional feature fusion architecture from [21].
+
+
+
+                        F. ADDITIONAL EXPERIMENT OF FEATURE FUSION ON FREESOUND DATASET
+
+Regarding to the section 4.2 of the paper, to further evaluate the efficacy of feature fusion, apart from AudioCaps and Clotho datasets, we
+further evaluate our model on Freesound evaluation set, which contains more than 10-sec audio samples (similar to Clotho dataset).
+   The result is shown in Table 7, the notation is the same as the Table 3 in our submission paper. The performance on Freesound dataset
+shares a similar trend with that on Clotho dataset:
+
+• the performance trained on “AudioCaps + Clotho + LA.” is better than that trained on “AudioCaps + Clotho + LA. + AudioSet”. As
+  demonstrate in the section 4.2, similar to Clotho, the Freesound dataset contains audio samples that are different from AudioSet, adding
+  the AudioSet into the training will move the model’s distribution out of general audio data to AudioSet-like audio data, such decreasing the
+  performance.
+
+• the performance with feature fusion is better than that without feature fusion, as the Freesound dataset contains the samples larger than
+  10-secs, which is the same to Clotho dataset. Their performance trend are similar.
+
+From the above experiment, we can further conclude that the feature fusion can improve the performance of text-to-audio task (i.e., generate
+better audio representations) on the variable-length audio samples.
+
+                                                                                        Freesound (mAP@10)
+                    Model                               Training Set
+                                                    A→T    T→A
+           HTSAT-RoBERTa                   AudioCaps + Clotho + LA.               25.9        24.5
+           HTSAT-RoBERTa (fusion)             AudioCaps + Clotho + LA.               26.4        24.9
+           HTSAT-RoBERTa         AudioCaps + Clotho + LA. + AudioSet (K2C Aug.)    22.9        21.8
+           HTSAT-RoBERTa (fusion)   AudioCaps + Clotho + LA. + AudioSet (K2C Aug.)    24.6        22.9
+
+                           Table 7: The text-to-audio retrieval performance on Freesound evaluation set.
+
+
+
+                          G. EXAMPLES OF KEYWORD-TO-CAPTION AUGMENTATION
+
+Regarding the section 3.5 of the paper, we show some examples of keyword-to-caption by T5 model [22]12 from AudioSet labels in the below
+Table 4. And the de-biased version for the model training.
+    Additionally, when applying keyword to caption, we excluded samples shorter than 2 seconds, as we found in such case the audio is merely
+a single event, thus matching poorly with the caption generated. When using keyword to caption in training dataset including audioset, we
+use only the captions generated by keyword to caption and exclude the captions generated by template.
+
+
+
+
+
+  12We use the T5 model provided in https://github.com/gagan3012/keytotext.
+=== PDF PAGE 9 ===
+Fig. 4: Examples of keyword-to-caption augmentation from AudioSet labels and the de-biased version for the model training.
+=== PDF PAGE 10 ===
+                               H. EXPERIMENT SETTINGS ON DATA EXCLUSION
+
+Regarding the section 4.3 of the paper, we excluded all the overlap samples and perform zero-shot evaluation on the whole remaining dataset.
+The below table 8 shows the detail of it.
+
+
+                                                                Number of samples
+                                Datasource A            Datasource B       from Datasource A that
+                                                                                    are also in Datasource B
+
+                                 ESC50-all               Clotho-train                94
+                                 ESC50-all               Clotho-valid                27
+                                 ESC50-all                Clotho-test                 34
+
+                                 ESC50-all            FSD50K-train               399
+                                 ESC50-all            FSD50K-valid               60
+                                 ESC50-all             FSD50K-test               171
+
+                             USD8K-all               Clotho-train                411
+                             USD8K-all              Clotho-valid               150
+                             USD8K-all                Clotho-test                209
+
+                             USD8K-all            FSD50K-train               697
+                             USD8K-all           FSD50K-valid               180
+                             USD8K-all            FSD50K-test               341
+
+                                     Clotho-test            FSD50K-train               54
+                                     Clotho-test            FSD50K-valid               15
+                                     Clotho-test            FSD50K-test                33
+
+                              FSD50K-test              Clotho-train                137
+                              FSD50K-test              Clotho-valid                31
+                              FSD50K-test               Clotho-test                 33
+
+                                   Clotho-valid           FSD50K-train               53
+                                   Clotho-valid           FSD50K-valid               10
+
+                             FSD50K-valid             Clotho-train                38
+                             FSD50K-valid             Clotho-valid                10
+
+                                                     Audioset-unbalanced-
+                                 Audiocaps-test                                    4875
+                                                                          train
+                                                       Audioset-balanced-
+                                 Audiocaps-test                                     0
+                                                                          train
+
+                                      audioset-test             audiocaps-train               0
+                                      audioset-test            audiocaps-valid               0
+
+
+Table 8: The overlaps between the training data and the zero-shot evaluation data, we excluded all these overlaps from the evalation sets to
+calculate the audio classification metrics.

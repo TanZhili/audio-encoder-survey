@@ -1,0 +1,378 @@
+---
+language:
+- en
+license: other
+size_categories:
+- 100K<n<1M
+task_categories:
+- audio-text-to-text
+tags:
+- synthetic
+- audio-llm
+- audio-question-answering
+- reasoning
+- chain-of-thought
+library_name: datasets
+configs:
+- config_name: afthink
+  data_files:
+  - split: urbansound8k
+    path: afthink/UrbanSound8K.json
+  - split: musiccaps
+    path: afthink/MusicCaps.json
+  - split: msd
+    path: afthink/MSD.json
+  - split: freesound
+    path: afthink/Freesound.json
+  - split: audioset_sl
+    path: afthink/AudioSet_SL.json
+  - split: wavtext5k
+    path: afthink/WavText5K.json
+  - split: meld
+    path: afthink/MELD.json
+  - split: audioset
+    path: afthink/AudioSet.json
+  - split: tut_urban
+    path: afthink/TUT_Urban.json
+  - split: switchboard
+    path: afthink/Switchboard.json
+  - split: fisher
+    path: afthink/Fisher.json
+  - split: esc50
+    path: afthink/ESC-50.json
+  - split: vgg
+    path: afthink/VGG.json
+  - split: sonniss
+    path: afthink/SONNISS.json
+  - split: af_cot_train_audioset
+    path: afcot/AudioSet.json
+  - split: af_cot_train_audioset_sl
+    path: afcot/AudioSet_SL.json
+  - split: af_cot_train_bbc_sound_effects
+    path: afcot/BBC_Sound_Effects.json
+  - split: af_cot_train_chime_home
+    path: afcot/Chime-Home.json
+  - split: af_cot_train_clotho_aqa
+    path: afcot/Clotho-AQA.json
+  - split: af_cot_train_clotho_v2
+    path: afcot/Clotho-v2.json
+  - split: af_cot_train_cochlscene
+    path: afcot/CochlScene.json
+  - split: af_cot_train_esc50
+    path: afcot/ESC50.json
+  - split: af_cot_train_fma
+    path: afcot/FMA.json
+  - split: af_cot_train_fsd50k
+    path: afcot/FSD50K.json
+  - split: af_cot_train_freesound
+    path: afcot/FreeSound.json
+  - split: af_next_time_youtube
+    path: afthink-time/YouTube.json
+---
+
+# AF-Think Dataset
+
+[Project page](https://research.nvidia.com/labs/adlr/AF3/) | [Paper](https://huggingface.co/papers/2507.08128) | [Code](https://github.com/NVIDIA/audio-flamingo)
+
+🚨 Note: This repository now also contains the datasets for our the latest model in the Audio Flamingo series, Audio Flamingo Next.    
+
+## Dataset Description
+
+**AF-Think** is a lightweight, on-demand reasoning dataset designed to teach concise chain-of-thought (CoT)-type reasoning to (large) audio-language models. It contains **500K** multiple-choice and open-ended audio QA triplets, where each answer is augmented with a short thought prefix that precedes the answer and a special suffix to trigger thinking only when requested. AF-Think examples are sampled from both AudioSkills-XL and LongAudio-XL to cover diverse audio lengths and reasoning skills. The dataset is partitioned into subsets based on each audio’s source dataset:
+
+1. **UrbanSound8K (`UrbanSound8K.json`)**  
+   - Domain: Sound  
+   - Link to original dataset: https://urbansounddataset.weebly.com/urbansound8k.html
+
+2. **MusicCaps (`MusicCaps.json`)**  
+   - Domain: Sound  
+   - Link to original dataset: https://huggingface.co/datasets/google/MusicCaps
+
+3. **MSD (`MSD.json`)**  
+   - Domain: Music  
+   - Link to original dataset: http://millionsongdataset.com/
+
+4. **Freesound (`Freesound.json`)**  
+   - Domain: Sound  
+   - Link to original dataset: https://freesound.org  
+   - Additional Note: Can also be downloaded from https://github.com/XinhaoMei/WavCaps
+
+5. **CochlScene (`CochlScene.json`)**  
+   - Domain: Sound  
+   - Link to original dataset: https://github.com/cochlearai/cochlscene
+
+6. **AudioSet_SL (`AudioSet_SL.json`)**  
+   - Domain: Sound  
+   - Link to original dataset: https://research.google.com/audioset/ Can also be downloaded from https://github.com/JishengBai/AudioSetCaps
+
+7. **WavText5K (`WavText5K.json`)**  
+   - Domain: Sound  
+   - Link to original dataset: https://github.com/microsoft/WavText5K
+
+8. **MELD (`MELD.json`)**  
+   - Domain: Speech  
+   - Link to original dataset: https://github.com/declare-lab/MELD  
+   - Additional Note: The entire non-segmented original episodes are treated as the corresponding audios.
+
+9. **AudioSet (`AudioSet.json`)**  
+   - Domain: Sound  
+   - Link to original dataset: https://research.google.com/audioset/ Can also be downloaded from https://github.com/JishengBai/AudioSetCaps
+
+10. **TUT_Urban (`TUT_Urban.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: https://dcase-repo.github.io/dcase_datalist/datasets/scenes/tut_asc_2018_mobile_eval.html
+
+11. **Switchboard (`Switchboard.json`)**  
+    - Domain: Speech  
+    - Link to original dataset: https://catalog.ldc.upenn.edu/LDC97S62  
+    - Additional Note: Combine each audio in the list in the exact order for the corresponding audio.
+
+12. **SoundDescs (`SoundDescs.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: https://github.com/akoepke/audio-retrieval-benchmark
+
+13. **Fisher (`Fisher.json`)**  
+    - Domain: Speech  
+    - Link to original dataset: https://catalog.ldc.upenn.edu/LDC2004T19  
+    - Additional Note: Each audio file is named in the format `file_start_end.wav`. Segment the original wav by the start and end time.
+
+14. **ESC-50 (`ESC-50.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: https://github.com/karolpiczak/ESC-50
+
+15. **Clotho-v2 (`Clotho-v2.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: https://zenodo.org/records/4783391
+
+16. **BBC Sound Effects (`BBC_Sound_Effects.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: https://sound-effects.bbcrewind.co.uk/
+
+17. **YouTube-8M (`YouTube8M.json`)**  
+    - Domain: Sound, Speech  
+    - Link to original dataset: https://research.google.com/youtube8m/ Can also be downloaded from https://github.com/JishengBai/AudioSetCaps
+
+18. **Medley-solos-DB (`Medley-solos-DB.json`)**  
+    - Domain: Music  
+    - Link to original dataset: https://zenodo.org/records/3464194
+
+19. **MACS (`MACS.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: https://zenodo.org/records/5114771
+
+20. **Europarl (`Europarl.json`)**  
+    - Domain: Speech  
+    - Link to original dataset: https://www.statmt.org/europarl/  
+    - Additional Note: Combine each audio in the list in the exact order for the corresponding audio.
+
+21. **VoxPopuli (`VoxPopuli.json`)**  
+    - Domain: Speech  
+    - Link to original dataset: https://github.com/facebookresearch/voxpopuli  
+    - Additional Note: Combine each audio in the list in the exact order for the corresponding audio.
+
+22. **Music4ALL (`Music4ALL.json`)**  
+    - Domain: Music  
+    - Link to original dataset: https://github.com/amaai-lab/Music4All  
+    - Additional Note: Please email the corresponding authors with approved license for access to this JSON.
+
+23. **MultiDialog (`MultiDialog.json`)**  
+    - Domain: Speech  
+    - Link to original dataset: https://huggingface.co/datasets/IVLLab/MultiDialog  
+    - Additional Note: The entire original dialogues are treated as the corresponding audios.
+
+24. **Medley-Pitch-DB (`Medley-Pitch-DB.json`)**  
+    - Domain: Music  
+    - Link to original dataset: https://zenodo.org/records/3464194
+
+25. **LibriSpeech (`LibriSpeech.json`)**  
+    - Domain: Speech  
+    - Link to original dataset: https://www.openslr.org/12/  
+    - Additional Note: Combine each audio in the list in the exact order for the corresponding audio.
+
+26. **IEMOCAP (`IEMOCAP.json`)**  
+    - Domain: Speech  
+    - Link to original dataset: https://sail.usc.edu/iemocap/  
+    - Additional Note: The entire non-segmented original wav files are treated as the corresponding audios.
+
+27. **FSD50k (`FSD50k.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: https://zenodo.org/records/4060432
+
+28. **FMA (`FMA.json`)**  
+    - Domain: Music  
+    - Link to original dataset: https://github.com/mdeff/fma
+
+29. **DailyTalk (`DailyTalk.json`)**  
+    - Domain: Speech  
+    - Link to original dataset: https://github.com/keonlee9420/DailyTalk  
+    - Additional Note: The entire non-segmented original wav files are treated as the corresponding audios.
+
+30. **VGGSound (`VGG.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: https://github.com/amirabd/vggsound
+
+31. **SONNISS (`SONNISS.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: https://sonniss.com/
+
+32. **MagnaTagATune (`MagnaTagATune.json`)**  
+    - Domain: Music  
+    - Link to original dataset: http://mirg.city.ac.uk/codeapps/the-magnatagatune-dataset
+
+33. **GTZAN (`GTZAN.json`)**  
+    - Domain: Music  
+    - Link to original dataset: https://github.com/chittalpatel/Music-Genre-Classification-GTZAN
+
+34. **WavCaps (`WavCaps.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: https://github.com/XinhaoMei/WavCaps
+
+35. **MusicBench (`MusicBench.json`)**  
+    - Domain: Music  
+    - Link to original dataset: https://huggingface.co/datasets/amaai-lab/MusicBench
+
+36. **Chime-Home (`Chime-Home.json`)**
+    - Domain: Sound  
+    - Link to original dataset: https://archive.org/details/chime-home
+
+37. **Clotho-AQA (`Clotho-AQA.json`)**
+    - Domain: Sound  
+    - Link to original dataset: https://zenodo.org/records/6473207
+
+38. **NonSpeech7K (`NonSpeech7K.json`)**
+    - Domain: Sound  
+    - Link to original dataset: https://zenodo.org/records/6967442
+
+39. **SoundBible (`SoundBible.json`)**  
+    - Domain: Sound  
+    - Link to original dataset: http://soundbible.com
+
+40. **AF-Think-Time (`afthink-time/YouTube.json`)**  
+    - Domain: Speech, Sounds and Music  
+    - The audios need to downloaded from YouTube (using the corresponding YouTube IDs in "id" key).
+
+By releasing AF-Think, researchers can train models on a broad spectrum of audio reasoning tasks. **Please note that we only provide the text QA annotations. Due to licensing constraints, we do not host the original audio files. Users are responsible for retrieving the corresponding audio clips from their original sources (e.g., YouTube8M, Music4All) using the wav file name from the "sound" tag in the JSONs and dowloading the dataset from the URLs mentioned.**
+
+## Sample Usage
+
+You can load the dataset using the Hugging Face `datasets` library:
+
+```python
+from datasets import load_dataset
+
+# Load the 'afthink' configuration of the AF-Think dataset
+# This will load all specified data files under the 'afthink' config as separate splits.
+dataset = load_dataset("nvidia/AF-Think", "afthink")
+
+# Access a specific split by its name, for example 'urbansound8k':
+print(dataset)
+print(dataset["urbansound8k"][0])
+
+# Note: The dataset provides JSON annotations. The actual audio files need to be downloaded
+# separately from their original sources as described in the "Dataset Description" section.
+```
+
+## Dataset Owner(s)
+NVIDIA Corporation
+
+## Dataset Creation Date
+2025/07/10
+
+## License / Terms of Use
+The use of AF-Think is governed by the [NVIDIA OneWay Noncommercial License](licenses/NVIDIA-OneWay-Noncommercial-License_22Mar2022-research.docx).
+Synthetic data generation may be subject to OpenAI’s [Terms of Use](https://openai.com/policies/terms-of-use) and [Qwen Research License](https://huggingface.co/Qwen/Qwen2.5-7B/blob/main/LICENSE). Additionally, audios may be governed by its own dataset license, which users should review before downloading or using the audio content.
+
+## Intended Usage
+AF-Think is intended to support:
+- Training and fine-tuning (large) audio-language models for reasoning over audio and enabling them with thinking abilities.
+
+## Dataset Characterization
+AF-Think examples are sampled from both AudioSkills-XL and LongAudio-XL to cover diverse audio lengths and reasoning skills. There is no seperate characterization involved. Each example is a pair of a short audio clip (≤30 s) and a corresponding QA item. Audio encompasses environmental sounds, speech (primarily English), and music. Audios are sourced from open-source datasets (see Table 7 in paper). Text QA is generated using a variety of methods mentioned in the paper. Metadata from the original datasets (if available) is used to for QA generation.
+
+## Data Curation Method
+  - Audio is drawn from several open-source datasets. Some audios are synthetically generated.
+  - Available metadata (e.g., captions, transcripts, etc.) from respective datasets is curated. Additional meta-data (if required) is generated (see paper for details).
+  - LLMs are used to generate QA pairs from the meta-data using expert-designed reasoning prompts.
+  - Dataset curation had human-in-the-loop, where prompts and data sources were iteratively refined based on model outputs.
+
+
+##  Data Collection Method
+Hybrid: Human, Synthetic and Automated
+
+##  Labeling Method
+Synthetic
+
+## Dataset Format
+- **Modality**: Audio (WAV/MP3/FLAC) + Text (JSON)
+- **JSON Schema Example**:
+```json
+[
+  {
+    "id": "Arbitary ID",
+    "sound": "Name of the wav file.",
+    "conversations": [
+      {
+        "from": "human",
+        "value": "<sound>
+The Question."
+      },
+      {
+        "from": "gpt",
+        "value": "The Answer."
+      }
+    ]
+  },
+]
+```
+
+**Note:** While the `duration` field is accurate in most cases, it may be incorrect in some files and should be treated as a placeholder. If your code relies on audio durations, we recommend recalculating them. Please also note that all QA pairs are intended to correspond to the entire audio clip, not just a segment.
+
+## Reference(s):
+- Audio Flamingo Next
+```
+@misc{ghoshaudioflamingonext,
+      title={Audio Flamingo Next: Next-Generation Open Audio-Language Models for Speech, Sound, and Music}, 
+      author={Sreyan Ghosh and Arushi Goel and Kaousheik Jayakumar and Lasha Koroshinadze and Nishit Anand and Zhifeng Kong and Siddharth Gururani and Sang-gil Lee and Jaehyeon Kim and Aya Aljafari and Chao-Han Huck Yang and Sungwon Kim and Ramani Duraiswami and Dinesh Manocha and Mohammad Shoeybi, Bryan Catanzaro and Ming-Yu Liu and Wei Ping},
+      year={2026},
+      eprint={},
+      archivePrefix={arXiv},
+      primaryClass={cs.SD},
+      url={}, 
+}
+```
+- Audio Flamingo 3
+```
+@misc{goel2025audioflamingo3advancing,
+      title={Audio Flamingo 3: Advancing Audio Intelligence with Fully Open Large Audio Language Models},
+      author={Arushi Goel and Sreyan Ghosh and Jaehyeon Kim and Sonal Kumar and Zhifeng Kong and Sang-gil Lee and Chao-Han Huck Yang and Ramani Duraiswami and Dinesh Manocha and Rafael Valle and Bryan Catanzaro},
+      year={2025},
+      eprint={2507.08128},
+      archivePrefix={arXiv},
+      primaryClass={cs.SD},
+      url={https://arxiv.org/abs/2507.08128},
+}
+```
+- Audio Flamingo
+```
+@inproceedings{kong2024audio,
+  title={Audio Flamingo: A Novel Audio Language Model with Few-Shot Learning and Dialogue Abilities},
+  author={Kong, Zhifeng and Goel, Arushi and Badlani, Rohan and Ping, Wei and Valle, Rafael and Catanzaro, Bryan},
+  booktitle={International Conference on Machine Learning},
+  pages={25125--25148},
+  year={2024},
+  organization={PMLR}
+}
+```
+- Audio Flamingo 2
+```
+@article{ghosh2025audio,
+  title={Audio Flamingo 2: An Audio-Language Model with Long-Audio Understanding and Expert Reasoning Abilities},
+  author={Ghosh, Sreyan and Kong, Zhifeng and Kumar, Sonal and Sakshi, S and Kim, Jaehyeon and Ping, Wei and Valle, Rafael and Manocha, Dinesh and Catanzaro, Bryan},
+  journal={arXiv preprint arXiv:2503.03983},
+  year={2025}
+}
+```
+## Ethical Considerations:
+NVIDIA believes Trustworthy AI is a shared responsibility and we have established policies and practices to enable development for a wide array of AI applications. When downloaded or used in accordance with our terms of service, developers should work with their internal model team to ensure this model meets requirements for the relevant industry and use case and addresses unforeseen product misuse.
+
+Please report security vulnerabilities or NVIDIA AI Concerns [here](https://www.nvidia.com/en-us/support/submit-security-vulnerability/).

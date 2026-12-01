@@ -1,0 +1,44 @@
+# Route ID|combination (single / AND / OR)|registered chain(s) / do not infer the Cartesian product of branches|binding at each typed state, semicolon-delimited; 'llm' also indicates the actual backend when useful
+whisper|single|start wh-aed asr|asr=Whisper large-v3 encoder
+af-whisper|single|start wh-aed asr describe|asr=Whisper large-v3 encoder
+af3|single|start wh-aed asr describe llm af3-product|asr=Whisper large-v3 encoder;llm=AF-Whisper＋Qwen2.5-7B
+af3-chat|single|start wh-aed asr describe llm af3-product afchat-product|asr=Whisper large-v3 encoder;llm=AF-Whisper＋Qwen2.5-7B
+ours|single|start fire-aed asr ours-connect llm ours-product|asr=FireRedASR2-AED encoder;llm=自研接入的 LLM；型号、更新范围未提供
+q2|single|start wh-aed asr direct llm qa-product|asr=Whisper large-v3 encoder;llm=Qwen-7B 系
+llama|single|start wh-aed asr direct llm talk-product|asr=Whisper large-v3 encoder;llm=Llama-3.1-8B-Instruct
+q1|single|start wh-aed asr direct llm qa-product|asr=Whisper large-v2 encoder;llm=Qwen-7B
+sal|AND|start wh-aed asr dual llm qa-product;start ssl continuous dual llm qa-product|asr=Whisper large-v2 encoder;continuous=BEATs（fine-tuned 声音塔）;llm=Vicuna-13B
+wavllm|AND|start wh-aed asr dual llm qa-product;start ssl continuous dual llm qa-product|asr=Whisper large-v2 encoder;continuous=WavLM-Base;llm=Llama-2-Chat-7B
+seed|single|start ssl continuous direct llm asr-product|continuous=LUISE，CN 版本;llm=固定语言模型，训练塔和连接器
+seedml|single|start ssl continuous direct llm asr-product|continuous=LUISE，ML 版本;llm=固定语言模型，训练塔和连接器
+rw|single|start other-asr asr direct llm asr-product|asr=经联合 CTC＋AED 训练的 406M Conformer;llm=Qwen2（多个规模）
+firered|OR|start fire-aed asr direct llm asr-product;start fire-aed asr stamp|asr=FireRedASR2-AED encoder;llm=Qwen2-7B-Instruct（仅 LLM 版）
+firered-llm|single|start fire-aed asr direct llm asr-product|asr=FireRedASR2-AED encoder;llm=官方 Qwen2-7B-Instruct 转写方案
+firered-time|single|start fire-aed asr stamp|asr=FireRedASR2-AED encoder
+wav2-base|single|start ssl continuous asr-ft asr|continuous=wav2vec 2.0 BASE（SSL）;asr=wav2vec 2.0 BASE 经转写 CTC 微调的塔
+wav2-large|single|start ssl continuous|continuous=wav2vec 2.0 LARGE；LS、LV 两种 SSL 实验
+slam|single|start ssl continuous asr-ft asr direct llm asr-product|continuous=HuBERT XL（60k h SSL）;asr=HuBERT XL（LS-960 ASR FT）;llm=Vicuna-7B-v1.5，两端冻结
+jphu|OR|start ssl continuous direct llm asr-product;start ssl continuous asr-ft asr direct llm asr-product|continuous=japanese-hubert-base;asr=日语 HuBERT-CTC（仅先做 CTC 的实验分支）;llm=日语 GPT-NeoX-3.6B
+sv-wav|single|start ssl continuous direct llm qa-product|continuous=WavLM Large;llm=Flan-T5-XL
+sv-rq|single|start ssl continuous direct llm qa-product|continuous=SpeechVerse 内部 BEST-RQ;llm=Flan-T5-XL
+usm|single|start ssl continuous asr-ft asr|continuous=USM-2B / BEST-RQ（可选 MOST）;asr=ASR 适配后的 USM（如 CTC / LAS）
+gem-small|single|start existing continuous direct llm qa-product|continuous=Gemma E2B / E4B 的 305M USM 系 encoder；不推定同一 USM-2B 权重;llm=Gemma E2B / E4B
+granite|single|start other-asr asr direct llm asr-product|asr=Granite 首发 10 层字符 CTC 塔;llm=Granite-3.3 Instruct＋Q/V LoRA
+freeze|single|start other-asr asr direct llm talk-product|asr=Freeze-Omni 的 CTC encoder;llm=固定 Qwen2-7B-Instruct
+owsm|single|start other-asr asr|asr=OWSM v3.1 medium 的 E-Branchformer
+qwen-omni|single|start other-asr asr direct llm qa-product|asr=Qwen3-Omni AuT（ASR＋声音理解共同监督）;llm=Qwen3-Omni Thinker
+qwen-asr|single|start other-asr asr direct llm asr-product|asr=Qwen3-ASR 对应的 300M / 180M AuT;llm=相应小尺寸音文主干
+qwen30|single|start ssl continuous asr-ft asr direct llm asr-product|continuous=Qwen3 层初始化后做 BEST-RQ 的声学塔;asr=再经监督 AED 的 SenseVoice 系 encoder;llm=Audio LLM 的 MoE 解码器
+step|single|start existing continuous direct llm talk-product|continuous=Step-Audio 2 的多任务监督塔（ASR、属性、事件）;llm=Step-Audio 2 语言主干
+af2|single|start contrast continuous direct llm qa-product|continuous=AF-CLAP 的 HTS-AT；不是 AF-Whisper;llm=AF2 的 3B 语言主干（冻结）
+music|single|start ssl continuous direct llm qa-product|continuous=MERT 音乐表征;llm=Llama-2-7B（固定主权重）
+sgpt|single|start ssl continuous units unit-use llm talk-product|continuous=mHuBERT;units=mHuBERT＋k-means，去相邻重复;llm=LLaMA-13B
+moshi|single|start codec units unit-use llm talk-product|units=Mimi 多码本（流式）;llm=Helium 初始化的时间主干＋深度 Transformer
+mel|single|start shallow-fit shallow-state native bare-product|shallow-state=浅卷积 Mel＋Phi-4-MM LoRA，无深塔
+msp|single|start shallow-fit shallow-state native bare-product|shallow-state=MSP 浅 Mel 前端，元数据监督
+dota|single|start shallow-fit shallow-state native bare-product|shallow-state=DOTA 帧堆叠＋线性投影，从零训练识别器
+rich|single|start shallow-fit shallow-state native bare-product|shallow-state=固定 dMel 强度量化，RichASR
+ntt|single|start shallow-fit shallow-state native bare-product|shallow-state=NTT 4× 卷积＋共享 Conformer，主干内专家
+gem12|single|start shallow-fit shallow-state native bare-product|shallow-state=Gemma 4 12B Unified，40 ms 原波形块直投
+ink|single|start shallow-fit shallow-state native bare-product|shallow-state=Inkling-Small 正式版，固定 dMel 嵌入
+card|AND|start shallow-fit shallow-state distil native bare-product;start contrast continuous distil native bare-product|shallow-state=CARD 学生浅投影;continuous=冻结的 CLAP 教师，仅产学习目标；不在部署图中

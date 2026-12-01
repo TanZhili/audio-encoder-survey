@@ -1,0 +1,29 @@
+{
+  "poster_px": [
+    2478,
+    2079
+  ],
+  "1440": {
+    "secondary_graph_opened": true,
+    "legal_paths_checked": 43,
+    "geometry_checked_all_units": true,
+    "details_and_jumps": true
+  },
+  "390": {
+    "secondary_graph_opened": true,
+    "legal_paths_checked": 8,
+    "geometry_checked_all_units": true,
+    "details_and_jumps": true
+  },
+  "nodes": 30,
+  "edges": 43,
+  "public_routes": 42,
+  "private_routes": 1,
+  "groups": 27,
+  "full_report_groups": 39,
+  "network_requests": [],
+  "errors": [],
+  "html_sha256": "f10e19314facb6a1389d8a3890fd096bed1d9a2e74a4b5337c32f4488f735842",
+  "png_sha256": "7199984770285f5a069d39a65a7e85b32c73cb56d6567400c27a89d3aa0490e3",
+  "svg_sha256": "06d29a3180dd29f8ec3bb227f4a726c653895ba413fd483307a4beb08555f291"
+}

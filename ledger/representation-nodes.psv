@@ -1,0 +1,31 @@
+# id|col|row|kind|badge|title|form / input|representation properties|examples|resource ids|source refs
+wave|0|0|input|输入|波形 / raw audio|16 kHz or 24 kHz sample sequence|相位与细粒度声学信息仍在；序列长，需切窗或卷积|Whisper、wav2vec、Mimi、Gemma 12B|nd|wh3_card wav2vec mimi gemtrv
+logmel|0|1|input|固定前端|log-Mel / FBank|80 或 128 bins；10 ms hop|时频能量；固定归一化；丢失部分相位但保留频谱结构|Whisper、FireRed、Granite、Mel-LLM、NTT|nd|whisper fire2 granite melv ntt
+raw-window|0|2|input|低级窗口|原波形 window|40 ms / 640 samples 或滑动 raw chunk|没有预先语义压缩；由主干早层学习声学变换|Gemma 4 12B|nd|gemtrv probev
+ dmel|0|3|input|量化声学|dMel|80 通道；强度分桶；50 ms token|离散化频谱能量；保留较低层音色/韵律线索|Inkling-Small、RichASR|nd|inkprocessor dmelv
+segment|0|4|输入窗口|窗口化|10 s / 30 s audio segments|把长音频切成可训练窗口；便于批处理和对比/描述|AF-CLAP、AF-Whisper、AudioSkills|nd|af2final af3final
+ssl-train|1|0|train|SSL|masked / contrastive SSL|无逐字转写；预测簇码、随机量化码或上下文对比|学习音频不变性；层深通常从局部声学逐步到音素/词|wav2vec 2.0、HuBERT、WavLM、LUISE、MERT|w2base hubert-dev wavlmdev nd|wav2vec hubert wavlm seed mert
+asr-train|1|1|train|ASR 监督|AED / CTC / joint CTC+AED|音频—转写；可有翻译、时间戳和任务 token|为文本对齐，强化音素/词/语言语义；可能压缩非语言线索|Whisper、FireRed、Granite、OWSM、AuT|nd owsmm|whisper fire2 granite rwthpdf qwen q3asr owsm
+contrast-train|1|2|train|音文对比|audio-caption pairs|正例/难负例；描述、标签、音乐属性|把声音与文字语义对齐；事件/音乐能力强，不保证逐词时序|CLAP、AF-CLAP|afclap8|af2final clap
+codec-train|1|3|train|重建 / 蒸馏|waveform + semantic teacher|重建、判别器特征、WavLM 语义蒸馏|可重建的多码本；同时保留音色、韵律、语义|Mimi|nd|moshi mimi
+multi-train|1|4|train|多任务监督|ASR + speaker + event + attributes|转写、年龄/性别、事件、说话人、翻译等|折中语言内容和副语言/非语音属性|USM、Step-Audio 2、SpeechVerse|usmtpu step21 sv-cluster|usm step2 speechverse
+free-train|1|5|train|直接主干训练|low-level acoustic → LLM|以文本目标、指令或属性目标训练；无独立深塔|LLM 早层隐式学习声学 encoder；需要大量/强先验|Mel-LLM、Gemma 12B、Inkling、DOTA|mel16 gem12 inksys|melv gemtrv inkprocessor dota_v
+ssl-repr|2|0|representation|SSL 表征|连续 contextual representation|连续帧序列；层深可读出不同信息|局部声学 → 音素 → 词，未必已是 ASR encoder|HuBERT、WavLM、LUISE、MERT|nd|pasad hubert wavlm seed mert
+asr-repr|2|1|representation|ASR 表征|转写导向连续表征|与 transcript / AED / CTC 目标绑定|逐帧声学信息与音素/词信息更强；可能弱化情绪/说话人|Whisper、FireRed、AuT、Granite|nd|wh3_card fire2 qwen q3asr granite
+sound-repr|2|2|representation|声音 / 音乐表征|audio semantic representation|事件、场景、音乐属性、caption|声音/音乐语义和音文对齐强；不保证 ASR 对齐|AF-CLAP、MERT、BEATs|afclap8 mert64 beatsdev|af2final mert salmonn
+unit-repr|2|3|representation|离散表征|semantic unit / codec codes|mHuBERT+k-means 或 RVQ 多码本|压缩接口；语义 unit 与可重建 codec 的信息特性不同|SpeechGPT、Mimi、Moshi|nd moshih|speechgpt moshi mimi
+shallow-repr|2|4|representation|低级直接表征|Mel / dMel / raw token windows|浅卷积、线性投影或固定分桶|保留低层声学线索；主干承担声学建模和跨模态融合|Mel-LLM、Gemma、Inkling、DOTA、CARD|mel16 gem12 inksys dota rich card2|melv gemtrv inkprocessor dota_v cardv
+multi-repr|2|5|representation|多任务声学表征|ASR + paralinguistic representation|语音、说话人、事件、属性同时预测|不只保留文字内容；适合副语言和说话人任务|USM、SpeechVerse、MSP|usmtpu sv-cluster msp16|usm speechverse mspv
+asr-adapt|3|0|middle|SSL → ASR|转写 fine-tune / CTC head|在 SSL 表征上加转写监督；可冻结或全调|把通用 SSL representation 推到 ASR encoder 状态|HuBERT XL→SLAM、wav2vec→CTC、Qwen-Audio-3.0|g8or24 slam-run|slam wav2vec newq
+asr-encoder|3|1|milestone|A · ASR encoder|可复用 ASR encoder|W: Whisper large-v3；F: FireRedASR2-AED；也可来自 CTC/AED/SSL FT|同一能力类型，不合并 checkpoint；已能支持转写|Whisper、FireRed、Schmitt、Granite、SLAM|af512 nd|wh3_card fire2 rwthpdf granite slam
+caption-aed|3|2|branch|二次描述 AED|ASR encoder + temporary text decoder|音频描述目标：语音、环境声、音乐|从词级 ASR representation 扩展到 sound/music-aware continuous representation|AF-Whisper|af512|af3final
+llm-bridge|3|3|bridge|适配器 / LLM 联训|continuous repr → P → L|adapter、MLP、Q-Former、gated XATTN；E/P/L 冻结范围不同|把表示映射到 LLM 空间；损失可能只训 transcript，也可能扩展理解|FireRed-LLM、Seed、SLAM、Granite、Qwen-Audio|nd gran32 slam-run|fire2 seed slam granite qwen2 q3asr
+self-branch|3|4|private|F · 自研扩能|FireRed ASR encoder + LLM|用户指定后段；非 ASR 监督|候选：声音事件、描述、语气/情绪；内部任务/数据/资源未提供|自研方案（待填）|nd|fire2
+multi-bridge|3|5|bridge|双塔 / AND|semantic speech + acoustic sound|两根输入同时进入 adapter/LLM|语义文字与非语音/副语言线索互补；不是串行训练|SALMONN、WavLLM|nd wavllm32|salmonn wavllm
+unit-bridge|3|6|bridge|unit → LLM|discrete units → token model|把聚类 unit 或 codec codes 接入词表/序列模型|文本序列建模方便；码本与声学重建特性绑定|SpeechGPT、Moshi|gpt96 moshih|speechgpt moshi
+encoder-free|3|7|architecture|Encoder-free|low-level repr → shared LLM|没有独立深层 acoustic encoder；可保留浅卷积/线性投影|早期 Transformer 层隐式学习声学表示；更易早融合但需重学表示|Mel-LLM、Gemma 12B、Inkling、DOTA、CARD|mel16 gem12 inksys dota card2|melv gemtrv inkprocessor dota_v cardv
+llm|4|0|llm|语言主干训练|audio-conditioned language loss|CE、LoRA、full joint、frozen LLM 等|在各自表示之上学习语言、推理、指令和多模态融合|Qwen、Llama、Vicuna、Granite|af128 nd gran32 llama65|af3final fire2 qwen2 qwen q3asr granite llamaomni
+asr-output|5|0|output|ASR / translation|text output|CER/WER、BLEU、时间戳|转写、翻译和对齐的最终用途|Whisper、FireRed、SLAM、Qwen3-ASR|nd qrl|wh3_card fire2 slam q3asr newq
+understanding|5|1|output|声音 / 音乐理解|audio QA / caption / classification|事件、场景、音乐、情绪、说话人、问答|需要超越词级转写的 sound/music/paralinguistic supervision|AF2、AF3、SALMONN、MERT、Mel-LLM|af2a af2b af2c af128 nd|af2final af3final salmonn murepo melv
+speech-dialogue|5|2|output|语音对话 / 生成|speech-to-speech / voice chat|对话文本、audio units、TTS / codec codes|输出 codec 与输入 encoder 分开计；全双工还要建模重叠和停顿|LLaMA-Omni、Freeze-Omni、Moshi、Step-Audio|llama65 fr8 moshih step21|llamaomni freeze moshi step2
+free-output|5|3|output|无独立深塔部署|shared backbone owns acoustic modeling|部署只保留浅前端和主干；教师/训练塔可被丢弃|架构简单，但声学适配和语义对齐都由主干承担|Gemma 12B、Inkling、Mel-LLM、CARD|gem12 inksys mel16 card2|gemtrv inkr melv cardv

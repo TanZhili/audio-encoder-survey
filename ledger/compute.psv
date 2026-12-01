@@ -1,0 +1,53 @@
+# id|stage label|source accelerator / scope|nominal source FP16 TF/s key|count|wall h|reported total card-h|bound/status|time and scope note|source
+nd|未披露|未披露|-|-|-|-|none|未查到该阶段卡数与墙钟；步数/轮次不能代替时间。|-
+w2base|wav2vec 2.0 BASE / LS|V100|V100|64|38.4|-|approx|1.6 天；未指定封装，换算情景假定 SXM2。|wav2vec@4
+w2ls|wav2vec 2.0 LARGE / LS|V100|V100|128|55.2|-|approx|2.3 天；封装同上。|wav2vec@4
+w2lv|wav2vec 2.0 LARGE / LV|V100|V100|128|124.8|-|approx|5.2 天；不含 CTC 微调。|wav2vec@4
+g8or24|wav2vec 2.0 / CTC|GPU：BASE 8，LARGE 24|-|-|-|-|none|下游阶段未单列型号、墙钟。|wav2vec@5
+hubert-dev|HuBERT / SSL|GPU：BASE 32 / L 128 / XL 256|-|-|-|-|none|型号未在所引训练段列出；BASE 约 9.5 h / 100k 步，若恒速共约 61.75 h，不含聚类，非报告的完整墙钟。|hubert@4
+wavlmdev|WavLM / SSL|V100：BASE 32，Large 64|-|-|-|-|none|表 VII 未单列每档墙钟。按同一峰值假设可在计算器代入；不推算 Base+ 卡时。|wavlm
+jp-run|日语 HuBERT + GPT / 联训|A100 80GB|A100|4|56|-|approx|原文约 56 h / 单个 run，不摊给预训练。|integrate@5
+slam-run|SLAM-ASR / 只训桥|GPU，型号未指明|-|4|4|-|approx|论文概述 4 h；可算原卡时，因卡型未知不折算。|slam@2
+sv-cluster|SpeechVerse / 对齐、指令|8×A100 40GB 的机器/集群表述|-|-|-|-|none|作者报告「cluster of machines with 8 A100 GPUs」；没有清楚给出机器总数与每段实际卡数、墙钟。|speechverse@18
+rwdev|CTC+AED → Qwen2 / 1 epoch 消融|训练卡数/型号未列|-|-|-|-|none|表 IX：拼帧因子 1/2/20 为 32.1/29.7/28.1 h；CTC 压缩为 29.2–29.8 h。不是表 VII 完整训练的总日数。|rwth#S4.T9
+fr8|Freeze-Omni / 实验配置|8 GPU（型号未披露）|-|8|-|-|none|仅给全套实验设备，无逐段时长。|freeze@7
+af512|AF-Whisper / 临时描述 AED（正式版）|A100 80GB|A100|512|-|-|none|NeurIPS 附 A.1 明示 512；arXiv 旧稿此处写 128。无墙钟，按正式版折并行度。|af3final@26 af3@19
+af128|AF3 / 五个 LLM 训练阶段|A100 80GB|A100|128|-|-|none|正文 §6 与表 12 报告 128；没有独立墙钟。128 是并行度，五阶段不求和。|af3final@7 af3final@41 af3@34
+owsmb|OWSM v3.1 base|A100 40GB|A100|16|-|2300|authors_est|作者估计 GPU h，墙钟仅由卡时/卡数反推。|owsm@2
+owsms|OWSM v3.1 small|A100 40GB|A100|16|-|3200|authors_est|180k h 常规版，非 low-restriction 版。|owsm@2
+owsmm|OWSM v3.1 medium|A100 40GB|A100|64|-|24600|authors_est|稳定集群假设，见表 1。|owsm@2
+gran32|Granite / Q-Former + LoRA|H100（换算假定 SXM）|H100|32|-|-|none|660k 更新，未给墙钟。|granite@3
+qrl|Qwen-Audio-3.0-ASR / 仅 RL|A100|A100|32|24|-|upper|原文为 within one day；用 ≤24 h 作上限；rollout 与优化各占一半，峰值比对 RL 尤其粗糙。|newq@8
+afclap8|AF-CLAP / 对比预训练|A100 80GB|A100|8|-|-|none|12 epoch；无墙钟。|af2@15
+af2a|AF2-3B / S1|A100 80GB|A100|128|96|-|approx|约 4 天，仅该 run。|af2@21
+af2b|AF2-3B / S2|A100 80GB|A100|128|120|-|approx|约 5 天，仅该 run。|af2@21
+af2c|AF2-3B / S3|A100 80GB|A100|128|12|-|approx|约 12 小时，不含 AF-CLAP 和语言底座。|af2@21
+beatsdev|BEATs / AS-2M|GPU（型号不明）|-|16|-|-|none|表 4 把 tokenizer、模型 SSL 和各下游分开；没有墙钟。|beats@16
+wavllm32|WavLLM / 两段课程|V100|V100|32|-|-|none|400k 与 150k 步；墙钟未知。|wavllm@20
+mert64|MERT / 音乐 SSL|A100 40GB|A100|64|-|-|none|FP16；未给本配置完整训练墙钟。|mert@6
+mu1|MU-LLaMA 7B / 作者仓库训练说明|V100 SXM2 32GB|V100|1|48|-|approx|约 2 天；该数字出现在 finetuning 说明，不能分配给 150 epoch 预训练或造 MERT。制标另计。|murepo
+usmtpu|USM / 大模型训练|TPU，芯片数未披露|-|-|-|-|none|不使用服务吞吐表反推训练。|usm@10
+llama65|LLaMA-Omni / 输入+输出两段合计|L40 48GB|L40|4|65|-|approx|约 65 h；没有每段墙钟，不给重复合计。|llamaomni@6
+step21|Step-Audio 2 / 联合预训练总段|卡数/型号未列|-|-|504|-|approx|21 天，暂不能算卡时。非造塔或 SFT 的用时。|step2@7
+gpt96|SpeechGPT / S1、S2 各自|A100|A100|96|-|-|none|分别报告 900、2,100 步。|speechgpt@6
+gpt8|SpeechGPT / S3|A100|A100|8|-|-|none|4,200 步。|speechgpt@6
+moshih|Moshi / 语言模型各阶段|H100；数量未报|-|-|-|-|none|表 1 是步数，未给逐段支付卡时。|moshi@20
+mel16|Mel-LLM / 公共训练配方|H100（假定 SXM）|H100|16|-|-|none|3 遍；论文给相对速度，不是墙钟。|melv
+msp16|MSP / 元数据预训练|H200（作者实用；未列封装）|H200|16|-|-|none|真实 H200 张数；折到 910B2 的情景才假定 H200 SXM。|mspv
+dota12|DOTA-634M / 12 帧堆叠|A100 40GiB|A100|8|85|-|approx|双向音频前缀，论文 §2.4。|dota_v
+dota8|DOTA-634M / 8 帧堆叠|A100 40GiB|A100|8|120|-|approx|独立对照，不叠加 12 帧 run。|dota_v
+rich8|RichASR / 训练上界|A100 或 H100 80GB|-|8|24|-|strictupper|原文少于 1 天，未给每个型号所用的卡，不单点折算。|dmelv
+card2|CARD / 两阶段实验环境|RTX A6000 48GB|-|2|-|-|none|每段 epoch 已报，墙钟未报；不以推理速度折算。|cardv
+gem12|Gemma 4 12B / 整机预训练|TPUv4 芯片|-|12288|-|-|none|非音频分摊。|gemtrv
+inksys|Inkling-Small / 整机|GB300 NVL72 系统|-|-|-|-|none|系统规格不等于作业 GPU 总数。|inkr
+qvae32|Qwen-Audio-VAE / 独立重建训练|A100 80GB|A100|32|-|-|none|表 12：2.4M 步，每卡 2 个 6 s 裁片；未报墙钟。另表的 L20 是下游音频生成对照，不是 VAE 造塔。|qvae@14
+afn128|AF-Next / 整机课程|H100（折算假定 SXM）|H100|128|-|-|none|预训、中训、后训、CoT 用同一并行度；未报逐段墙钟，不包括 AF-Whisper 单独扩训。|afnext@8 afnext@18
+dash8|Dasheng / Base、0.6B 的 MAE 配置|A100|A100|8|-|-|none|共享训练设置。约 4 天明确只给 1.2B，不外推给其他型号。|dasheng@3
+dash12|Dasheng / 仅 1.2B MAE 参照|A100|A100|8|96|-|approx|作者报约 4 天，仅 1.2B 版本；不能转记给 Base、0.6B 或 Spatial-Dasheng。|dasheng@3
+midalign|MiDashengLM / ACAVCaps 对齐|GPU，型号未指明|-|8|24|-|approx|约 1 天；只算原单声道模型的音文对齐。型号未报，不折算。|midalm@8
+midtotal|MiDashengLM / 原版完整流程|GPU，型号未指明|-|80|240|-|approx|作者报约 19,200 GPU h（80 卡 × 10 天），对齐已在流程内，不再相加；不含新空间版的开销。|midalm@8
+aura4|AURA / 空间 QA 课程|GPU，型号未报|-|4|-|-|none|附 A 报 4 GPU；分段有样本数和步数，型号与墙钟未列。此数不是 X-Codec 预训练成本。|aura@25 aura@26
+spirit64|SPIRIT LM / 交错持续预训练|A100|A100|64|336|-|approx|附 A 报 64×A100、200k 步、约 2 周（按 336 h 计，约 21,504 卡时）；未区分 40G/80G 封装，不含上游 HuBERT、F0/Style 提取器与 HiFi-GAN。|spirit@19
+legotpu|LegoSLM / USM-CTC 与 Gemma 适配|TPU Pod（芯片数未披露）|-|-|-|-|none|附 A.2 报在 TPU pods 上训练与评测，未列芯片张数与墙钟。|lego@11
+csa800|低资源与混说 LLM-ASR 实验|A800 80GB|A100|2|-|-|none|10 epoch、未报墙钟；A800 与 A100 Tensor FP16 峰值相同（仅互连带宽不同），仅作等算力容量参考。Whisper-LoRA 对照另用 4×RTX 3090。|codeswitch@3
+mms8|MMS-LLaMA / 音视早融合与动态 Q-Former|RTX 3090 24GB|-|8|-|-|none|§4.2.3 报 8×RTX 3090、30,000 步；未报墙钟，消费级卡不套数据中心卡峰值折算。|mmsllama#S4.SS2.SSS3

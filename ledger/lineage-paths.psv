@@ -1,0 +1,43 @@
+# ID | name displayed in model selector | existing group(s) | actual lineage (semicolon denotes another branch/input, deduplicated shared vertices)
+whisper|Whisper large-v3（只看上游）|wh af3|audio w3
+af-whisper|AF-Whisper（止于二次 AED）|af3|audio w3 afw
+af3|Audio Flamingo 3（到 S3.5）|af3|audio w3 afw af3base
+af3-chat|AF3-Chat（含可选 S4）|af3|audio w3 afw af3base afchat
+q2|Qwen2-Audio / Instruct（直接接 v3）|q12|audio w3 q2audio q2post
+llama|LLaMA-Omni|llama|audio w3 llamain llamaout
+q1|Qwen-Audio / Chat（初代，v2）|q12 wh|audio whv2 q1audio
+sal|SALMONN（两塔合流）|salmonn wh|audio whv2 salmonn;audio beats salmonn
+wavllm|WavLLM（两塔合流）|wavllm roots wh|audio whv2 wavllm;audio wavlm-base wavllm
+seed|Seed-ASR CN|seed|audio luise seed-llm seed-ctx
+seedml|Seed-ASR ML|seed|audio luise-ml seed-ml
+rw|共享 CTC＋AED → Qwen2（Schmitt 等）|rw|audio hybrid rw-llm
+firered|FireRedASR2 两条支路|fire|audio fr-aed fr-llm;audio fr-aed fr-ts
+firered-llm|FireRedASR2-LLM（不经过对齐头）|fire|audio fr-aed fr-llm
+firered-time|FireRedASR2-AED 时间戳|fire|audio fr-aed fr-ts
+wav2-base|wav2vec 2.0 BASE → CTC|roots|audio w2b w2bl
+wav2-large|wav2vec 2.0 LARGE（两组 SSL 作业）|roots|audio w2l
+slam|HuBERT XL → SLAM-ASR|slam roots|audio hux slctc slam-llm
+jphu|日语 HuBERT → GPT-NeoX|jphubert|audio jphu jpgpt
+sv-wav|SpeechVerse（WavLM 版）|speechverse roots|audio wavlm-l sv-wlm
+sv-rq|SpeechVerse（BEST-RQ 版）|speechverse|audio svbrq sv-rq
+usm|Google USM（非通用 LLM）|usm|audio usmssl usmft
+gem-small|Gemma 4 E2B / E4B（有塔）|usm|audio gemma-small
+granite|Granite Speech 3.3（纯 CTC 起点）|gran|audio gran-ctc gran-llm
+freeze|Freeze-Omni|freeze|audio freeze-ctc freeze-j freeze-p
+owsm|OWSM v3.1 medium（独立 ASR）|wh|audio owsm
+qwen-omni|Qwen3-Omni|q3|audio q3tower q3omni
+qwen-asr|Qwen3-ASR|q3|audio q3asr-t q3asr
+qwen30|Qwen-Audio-3.0-ASR（SSL 再 AED）|q30|audio q30ssl q30aed q30join q30rl
+step|Step-Audio 2|step|audio stepenc stepjoin stepsft
+af2|Audio Flamingo 2（AF-CLAP）|af2|audio clap af2j
+music|MERT → MU-LLaMA|music|audio mert mu
+sgpt|SpeechGPT（离散语义单位）|speechgpt|audio mhubert sgpt sgpt3
+moshi|Mimi → Moshi（神经 codec）|moshi|audio mimi moshi moshi-post
+mel|Mel-LLM（浅前端）|mel|audio shallow mel
+msp|MSP（无独立深塔）|mel|audio shallow msp msp-post
+dota|DOTA-634M|direct|audio shallow dota
+rich|RichASR|direct|audio shallow rich
+ntt|NTT decoder-only Conformer|direct|audio shallow ntt
+gem12|Gemma 4 12B Unified|native|audio shallow g12
+ink|Inkling-Small（初代）|native|audio shallow ink
+card|CARD（训练用教师、推理去塔）|card|audio shallow card-tr card-ft;audio clap-t card-tr card-ft

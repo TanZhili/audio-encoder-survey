@@ -1,0 +1,2811 @@
+{
+  "nodes": [
+    {
+      "id": "audio",
+      "row": 0,
+      "col": -1,
+      "type": "source",
+      "badge": "共享起点",
+      "title": "音频输入",
+      "task": "",
+      "data": "",
+      "res": [],
+      "stages": [],
+      "note": "共用的输入类别，不表示相同训练集。",
+      "cost": {}
+    },
+    {
+      "id": "w3",
+      "row": 1,
+      "col": 0,
+      "type": "tower",
+      "badge": "监督 AED · 可独立使用",
+      "title": "Whisper large-v3",
+      "task": "多语转写、语音→英语翻译",
+      "data": "100 万 h 弱标＋400 万 h 伪标",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "af3-1"
+      ],
+      "note": "上游 ASR/翻译模型，训练 2 遍；后继系统只取 encoder。不是 AF3 的问答阶段。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "afw",
+      "row": 1,
+      "col": 1,
+      "type": "middle",
+      "badge": "二次 AED · encoder 产物",
+      "title": "AF-Whisper",
+      "task": "给语音、环境声、音乐写描述",
+      "data": "13,246,961 对音频—描述；5 轮",
+      "res": [
+        "af512"
+      ],
+      "stages": [
+        "af3-2"
+      ],
+      "note": "继承 Whisper large-v3 encoder，用临时文本 decoder 学描述；训练后丢弃此 decoder。到这里还不是 Audio Flamingo 3。",
+      "cost": {
+        "orig": "512×A100 80GB · 墙钟未披露",
+        "H200": "约 162 张 · 卡时未知",
+        "910B2": "约 425 张 · 卡时未知"
+      }
+    },
+    {
+      "id": "af3base",
+      "row": 1,
+      "col": 2,
+      "type": "join",
+      "badge": "接 Qwen2.5-7B · S1–S3.5",
+      "title": "Audio Flamingo 3",
+      "task": "从识别到短音频 QA、长音频推理",
+      "data": "S3 技能 QA 约 800 万对（正文）",
+      "res": [
+        "af128"
+      ],
+      "stages": [
+        "af3-3",
+        "af3-4",
+        "af3-5",
+        "af3-6"
+      ],
+      "note": "先只训连接器 P，再训 E+P，再全调 E+P+L，最后只训 LLM LoRA。S3.5 后称 AF3。图上 800 万仅是 AudioSkills-XL 的正文口径，不是整个 LLM 课程的数据量。",
+      "cost": {
+        "orig": "128×A100 80GB · 墙钟未披露",
+        "H200": "约 41 张 · 卡时未知",
+        "910B2": "约 107 张 · 卡时未知"
+      }
+    },
+    {
+      "id": "afchat",
+      "row": 1,
+      "col": 3,
+      "type": "post",
+      "badge": "可选 · S4",
+      "title": "AF3-Chat",
+      "task": "多音频、多轮对话；恢复全调",
+      "data": "AF-Chat 约 7.5 万对话，另混语料",
+      "res": [
+        "af128"
+      ],
+      "stages": [
+        "af3-7"
+      ],
+      "note": "在 AF3 基础上训练；表 11 还列 VoiceAssistant400K 约 47 万对。128 张指并行规模，不是前面每段另加 128 张。",
+      "cost": {
+        "orig": "128×A100 80GB · 墙钟未披露",
+        "H200": "约 41 张 · 卡时未知",
+        "910B2": "约 107 张 · 卡时未知"
+      }
+    },
+    {
+      "id": "q2audio",
+      "row": 2,
+      "col": 2,
+      "type": "join",
+      "badge": "直接接语言模型 · 非 AF-Whisper",
+      "title": "Qwen2-Audio",
+      "task": "转写、环境声分析、音乐理解",
+      "data": "预训练约 52 万 h：37＋1＋14 万",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "q12-2"
+      ],
+      "note": "三项分别为语音、声音、音乐小时；此处未见另加临时描述 AED 的环节。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "q2post",
+      "row": 2,
+      "col": 3,
+      "type": "post",
+      "badge": "指令与偏好对齐",
+      "title": "Qwen2-Audio-Instruct",
+      "task": "音频分析、语音聊天；SFT→DPO",
+      "data": "逐阶段对话数、偏好对数未披露",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "q12-3"
+      ],
+      "note": "偏好样本是条件相同的好/坏回复对，不等于新增音频小时。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "llamain",
+      "row": 3,
+      "col": 2,
+      "type": "join",
+      "badge": "冻 encoder · 输入 SFT",
+      "title": "LLaMA-Omni",
+      "task": "语音指令→文本答案；训 P+L",
+      "data": "InstructS2S 约 20 万条",
+      "res": [
+        "llama65"
+      ],
+      "stages": [
+        "llama-1"
+      ],
+      "note": "下列 4×L40 / 65 h 是含输出头的两个阶段合计，不能当作输入 SFT 独立耗时。",
+      "cost": {
+        "orig": "两段合计：4×L40 · 约 65 h",
+        "H200": "两段合计：约 1 张 · 约 47.6 卡时",
+        "910B2": "两段合计：约 2 张 · 约 125.2 卡时"
+      }
+    },
+    {
+      "id": "llamaout",
+      "row": 3,
+      "col": 3,
+      "type": "side",
+      "badge": "输出侧 · 非输入塔",
+      "title": "LLaMA-Omni 语音头",
+      "task": "CTC 预测回复语音单位",
+      "data": "复用指令集；输出端约 1,000 h",
+      "res": [
+        "llama65"
+      ],
+      "stages": [
+        "llama-2"
+      ],
+      "note": "仅训练语音输出 decoder，并非以 CTC 重训 Whisper。原卡与墙钟同前，是同一笔两阶段预算。",
+      "cost": {
+        "orig": "两段合计：4×L40 · 约 65 h",
+        "H200": "两段合计：约 1 张 · 约 47.6 卡时",
+        "910B2": "两段合计：约 2 张 · 约 125.2 卡时"
+      }
+    },
+    {
+      "id": "whv2",
+      "row": 5,
+      "col": 0,
+      "type": "tower",
+      "badge": "监督 AED · 上游版本",
+      "title": "Whisper large-v2",
+      "task": "多语转写与翻译",
+      "data": "约 68 万 h 弱监督；非 v3 的 500 万",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "wh-1"
+      ],
+      "note": "与 large-v3 分成独立节点：SALMONN、WavLLM 使用 v2，不画成 v3 或 AF-Whisper 的后继。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "q1audio",
+      "row": 5,
+      "col": 2,
+      "type": "join",
+      "badge": "接 Qwen-7B · 初代",
+      "title": "Qwen-Audio / Chat",
+      "task": "先冻 L 训 E，再冻 E 调 L",
+      "data": "ASR 3 万 h、音乐描述 2.5 万 h 等",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "q12-1"
+      ],
+      "note": "以上为两个代表任务，并非总量；多任务预训 500k 步、Chat 8k 步。不是 Qwen2-Audio 的前置 checkpoint。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "beats",
+      "row": 6,
+      "col": 0,
+      "type": "tower",
+      "badge": "声音 SSL＋事件监督",
+      "title": "BEATs（有监督微调版）",
+      "task": "掩码预测声学单位，学声音事件",
+      "data": "上游 AudioSet 约 200 万片段",
+      "res": [
+        "beatsdev"
+      ],
+      "stages": [
+        "salmonn-1"
+      ],
+      "note": "所给 16 卡对应 AS-2M 模型预训练栏，不代表后续监督微调也用 16 卡。",
+      "cost": {
+        "orig": "SSL：16 GPU · 型号/时间未报",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "salmonn",
+      "row": 6,
+      "col": 2,
+      "type": "join",
+      "badge": "双塔合流 · Q-Former＋LoRA",
+      "title": "SALMONN",
+      "task": "语音、音乐、环境声问答",
+      "data": "S2 约 4,400 h / 230 万例",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "salmonn-2",
+        "salmonn-3",
+        "salmonn-4"
+      ],
+      "note": "两根入线均需：Whisper-large-v2 和 fine-tuned BEATs 各自编码，固定两塔与 Vicuna-13B 主权重。S1 对齐、S2 指令、S3 仅 12 个故事。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "wavlm-base",
+      "row": 7,
+      "col": 0,
+      "type": "tower",
+      "badge": "语音 SSL · Base",
+      "title": "WavLM Base",
+      "task": "掩码去噪，保留说话人线索",
+      "data": "960 h；不是 Base+ 的 9.4 万 h",
+      "res": [
+        "wavlmdev"
+      ],
+      "stages": [
+        "roots-5"
+      ],
+      "note": "此支取 Base：32×V100，后面 WavLLM 的 32×V100 是独立适配作业。",
+      "cost": {
+        "orig": "32×V100 · 墙钟未披露",
+        "H200": "约 5 张 · 卡时未知",
+        "910B2": "约 11 张 · 卡时未知"
+      }
+    },
+    {
+      "id": "wavllm",
+      "row": 7,
+      "col": 2,
+      "type": "join",
+      "badge": "双塔合流 · 冻两端",
+      "title": "WavLLM",
+      "task": "ASR、翻译、情绪与说话人问答",
+      "data": "单任务约 7,745 任务 h；复合约 2,900 h",
+      "res": [
+        "wavllm32"
+      ],
+      "stages": [
+        "wavllm-1",
+        "wavllm-2"
+      ],
+      "note": "并用 WavLM-Base 与 Whisper-large-v2，而非让前者微调后者。小时是任务统计，不宜按唯一音频相加。",
+      "cost": {
+        "orig": "32×V100 · 400k＋150k 步",
+        "H200": "约 5 张 · 卡时未知",
+        "910B2": "约 11 张 · 卡时未知"
+      }
+    },
+    {
+      "id": "luise",
+      "row": 10,
+      "col": 0,
+      "type": "tower",
+      "badge": "语音 SSL · 迭代掩码预测",
+      "title": "LUISE（Seed-ASR CN）",
+      "task": "无人工转写学习连续语音表征",
+      "data": "中文系多域语音 770 万 h",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "seed-1"
+      ],
+      "note": "随机投影、再聚类；监督 CTC 探针选层不等于 CTC 训练主塔。多语 ML 是另一条线。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "seed-llm",
+      "row": 10,
+      "col": 2,
+      "type": "join",
+      "badge": "转写 SFT · 冻结 LLM",
+      "title": "Seed-ASR CN",
+      "task": "训练 encoder＋连接器，预测转写",
+      "data": "约 56.2 万 h 配对语音",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "seed-2"
+      ],
+      "note": "与无转写阶段的 770 万小时分开；并非全量更新语言模型。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "seed-ctx",
+      "row": 10,
+      "col": 3,
+      "type": "post",
+      "badge": "上下文 SFT → 序列风险",
+      "title": "Seed-ASR CN（后训练）",
+      "task": "利用上下文和关键词减少错词",
+      "data": "上下文三元组 / 优质转写；量未报",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "seed-3"
+      ],
+      "note": "不把后两段的量或计算开销默认设为首个 SFT 阶段的规模。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "luise-ml",
+      "row": 11,
+      "col": 0,
+      "type": "tower",
+      "badge": "语音 SSL · 多语版本",
+      "title": "LUISE（Seed-ASR ML）",
+      "task": "对多语言无标语音做遮帧预测",
+      "data": "多语 1,240 万 h",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "seed-1"
+      ],
+      "note": "多语 ML 与 CN 分模型计量。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "seed-ml",
+      "row": 11,
+      "col": 2,
+      "type": "join",
+      "badge": "多语 ASR · 冻结 LLM",
+      "title": "Seed-ASR ML",
+      "task": "从声学表征生成多语转写",
+      "data": "31.4 万 h 配对语音",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "seed-2"
+      ],
+      "note": "不把 CN 的上下文与风险优化配置无条件迁移到 ML。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "w2b",
+      "row": 12,
+      "col": 0,
+      "type": "tower",
+      "badge": "对比 SSL · 基础模型",
+      "title": "wav2vec 2.0 BASE",
+      "task": "从原波形分辨量化的遮盖目标",
+      "data": "LibriSpeech 960 h（无转写）",
+      "res": [
+        "w2base"
+      ],
+      "stages": [
+        "roots-1"
+      ],
+      "note": "仅指 BASE 的 SSL 作业。该模型不是在这里已经与 LLM 联训。",
+      "cost": {
+        "orig": "64×V100 · 约 1.6 天",
+        "H200": "约 9 张 · 约 310.5 卡时",
+        "910B2": "约 22 张 · 约 817 卡时"
+      }
+    },
+    {
+      "id": "w2bl",
+      "row": 12,
+      "col": 1,
+      "type": "side",
+      "badge": "监督微调 · 非 LLM",
+      "title": "wav2vec 2.0 BASE＋CTC",
+      "task": "用少量转写作 ASR",
+      "data": "标注预算：10 分钟至 960 h 分档",
+      "res": [
+        "g8or24"
+      ],
+      "stages": [
+        "roots-3"
+      ],
+      "note": "不同监督预算为平行实验；不把 CTC 微调加入所有后继系统。",
+      "cost": {
+        "orig": "8 GPU（BASE）· 时间未知",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "w2l",
+      "row": 13,
+      "col": 0,
+      "type": "tower",
+      "badge": "对比 SSL · 两个独立 run",
+      "title": "wav2vec 2.0 LARGE",
+      "task": "学习上下文语音表征",
+      "data": "LS 960 h 或 LV 处理后 5.32 万 h",
+      "res": [
+        "w2ls",
+        "w2lv"
+      ],
+      "stages": [
+        "roots-2"
+      ],
+      "note": "卡数均为 128 V100；两次作业分别约 2.3 / 5.2 天，不相加。",
+      "cost": {
+        "orig": "128×V100 · 分别约 2.3 / 5.2 天",
+        "H200": "约 17 张 · 分别约 892.6 / 2,018 卡时",
+        "910B2": "约 43 张 · 分别约 2,348.9 / 5,310.6 卡时"
+      }
+    },
+    {
+      "id": "hux",
+      "row": 14,
+      "col": 0,
+      "type": "tower",
+      "badge": "SSL · 掩码预测离线簇",
+      "title": "HuBERT X-Large",
+      "task": "按遮盖帧预测语音簇 ID",
+      "data": "Libri-Light 6 万 h",
+      "res": [
+        "hubert-dev"
+      ],
+      "stages": [
+        "roots-4"
+      ],
+      "note": "仅标 XL 的 256 GPU；没有逐作业型号和墙钟。BASE 和 LARGE 成本应分别看原卡片。",
+      "cost": {
+        "orig": "256 GPU（XL）· 型号/时间未知",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "slctc",
+      "row": 14,
+      "col": 1,
+      "type": "middle",
+      "badge": "监督转写适配",
+      "title": "HuBERT XL（LS-960 FT）",
+      "task": "先用转写监督微调 SSL 塔",
+      "data": "LibriSpeech 已标注 960 h",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "slam-1"
+      ],
+      "note": "SLAM-ASR 选用经过 LS-960 转写微调的 HuBERT XL；不把最终投影 4 卡×4 h 计入此阶段。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "slam-llm",
+      "row": 14,
+      "col": 2,
+      "type": "join",
+      "badge": "冻塔＋冻 Vicuna-7B",
+      "title": "SLAM-ASR",
+      "task": "只训练投影，输出英语转写",
+      "data": "再次使用 LS 960 h",
+      "res": [
+        "slam-run"
+      ],
+      "stages": [
+        "slam-1"
+      ],
+      "note": "拿到既有权重后的增量训练约 16 原卡时；未核实卡型，不折到 H200/910B。",
+      "cost": {
+        "orig": "4 GPU × 4 h；型号未报",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "jphu",
+      "row": 15,
+      "col": 0,
+      "type": "tower",
+      "badge": "日语 SSL",
+      "title": "Japanese HuBERT",
+      "task": "学习日语语音表征；可预调 CTC",
+      "data": "ReazonSpeech；上游曝光未单列",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "jphubert-1"
+      ],
+      "note": "后续 ASR 实验的 1.9 万小时不等于逐段 SSL 独立曝光。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "jpgpt",
+      "row": 15,
+      "col": 2,
+      "type": "join",
+      "badge": "GPT-NeoX-3.6B · 可调两端",
+      "title": "日语 HuBERT＋GPT",
+      "task": "日语 ASR；比较全调与冻结策略",
+      "data": "1.9 万 h 语料，留出开发/测试句",
+      "res": [
+        "jp-run"
+      ],
+      "stages": [
+        "jphubert-2"
+      ],
+      "note": "5 轮单次实验约 56 h（4 张 A100）；不含初始权重训练。",
+      "cost": {
+        "orig": "4×A100 · 约 56 h / 单次",
+        "H200": "约 2 张 · 约 70.6 卡时",
+        "910B2": "约 4 张 · 约 185.9 卡时"
+      }
+    },
+    {
+      "id": "wavlm-l",
+      "row": 16,
+      "col": 0,
+      "type": "tower",
+      "badge": "语音 SSL · Large",
+      "title": "WavLM Large",
+      "task": "掩码预测、去噪、说话人表征",
+      "data": "9.4 万 h；700k 更新",
+      "res": [
+        "wavlmdev"
+      ],
+      "stages": [
+        "roots-5"
+      ],
+      "note": "此支专指 Large，64 张 V100。不要与 WavLLM 采用的 Base 混淆。",
+      "cost": {
+        "orig": "64×V100 · 墙钟未披露",
+        "H200": "约 9 张 · 卡时未知",
+        "910B2": "约 22 张 · 卡时未知"
+      }
+    },
+    {
+      "id": "sv-wlm",
+      "row": 16,
+      "col": 2,
+      "type": "join",
+      "badge": "WavLM Large 版本",
+      "title": "SpeechVerse（WLM）",
+      "task": "Flan-T5：转写、翻译、情绪等",
+      "data": "ASR 子集：LS 960 h、CV 约 1,400 h 等",
+      "res": [
+        "sv-cluster"
+      ],
+      "stages": [
+        "speechverse-2",
+        "speechverse-3"
+      ],
+      "note": "冻 encoder/LLM 主权重，先训桥，再桥＋LoRA。此版本用 WavLM；BEST-RQ 是替代方案，不是第二个必需输入。",
+      "cost": {
+        "orig": "8×A100 机器；作业规模不明",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "svbrq",
+      "row": 17,
+      "col": 0,
+      "type": "tower",
+      "badge": "语音 SSL · BEST-RQ",
+      "title": "SpeechVerse 内部声学塔",
+      "task": "掩码预测固定随机量化码",
+      "data": "无转写英语 30 万 h；500k 步",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "speechverse-1"
+      ],
+      "note": "此为内部 BEST-RQ，不继承 WavLM 的作业预算。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "sv-rq",
+      "row": 17,
+      "col": 2,
+      "type": "join",
+      "badge": "BEST-RQ 版本",
+      "title": "SpeechVerse（BRQ）",
+      "task": "语义及副语言指令任务",
+      "data": "转写对齐后多任务；翻译含 426 h",
+      "res": [
+        "sv-cluster"
+      ],
+      "stages": [
+        "speechverse-2",
+        "speechverse-3"
+      ],
+      "note": "该路线和 WLM 版本互为替代，两根线不汇入一台双塔机器。",
+      "cost": {
+        "orig": "8×A100 机器；作业规模不明",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "usmssl",
+      "row": 18,
+      "col": 0,
+      "type": "tower",
+      "badge": "多语 SSL · BEST-RQ",
+      "title": "Google USM",
+      "task": "掩码预测；可选语音—文本 MOST",
+      "data": "1,200 万 h 无标语音；300+ 语种",
+      "res": [
+        "usmtpu"
+      ],
+      "stages": [
+        "usm-1"
+      ],
+      "note": "2B Conformer；仅凭 USM 系结构不能认定 Gemma E2B/E4B 继承同一 checkpoint。",
+      "cost": {
+        "orig": "TPU · 芯片数/时间未知",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "usmft",
+      "row": 18,
+      "col": 1,
+      "type": "side",
+      "badge": "监督适配 · 非通用 LLM",
+      "title": "USM-CTC / USM-LAS",
+      "task": "下游多语言识别、翻译等",
+      "data": "YT-SUP+：9 万 h 标注＋10 万 h 伪标",
+      "res": [
+        "usmtpu"
+      ],
+      "stages": [
+        "usm-2"
+      ],
+      "note": "任务专用 CTC、LAS 等是可选输出，表中不是 LLM 融合训练。",
+      "cost": {
+        "orig": "TPU · 芯片数/时间未知",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "gemma-small",
+      "row": 19,
+      "col": 2,
+      "type": "join",
+      "badge": "有独立深塔 · USM 系",
+      "title": "Gemma 4 E2B / E4B",
+      "task": "预训练冻 305M 音频 encoder",
+      "data": "专属音频训练量未披露",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "usm-2"
+      ],
+      "note": "整机预训练分别使用 4,096 / 6,144 个 TPUv6e 芯片。结构相似，不画 USM-2B → Gemma 的权重箭头。",
+      "cost": {
+        "orig": "整机 4,096 / 6,144 个 TPUv6e",
+        "H200": "音频分摊未知，不折算",
+        "910B2": "音频分摊未知，不折算"
+      }
+    },
+    {
+      "id": "hybrid",
+      "row": 21,
+      "col": 0,
+      "type": "tower",
+      "badge": "监督 CTC＋AED · 同训共享塔",
+      "title": "Schmitt 等：Conformer",
+      "task": "同一转写，两种损失更新 encoder",
+      "data": "LS 960 h 或 Loquacious 2.5 万 h",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "rw-1"
+      ],
+      "note": "实际训练的 406M 共享 encoder；WeNet U2 是方法参照，不是此处的来源权重。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "rw-llm",
+      "row": 21,
+      "col": 2,
+      "type": "join",
+      "badge": "取上述塔 · 接 Qwen2",
+      "title": "Schmitt 等：前缀语音 LLM",
+      "task": "联合更新声学塔；L 全调或 LoRA",
+      "data": "各自复用 960 h / 2.5 万 h 的语料",
+      "res": [
+        "rwdev"
+      ],
+      "stages": [
+        "rw-2"
+      ],
+      "note": "1 轮降采样对照约 28.1–32.1 h；该对照训练卡数不详，不能填成完整配置的卡时。",
+      "cost": {
+        "orig": "卡型/数未报；1 轮对照 28.1–32.1 h",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "fr-aed",
+      "row": 23,
+      "col": 0,
+      "type": "tower",
+      "badge": "监督 AED · 基础识别器",
+      "title": "FireRedASR2-AED",
+      "task": "中英、方言、混说与唱词识别",
+      "data": "约 20 万 h 监督音频",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "fire-1"
+      ],
+      "note": "先训练完整 AED。下游共享 encoder 权重；两条出线是不同用途。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "fr-ts",
+      "row": 24,
+      "col": 1,
+      "type": "side",
+      "badge": "时间戳旁路 · 不进 LLM",
+      "title": "AED 的后置 CTC 头",
+      "task": "冻 encoder/decoder，只训对齐头",
+      "data": "单独用于训练 CTC 的量未披露",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "fire-2"
+      ],
+      "note": "用于将 AED 转写对齐到音频时间。它不更新声学塔，也不作为 FireRedASR2-LLM 的前置步骤。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "fr-llm",
+      "row": 23,
+      "col": 2,
+      "type": "join",
+      "badge": "取 AED encoder · 接 Qwen2",
+      "title": "FireRedASR2-LLM",
+      "task": "训 E、P 和 LLM LoRA；转写",
+      "data": "复用同一约 20 万 h 的语料",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "fire-3"
+      ],
+      "note": "不是另加 20 万 h 新录音；不经过 CTC 时间戳头。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "gran-ctc",
+      "row": 26,
+      "col": 0,
+      "type": "tower",
+      "badge": "纯 CTC · 非 AED",
+      "title": "Granite 的字符 CTC 塔",
+      "task": "英语 ASR；中间层和末层 CTC",
+      "data": "约 6.05 万 h（非星号行小计）",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "gran-1"
+      ],
+      "note": "首发版；此数是表 I 语料名义行之和，非唯一录音数。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "gran-llm",
+      "row": 26,
+      "col": 2,
+      "type": "join",
+      "badge": "冻塔 · Q-Former＋LoRA",
+      "title": "Granite Speech 3.3",
+      "task": "英语转写、英语→七语翻译",
+      "data": "转写＋合成译文；逐目标总量未报",
+      "res": [
+        "gran32"
+      ],
+      "stages": [
+        "gran-2"
+      ],
+      "note": "首发报告，32 张 H100、660k 更新。新版卡片的更深塔不能反推旧版配方。",
+      "cost": {
+        "orig": "32×H100 · 660k 步；时长未报",
+        "H200": "约 32 张 · 卡时未知",
+        "910B2": "约 85 张 · 卡时未知"
+      }
+    },
+    {
+      "id": "freeze-ctc",
+      "row": 27,
+      "col": 0,
+      "type": "tower",
+      "badge": "纯 CTC · 中文和英文",
+      "title": "Freeze-Omni 声学塔",
+      "task": "根据转写训练输入塔",
+      "data": "11 万 h 中英语音对",
+      "res": [
+        "fr8"
+      ],
+      "stages": [
+        "freeze-1"
+      ],
+      "note": "8 GPU 是论文实验设备口径，不是独立给各段报告的墙钟。",
+      "cost": {
+        "orig": "8 GPU（整组实验）；时长未报",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "freeze-j",
+      "row": 27,
+      "col": 2,
+      "type": "join",
+      "badge": "接冻结 Qwen2-7B",
+      "title": "Freeze-Omni · ASR 对齐",
+      "task": "训练输入塔、桥与特殊 token",
+      "data": "复用 11 万 h 配对语音",
+      "res": [
+        "fr8"
+      ],
+      "stages": [
+        "freeze-1"
+      ],
+      "note": "此步语言主干不更新。",
+      "cost": {
+        "orig": "8 GPU（整组实验）；时长未报",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "freeze-p",
+      "row": 27,
+      "col": 3,
+      "type": "post",
+      "badge": "语音对话适配",
+      "title": "Freeze-Omni · 对话",
+      "task": "两端均冻，只训提示嵌入",
+      "data": "6 万条多轮问答，经 TTS 构造",
+      "res": [
+        "fr8"
+      ],
+      "stages": [
+        "freeze-2"
+      ],
+      "note": "不把输出侧合成训练的 3,000 h 加到输入塔。",
+      "cost": {
+        "orig": "8 GPU（整组实验）；时长未报",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "owsm",
+      "row": 28,
+      "col": 0,
+      "type": "tower",
+      "badge": "监督 ASR 参照 · 独立终点",
+      "title": "OWSM v3.1 medium",
+      "task": "多语言识别/翻译；不接通用 LLM",
+      "data": "18 万 h；151 语种",
+      "res": [
+        "owsmm"
+      ],
+      "stages": [
+        "wh-2"
+      ],
+      "note": "64×A100 40GB，作者估计 24,600 原卡时；不是 Whisper 的实耗。",
+      "cost": {
+        "orig": "64×A100 · 估计 24,600 卡时",
+        "H200": "约 21 张 · 约 7,756.6 卡时",
+        "910B2": "约 54 张 · 约 20,412.8 卡时"
+      }
+    },
+    {
+      "id": "q3tower",
+      "row": 30,
+      "col": 0,
+      "type": "tower",
+      "badge": "多任务监督 AED",
+      "title": "AuT（Qwen3-Omni）",
+      "task": "中英/多语转写与音频理解",
+      "data": "2,000 万 h；80/10/10 数据混合",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "q3-1"
+      ],
+      "note": "此为 Omni 报告的约 650M 塔。ASR 小模型报告另记约 4,000 万 h。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "q3omni",
+      "row": 30,
+      "col": 2,
+      "type": "join",
+      "badge": "声学对齐 → 全参数",
+      "title": "Qwen3-Omni",
+      "task": "语音指令、长音视频理解",
+      "data": "S2 约 2T 混合 token；音频栏 0.77T",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "q3-2"
+      ],
+      "note": "还包括长上下文与 Thinker 指令、蒸馏、GSPO 后训练，不把 Talker 生成端的预算计作造塔。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "q3asr-t",
+      "row": 31,
+      "col": 0,
+      "type": "tower",
+      "badge": "监督 AED · 小模型版 AuT",
+      "title": "AuT（Qwen3-ASR）",
+      "task": "预测转写；180M 或 300M 塔",
+      "data": "约 4,000 万 h 伪标 ASR",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "q3-3"
+      ],
+      "note": "与 Qwen3-Omni 的 2,000 万 h 不跨版本求和。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "q3asr",
+      "row": 31,
+      "col": 2,
+      "type": "join",
+      "badge": "Omni 预训 → ASR SFT / RL",
+      "title": "Qwen3-ASR",
+      "task": "多语转写、流式与上下文识别",
+      "data": "3T 混合 token；RL 约 5 万句",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "q3-3",
+        "q3-4"
+      ],
+      "note": "SFT 数据量未明确；GSPO 的 5 万句不可换成预训练小时。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "q30ssl",
+      "row": 32,
+      "col": 0,
+      "type": "tower",
+      "badge": "BEST-RQ · 自监督",
+      "title": "Qwen-Audio-3.0-ASR 前端",
+      "task": "无转写语音预测随机量化码",
+      "data": "此段与后续 AED 合计数千万 h",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "q30-1"
+      ],
+      "note": "可兼容的编码层从语言模型权重初始化。本段没有独立的小时数。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "q30aed",
+      "row": 32,
+      "col": 1,
+      "type": "middle",
+      "badge": "SSL 之后再做监督 AED",
+      "title": "SenseVoice 系输入 encoder",
+      "task": "多识别器伪标后学转写，弃 decoder",
+      "data": "上两段共数千万 h；不重复相加",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "q30-1"
+      ],
+      "note": "同一声学塔先 SSL 再 AED；这里不是从 Whisper encoder 接着训练。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "q30join",
+      "row": 32,
+      "col": 2,
+      "type": "join",
+      "badge": "冻 encoder · 桥＋MoE LLM",
+      "title": "Qwen-Audio-3.0-ASR",
+      "task": "多语 ASR、交错音文；再冷却",
+      "data": "约 2,000 万 h → 高质量约 100 万 h",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "q30-2"
+      ],
+      "note": "两段皆为配合 LLM 的训练，而非上游 encoder 的独立训练。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "q30rl",
+      "row": 32,
+      "col": 3,
+      "type": "post",
+      "badge": "SFT → GRPO",
+      "title": "3.0-ASR 指令可控转写",
+      "task": "SFT 开塔，语言模型用 LoRA",
+      "data": "SFT 数千万 h；RL 样本量未核实",
+      "res": [
+        "qrl"
+      ],
+      "stages": [
+        "q30-3"
+      ],
+      "note": "32×A100、一天内只计 RL；16 张采样与 16 张优化。不是全部 SFT 或全生命周期的预算。",
+      "cost": {
+        "orig": "仅 RL：32×A100 · ≤1 天",
+        "H200": "约 11 张 · ≤ 242.2 卡时",
+        "910B2": "约 27 张 · ≤ 637.3 卡时"
+      }
+    },
+    {
+      "id": "stepenc",
+      "row": 33,
+      "col": 0,
+      "type": "tower",
+      "badge": "多任务监督",
+      "title": "Step-Audio 2 音频塔",
+      "task": "ASR、年龄/性别、声音事件",
+      "data": "造塔阶段小时未单列",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "step-1"
+      ],
+      "note": "多任务 encoder 输出 25 Hz；联合阶段一直冻结。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "stepjoin",
+      "row": 33,
+      "col": 2,
+      "type": "join",
+      "badge": "先训桥，再训 LLM",
+      "title": "Step-Audio 2",
+      "task": "识别、TTS、语音对话、交错续写",
+      "data": "四段合计 1.356T 混合 tokens",
+      "res": [
+        "step21"
+      ],
+      "stages": [
+        "step-1",
+        "step-2"
+      ],
+      "note": "21 天为累计四段预训墙钟；没有原卡数，不能反推卡时。",
+      "cost": {
+        "orig": "四段合计 21 天；卡型/数未报",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "stepsft",
+      "row": 33,
+      "col": 3,
+      "type": "post",
+      "badge": "多任务指令微调",
+      "title": "Step-Audio 2 · SFT",
+      "task": "学习对话与副语言指令",
+      "data": "4B 混合 tokens；1 轮",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "step-3"
+      ],
+      "note": "不在 21 天预训练总时间内。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "clap",
+      "row": 36,
+      "col": 0,
+      "type": "tower",
+      "badge": "音文对比预训练",
+      "title": "AF-CLAP（HTS-AT）",
+      "task": "让声音/音乐与描述相匹配",
+      "data": "超过 800 万对；10 s 音频片段",
+      "res": [
+        "afclap8"
+      ],
+      "stages": [
+        "af2-1"
+      ],
+      "note": "对比学习用正例改写和难负例；保留音频塔稠密特征用于 AF2，不是 AF3 的部署前端。",
+      "cost": {
+        "orig": "8×A100 80GB · 12 轮，时长未报",
+        "H200": "约 3 张 · 卡时未知",
+        "910B2": "约 7 张 · 卡时未知"
+      }
+    },
+    {
+      "id": "af2j",
+      "row": 36,
+      "col": 2,
+      "type": "join",
+      "badge": "门控交叉注意力 · 3B 模型",
+      "title": "Audio Flamingo 2",
+      "task": "从声音/音乐分类到长音频推理",
+      "data": "技能 QA 约 420 万；长音频约 26.3 万 QA",
+      "res": [
+        "af2a",
+        "af2b",
+        "af2c"
+      ],
+      "stages": [
+        "af2-2",
+        "af2-3",
+        "af2-4"
+      ],
+      "note": "LLM 保持冻结。三段原卡数均 128，约 4 天、5 天、12 小时，29,184 卡时；不含 AF-CLAP 造塔和语言底座。",
+      "cost": {
+        "orig": "128×A100 · 约 4 天 / 5 天 / 12 h",
+        "H200": "约 41 张 · 三段约 9,202 卡时",
+        "910B2": "约 107 张 · 三段约 24,216.5 卡时"
+      }
+    },
+    {
+      "id": "mert",
+      "row": 37,
+      "col": 0,
+      "type": "tower",
+      "badge": "音乐 SSL · 大模型版",
+      "title": "MERT-330M",
+      "task": "掩码预测声学码与音乐特征",
+      "data": "16 万 h 未标注音乐",
+      "res": [
+        "mert64"
+      ],
+      "stages": [
+        "music-1"
+      ],
+      "note": "音频本身可计算 CQT 音乐特征；公开 95M 分支是另一档，不能照搬大版的小时。",
+      "cost": {
+        "orig": "64×A100 40GB · 墙钟未披露",
+        "H200": "约 21 张 · 卡时未知",
+        "910B2": "约 54 张 · 卡时未知"
+      }
+    },
+    {
+      "id": "mu",
+      "row": 37,
+      "col": 2,
+      "type": "join",
+      "badge": "冻 MERT 与 Llama-2 主权重",
+      "title": "MU-LLaMA",
+      "task": "只训适配器；音乐 QA 与描述",
+      "data": "发布索引：42,867 / 70,011 条",
+      "res": [
+        "mu1"
+      ],
+      "stages": [
+        "music-2"
+      ],
+      "note": "两份索引来自 MusicQA，不是独立录音数。约 2 天的口径来自作者仓库 finetuning 说明；另有制标成本。",
+      "cost": {
+        "orig": "微调说明：1×V100 · 约 2 天",
+        "H200": "微调说明：约 1 张 · 约 6.1 卡时",
+        "910B2": "微调说明：约 1 张 · 约 16 卡时"
+      }
+    },
+    {
+      "id": "mhubert",
+      "row": 39,
+      "col": 0,
+      "type": "tower",
+      "badge": "离散语音单元",
+      "title": "mHuBERT＋k-means",
+      "task": "语音转成聚类 ID，合并连续重复",
+      "data": "此版提取器的训练规模未单列",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "speechgpt-1"
+      ],
+      "note": "继承已有提取器；不要错把预测离散单位的 6 万 h 作为 mHuBERT 的造塔小时。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "sgpt",
+      "row": 39,
+      "col": 2,
+      "type": "join",
+      "badge": "扩展词表 · LLaMA-13B",
+      "title": "SpeechGPT · S1 / S2",
+      "task": "预测语音单位→双向跨模态指令",
+      "data": "6 万 h 无标音频 → 900 万对",
+      "res": [
+        "gpt96"
+      ],
+      "stages": [
+        "speechgpt-1",
+        "speechgpt-2"
+      ],
+      "note": "S1、S2 分别 900、2,100 步，外部离散提取器不参与反传。",
+      "cost": {
+        "orig": "96×A100 · 每段墙钟未报",
+        "H200": "约 31 张 · 卡时未知",
+        "910B2": "约 80 张 · 卡时未知"
+      }
+    },
+    {
+      "id": "sgpt3",
+      "row": 39,
+      "col": 3,
+      "type": "post",
+      "badge": "模态链指令 · LoRA",
+      "title": "SpeechGPT · S3",
+      "task": "学习语音/文本混合输入输出",
+      "data": "37,969 条指令—答案四元组",
+      "res": [
+        "gpt8"
+      ],
+      "stages": [
+        "speechgpt-3"
+      ],
+      "note": "该段 8 张而不是前段的 96 张 A100。",
+      "cost": {
+        "orig": "8×A100 · 4,200 步",
+        "H200": "约 3 张 · 卡时未知",
+        "910B2": "约 7 张 · 卡时未知"
+      }
+    },
+    {
+      "id": "mimi",
+      "row": 40,
+      "col": 0,
+      "type": "tower",
+      "badge": "神经 codec · 语义蒸馏",
+      "title": "Mimi",
+      "task": "编码语音的音色、时序与语义",
+      "data": "4M 步、128×12 s/批；唯一小时未知",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "moshi-1"
+      ],
+      "note": "训练时 WavLM 提供语义目标；运行时仍需 Mimi encoder。4M 步不是录音数。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "moshi",
+      "row": 40,
+      "col": 2,
+      "type": "join",
+      "badge": "离散码 → 语言主干",
+      "title": "Moshi",
+      "task": "单流语音文本建模→模拟双流",
+      "data": "700 万 h 语音；自动转写",
+      "res": [
+        "moshih"
+      ],
+      "stages": [
+        "moshi-2"
+      ],
+      "note": "Helium 初始化；100 万步单流、10 万步模拟双流。24 kHz、12.5 个码本时间步/秒。",
+      "cost": {
+        "orig": "H100 · 张数/时间未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "moshi-post",
+      "row": 40,
+      "col": 3,
+      "type": "post",
+      "badge": "真实双流 → 指令微调",
+      "title": "Moshi · 全双工对话",
+      "task": "同时说、听，处理重叠和停顿",
+      "data": "Fisher 2,000 h；合成对话 >2 万 h",
+      "res": [
+        "moshih"
+      ],
+      "stages": [
+        "moshi-3"
+      ],
+      "note": "170 h 真对话用于合成链路，而非直接追加给 Moshi 训练。",
+      "cost": {
+        "orig": "H100 · 张数/时间未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "shallow",
+      "row": 43,
+      "col": 0,
+      "type": "basis",
+      "badge": "设计选择 · 不代表同一权重",
+      "title": "不设独立深层输入塔",
+      "task": "波形分块 / dMel / 浅卷积投影",
+      "data": "没有单独造深塔的数据环节",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "mel-1",
+        "direct-1",
+        "native-1"
+      ],
+      "note": "这里只是共用一类架构。浅前端参数、主干、历史语音 LoRA 或训练专用教师仍可能有成本。出线不是不同模型互相初始化。",
+      "cost": {
+        "orig": "无独立造塔环节；不适用",
+        "H200": "无独立造塔环节；不适用",
+        "910B2": "无独立造塔环节；不适用"
+      }
+    },
+    {
+      "id": "mel",
+      "row": 43,
+      "col": 2,
+      "type": "join",
+      "badge": "浅卷积与投影 · LoRA",
+      "title": "Mel-LLM",
+      "task": "英语 ASR；另训音频理解",
+      "data": "ASR 约 6.4 万 h、3,100 万句",
+      "res": [
+        "mel16"
+      ],
+      "stages": [
+        "mel-1",
+        "mel-4"
+      ],
+      "note": "无深语音塔、可继承 Phi-4-MM 的 LoRA；三遍不是三倍唯一音频。",
+      "cost": {
+        "orig": "16×H100 · 3 遍，墙钟未报",
+        "H200": "约 16 张 · 卡时未知",
+        "910B2": "约 43 张 · 卡时未知"
+      }
+    },
+    {
+      "id": "msp",
+      "row": 44,
+      "col": 2,
+      "type": "join",
+      "badge": "元数据监督 · LoRA",
+      "title": "MSP / Phi-4-MM",
+      "task": "听谁在说、说了什么",
+      "data": "元数据约 1 万 h；混入转写例",
+      "res": [
+        "msp16"
+      ],
+      "stages": [
+        "mel-2"
+      ],
+      "note": "16 张 H200 为原文实报；80k 步。可选 100 万 h ASR 初始化不计入基础配置。",
+      "cost": {
+        "orig": "16×H200 · 80k 步，墙钟未报",
+        "H200": "约 16 张 · 卡时未知",
+        "910B2": "约 43 张 · 卡时未知"
+      }
+    },
+    {
+      "id": "msp-post",
+      "row": 44,
+      "col": 3,
+      "type": "post",
+      "badge": "下游分支",
+      "title": "MSP · 归属转写 / 理解",
+      "task": "多人转写或属性、声音指令",
+      "data": "两种任务分别约 1 万 h",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "mel-3"
+      ],
+      "note": "两个下游分支各自训练；不能把预训练的 16 H200 当作每个分支都用了 16 张。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "dota",
+      "row": 45,
+      "col": 1,
+      "type": "side",
+      "badge": "从零 ASR · 不接通用 LLM",
+      "title": "DOTA-634M",
+      "task": "单 decoder 预测转写",
+      "data": "9.3 万 h 英语转写",
+      "res": [
+        "dota12",
+        "dota8"
+      ],
+      "stages": [
+        "direct-1"
+      ],
+      "note": "堆叠 12 帧和 8 帧分别用 85 h 和 120 h，均 8×A100；两个独立实验。",
+      "cost": {
+        "orig": "8×A100 · 12帧 85 h / 8帧 120 h",
+        "H200": "约 3 张 · 分别约 214.4 / 302.7 卡时",
+        "910B2": "约 7 张 · 分别约 564.3 / 796.6 卡时"
+      }
+    },
+    {
+      "id": "rich",
+      "row": 46,
+      "col": 1,
+      "type": "side",
+      "badge": "dMel · 不接通用 LLM",
+      "title": "RichASR",
+      "task": "固定离散化→识别文本",
+      "data": "LS 960 h；80k 步",
+      "res": [
+        "rich8"
+      ],
+      "stages": [
+        "direct-2"
+      ],
+      "note": "报告 8 卡少于 1 天，A100/H100 未逐作业拆分。",
+      "cost": {
+        "orig": "8 GPU · <1 天；A100/H100 未分型",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "ntt",
+      "row": 47,
+      "col": 1,
+      "type": "side",
+      "badge": "共享 Conformer · 离线 ASR",
+      "title": "NTT 模态专家",
+      "task": "语音位置 CTC、文本位置 CE",
+      "data": "LS 960 h；另有 CV 五语",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "direct-3"
+      ],
+      "note": "从零训练；有辅助 CTC 不等于有独立声学 encoder。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "g12",
+      "row": 48,
+      "col": 2,
+      "type": "join",
+      "badge": "原波形直接投影",
+      "title": "Gemma 4 12B Unified",
+      "task": "多模态理解；音频块 40 ms",
+      "data": "音频子集大小未披露",
+      "res": [
+        "gem12"
+      ],
+      "stages": [
+        "native-1"
+      ],
+      "note": "12,288 个 TPUv4 芯片是多模态整机预训练，不是音频专属卡数。",
+      "cost": {
+        "orig": "整机 12,288×TPUv4；音频分摊未知",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "ink",
+      "row": 49,
+      "col": 2,
+      "type": "join",
+      "badge": "固定 dMel 嵌入",
+      "title": "Inkling-Small（初代）",
+      "task": "共享 MoE 处理音频、图像与文本",
+      "data": "音频子集大小未披露",
+      "res": [
+        "inksys"
+      ],
+      "stages": [
+        "native-2"
+      ],
+      "note": "披露 GB300 NVL72 系统，不等于此模型用了 72 张卡。勿与无音频输入的第二代 Small 混淆。",
+      "cost": {
+        "orig": "GB300 NVL72 系统；卡数/时间未报",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "clap-t",
+      "row": 50,
+      "col": 0,
+      "type": "tower",
+      "badge": "训练专用教师 · 非 AF-CLAP",
+      "title": "CARD 的冻结 CLAP",
+      "task": "为声音描述学生提供表征目标",
+      "data": "教师的独立训练账未在 CARD 单列",
+      "res": [
+        "nd"
+      ],
+      "stages": [
+        "card-1"
+      ],
+      "note": "教师只在蒸馏时提供信号。不是 AF2 的 AF-CLAP 权重谱系。",
+      "cost": {
+        "orig": "张数、墙钟未披露",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "card-tr",
+      "row": 50,
+      "col": 1,
+      "type": "middle",
+      "badge": "蒸馏阶段 · 教师不部署",
+      "title": "CARD 学生：投影＋LoRA",
+      "task": "从描述与教师表征学习",
+      "data": "275,965 条音频样本＋5 万文本例",
+      "res": [
+        "card2"
+      ],
+      "stages": [
+        "card-1"
+      ],
+      "note": "两根入线不同：一根是学生的浅前端设计，另一根是仅训练时使用的教师。不要把教师画到部署路径。",
+      "cost": {
+        "orig": "2×A6000 48GB · 每段 1 轮",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    },
+    {
+      "id": "card-ft",
+      "row": 50,
+      "col": 2,
+      "type": "join",
+      "badge": "只留学生 · 描述适配",
+      "title": "CARD＋Qwen3-4B",
+      "task": "目标声音描述；不再使用教师",
+      "data": "AudioCaps ≈22.6 万或 Clotho ≈9.6 万例",
+      "res": [
+        "card2"
+      ],
+      "stages": [
+        "card-2"
+      ],
+      "note": "提示扩展后的样本数，非新录音；每个目标集单独微调一轮。",
+      "cost": {
+        "orig": "2×A6000 48GB · 每段 1 轮",
+        "H200": "未作换算；见原设备及范围",
+        "910B2": "未作换算；见原设备及范围"
+      }
+    }
+  ],
+  "routes": [
+    {
+      "id": "whisper",
+      "name": "Whisper large-v3（只看上游）",
+      "groups": [
+        "wh",
+        "af3"
+      ],
+      "family": "D",
+      "chains": [
+        [
+          "audio",
+          "w3"
+        ]
+      ]
+    },
+    {
+      "id": "af-whisper",
+      "name": "AF-Whisper（止于二次 AED）",
+      "groups": [
+        "af3"
+      ],
+      "family": "D",
+      "chains": [
+        [
+          "audio",
+          "w3",
+          "afw"
+        ]
+      ]
+    },
+    {
+      "id": "af3",
+      "name": "Audio Flamingo 3（到 S3.5）",
+      "groups": [
+        "af3"
+      ],
+      "family": "D",
+      "chains": [
+        [
+          "audio",
+          "w3",
+          "afw",
+          "af3base"
+        ]
+      ]
+    },
+    {
+      "id": "af3-chat",
+      "name": "AF3-Chat（含可选 S4）",
+      "groups": [
+        "af3"
+      ],
+      "family": "D",
+      "chains": [
+        [
+          "audio",
+          "w3",
+          "afw",
+          "af3base",
+          "afchat"
+        ]
+      ]
+    },
+    {
+      "id": "q2",
+      "name": "Qwen2-Audio / Instruct（直接接 v3）",
+      "groups": [
+        "q12"
+      ],
+      "family": "E",
+      "chains": [
+        [
+          "audio",
+          "w3",
+          "q2audio",
+          "q2post"
+        ]
+      ]
+    },
+    {
+      "id": "llama",
+      "name": "LLaMA-Omni",
+      "groups": [
+        "llama"
+      ],
+      "family": "E",
+      "chains": [
+        [
+          "audio",
+          "w3",
+          "llamain",
+          "llamaout"
+        ]
+      ]
+    },
+    {
+      "id": "q1",
+      "name": "Qwen-Audio / Chat（初代，v2）",
+      "groups": [
+        "q12",
+        "wh"
+      ],
+      "family": "E",
+      "chains": [
+        [
+          "audio",
+          "whv2",
+          "q1audio"
+        ]
+      ]
+    },
+    {
+      "id": "sal",
+      "name": "SALMONN（两塔合流）",
+      "groups": [
+        "salmonn",
+        "wh"
+      ],
+      "family": "F",
+      "chains": [
+        [
+          "audio",
+          "whv2",
+          "salmonn"
+        ],
+        [
+          "audio",
+          "beats",
+          "salmonn"
+        ]
+      ]
+    },
+    {
+      "id": "wavllm",
+      "name": "WavLLM（两塔合流）",
+      "groups": [
+        "wavllm",
+        "roots",
+        "wh"
+      ],
+      "family": "F",
+      "chains": [
+        [
+          "audio",
+          "whv2",
+          "wavllm"
+        ],
+        [
+          "audio",
+          "wavlm-base",
+          "wavllm"
+        ]
+      ]
+    },
+    {
+      "id": "seed",
+      "name": "Seed-ASR CN",
+      "groups": [
+        "seed"
+      ],
+      "family": "A",
+      "chains": [
+        [
+          "audio",
+          "luise",
+          "seed-llm",
+          "seed-ctx"
+        ]
+      ]
+    },
+    {
+      "id": "seedml",
+      "name": "Seed-ASR ML",
+      "groups": [
+        "seed"
+      ],
+      "family": "A",
+      "chains": [
+        [
+          "audio",
+          "luise-ml",
+          "seed-ml"
+        ]
+      ]
+    },
+    {
+      "id": "rw",
+      "name": "共享 CTC＋AED → Qwen2（Schmitt 等）",
+      "groups": [
+        "rw"
+      ],
+      "family": "B",
+      "chains": [
+        [
+          "audio",
+          "hybrid",
+          "rw-llm"
+        ]
+      ]
+    },
+    {
+      "id": "firered",
+      "name": "FireRedASR2 两条支路",
+      "groups": [
+        "fire"
+      ],
+      "family": "C",
+      "chains": [
+        [
+          "audio",
+          "fr-aed",
+          "fr-llm"
+        ],
+        [
+          "audio",
+          "fr-aed",
+          "fr-ts"
+        ]
+      ]
+    },
+    {
+      "id": "firered-llm",
+      "name": "FireRedASR2-LLM（不经过对齐头）",
+      "groups": [
+        "fire"
+      ],
+      "family": "C",
+      "chains": [
+        [
+          "audio",
+          "fr-aed",
+          "fr-llm"
+        ]
+      ]
+    },
+    {
+      "id": "firered-time",
+      "name": "FireRedASR2-AED 时间戳",
+      "groups": [
+        "fire"
+      ],
+      "family": "C",
+      "chains": [
+        [
+          "audio",
+          "fr-aed",
+          "fr-ts"
+        ]
+      ]
+    },
+    {
+      "id": "wav2-base",
+      "name": "wav2vec 2.0 BASE → CTC",
+      "groups": [
+        "roots"
+      ],
+      "family": "A",
+      "chains": [
+        [
+          "audio",
+          "w2b",
+          "w2bl"
+        ]
+      ]
+    },
+    {
+      "id": "wav2-large",
+      "name": "wav2vec 2.0 LARGE（两组 SSL 作业）",
+      "groups": [
+        "roots"
+      ],
+      "family": "A",
+      "chains": [
+        [
+          "audio",
+          "w2l"
+        ]
+      ]
+    },
+    {
+      "id": "slam",
+      "name": "HuBERT XL → SLAM-ASR",
+      "groups": [
+        "slam",
+        "roots"
+      ],
+      "family": "A",
+      "chains": [
+        [
+          "audio",
+          "hux",
+          "slctc",
+          "slam-llm"
+        ]
+      ]
+    },
+    {
+      "id": "jphu",
+      "name": "日语 HuBERT → GPT-NeoX",
+      "groups": [
+        "jphubert"
+      ],
+      "family": "A",
+      "chains": [
+        [
+          "audio",
+          "jphu",
+          "jpgpt"
+        ]
+      ]
+    },
+    {
+      "id": "sv-wav",
+      "name": "SpeechVerse（WavLM 版）",
+      "groups": [
+        "speechverse",
+        "roots"
+      ],
+      "family": "A",
+      "chains": [
+        [
+          "audio",
+          "wavlm-l",
+          "sv-wlm"
+        ]
+      ]
+    },
+    {
+      "id": "sv-rq",
+      "name": "SpeechVerse（BEST-RQ 版）",
+      "groups": [
+        "speechverse"
+      ],
+      "family": "A",
+      "chains": [
+        [
+          "audio",
+          "svbrq",
+          "sv-rq"
+        ]
+      ]
+    },
+    {
+      "id": "usm",
+      "name": "Google USM（非通用 LLM）",
+      "groups": [
+        "usm"
+      ],
+      "family": "A",
+      "chains": [
+        [
+          "audio",
+          "usmssl",
+          "usmft"
+        ]
+      ]
+    },
+    {
+      "id": "gem-small",
+      "name": "Gemma 4 E2B / E4B（有塔）",
+      "groups": [
+        "usm"
+      ],
+      "family": "A",
+      "chains": [
+        [
+          "audio",
+          "gemma-small"
+        ]
+      ]
+    },
+    {
+      "id": "granite",
+      "name": "Granite Speech 3.3（纯 CTC 起点）",
+      "groups": [
+        "gran"
+      ],
+      "family": "E",
+      "chains": [
+        [
+          "audio",
+          "gran-ctc",
+          "gran-llm"
+        ]
+      ]
+    },
+    {
+      "id": "freeze",
+      "name": "Freeze-Omni",
+      "groups": [
+        "freeze"
+      ],
+      "family": "E",
+      "chains": [
+        [
+          "audio",
+          "freeze-ctc",
+          "freeze-j",
+          "freeze-p"
+        ]
+      ]
+    },
+    {
+      "id": "owsm",
+      "name": "OWSM v3.1 medium（独立 ASR）",
+      "groups": [
+        "wh"
+      ],
+      "family": "D",
+      "chains": [
+        [
+          "audio",
+          "owsm"
+        ]
+      ]
+    },
+    {
+      "id": "qwen-omni",
+      "name": "Qwen3-Omni",
+      "groups": [
+        "q3"
+      ],
+      "family": "E",
+      "chains": [
+        [
+          "audio",
+          "q3tower",
+          "q3omni"
+        ]
+      ]
+    },
+    {
+      "id": "qwen-asr",
+      "name": "Qwen3-ASR",
+      "groups": [
+        "q3"
+      ],
+      "family": "E",
+      "chains": [
+        [
+          "audio",
+          "q3asr-t",
+          "q3asr"
+        ]
+      ]
+    },
+    {
+      "id": "qwen30",
+      "name": "Qwen-Audio-3.0-ASR（SSL 再 AED）",
+      "groups": [
+        "q30"
+      ],
+      "family": "E",
+      "chains": [
+        [
+          "audio",
+          "q30ssl",
+          "q30aed",
+          "q30join",
+          "q30rl"
+        ]
+      ]
+    },
+    {
+      "id": "step",
+      "name": "Step-Audio 2",
+      "groups": [
+        "step"
+      ],
+      "family": "E",
+      "chains": [
+        [
+          "audio",
+          "stepenc",
+          "stepjoin",
+          "stepsft"
+        ]
+      ]
+    },
+    {
+      "id": "af2",
+      "name": "Audio Flamingo 2（AF-CLAP）",
+      "groups": [
+        "af2"
+      ],
+      "family": "F",
+      "chains": [
+        [
+          "audio",
+          "clap",
+          "af2j"
+        ]
+      ]
+    },
+    {
+      "id": "music",
+      "name": "MERT → MU-LLaMA",
+      "groups": [
+        "music"
+      ],
+      "family": "F",
+      "chains": [
+        [
+          "audio",
+          "mert",
+          "mu"
+        ]
+      ]
+    },
+    {
+      "id": "sgpt",
+      "name": "SpeechGPT（离散语义单位）",
+      "groups": [
+        "speechgpt"
+      ],
+      "family": "G",
+      "chains": [
+        [
+          "audio",
+          "mhubert",
+          "sgpt",
+          "sgpt3"
+        ]
+      ]
+    },
+    {
+      "id": "moshi",
+      "name": "Mimi → Moshi（神经 codec）",
+      "groups": [
+        "moshi"
+      ],
+      "family": "G",
+      "chains": [
+        [
+          "audio",
+          "mimi",
+          "moshi",
+          "moshi-post"
+        ]
+      ]
+    },
+    {
+      "id": "mel",
+      "name": "Mel-LLM（浅前端）",
+      "groups": [
+        "mel"
+      ],
+      "family": "H",
+      "chains": [
+        [
+          "audio",
+          "shallow",
+          "mel"
+        ]
+      ]
+    },
+    {
+      "id": "msp",
+      "name": "MSP（无独立深塔）",
+      "groups": [
+        "mel"
+      ],
+      "family": "H",
+      "chains": [
+        [
+          "audio",
+          "shallow",
+          "msp",
+          "msp-post"
+        ]
+      ]
+    },
+    {
+      "id": "dota",
+      "name": "DOTA-634M",
+      "groups": [
+        "direct"
+      ],
+      "family": "H",
+      "chains": [
+        [
+          "audio",
+          "shallow",
+          "dota"
+        ]
+      ]
+    },
+    {
+      "id": "rich",
+      "name": "RichASR",
+      "groups": [
+        "direct"
+      ],
+      "family": "H",
+      "chains": [
+        [
+          "audio",
+          "shallow",
+          "rich"
+        ]
+      ]
+    },
+    {
+      "id": "ntt",
+      "name": "NTT decoder-only Conformer",
+      "groups": [
+        "direct"
+      ],
+      "family": "H",
+      "chains": [
+        [
+          "audio",
+          "shallow",
+          "ntt"
+        ]
+      ]
+    },
+    {
+      "id": "gem12",
+      "name": "Gemma 4 12B Unified",
+      "groups": [
+        "native"
+      ],
+      "family": "H",
+      "chains": [
+        [
+          "audio",
+          "shallow",
+          "g12"
+        ]
+      ]
+    },
+    {
+      "id": "ink",
+      "name": "Inkling-Small（初代）",
+      "groups": [
+        "native"
+      ],
+      "family": "H",
+      "chains": [
+        [
+          "audio",
+          "shallow",
+          "ink"
+        ]
+      ]
+    },
+    {
+      "id": "card",
+      "name": "CARD（训练用教师、推理去塔）",
+      "groups": [
+        "card"
+      ],
+      "family": "H",
+      "chains": [
+        [
+          "audio",
+          "shallow",
+          "card-tr",
+          "card-ft"
+        ],
+        [
+          "audio",
+          "clap-t",
+          "card-tr",
+          "card-ft"
+        ]
+      ]
+    }
+  ],
+  "edges": [
+    [
+      "af3base",
+      "afchat"
+    ],
+    [
+      "afw",
+      "af3base"
+    ],
+    [
+      "audio",
+      "beats"
+    ],
+    [
+      "audio",
+      "clap"
+    ],
+    [
+      "audio",
+      "clap-t"
+    ],
+    [
+      "audio",
+      "fr-aed"
+    ],
+    [
+      "audio",
+      "freeze-ctc"
+    ],
+    [
+      "audio",
+      "gemma-small"
+    ],
+    [
+      "audio",
+      "gran-ctc"
+    ],
+    [
+      "audio",
+      "hux"
+    ],
+    [
+      "audio",
+      "hybrid"
+    ],
+    [
+      "audio",
+      "jphu"
+    ],
+    [
+      "audio",
+      "luise"
+    ],
+    [
+      "audio",
+      "luise-ml"
+    ],
+    [
+      "audio",
+      "mert"
+    ],
+    [
+      "audio",
+      "mhubert"
+    ],
+    [
+      "audio",
+      "mimi"
+    ],
+    [
+      "audio",
+      "owsm"
+    ],
+    [
+      "audio",
+      "q30ssl"
+    ],
+    [
+      "audio",
+      "q3asr-t"
+    ],
+    [
+      "audio",
+      "q3tower"
+    ],
+    [
+      "audio",
+      "shallow"
+    ],
+    [
+      "audio",
+      "stepenc"
+    ],
+    [
+      "audio",
+      "svbrq"
+    ],
+    [
+      "audio",
+      "usmssl"
+    ],
+    [
+      "audio",
+      "w2b"
+    ],
+    [
+      "audio",
+      "w2l"
+    ],
+    [
+      "audio",
+      "w3"
+    ],
+    [
+      "audio",
+      "wavlm-base"
+    ],
+    [
+      "audio",
+      "wavlm-l"
+    ],
+    [
+      "audio",
+      "whv2"
+    ],
+    [
+      "beats",
+      "salmonn"
+    ],
+    [
+      "card-tr",
+      "card-ft"
+    ],
+    [
+      "clap",
+      "af2j"
+    ],
+    [
+      "clap-t",
+      "card-tr"
+    ],
+    [
+      "fr-aed",
+      "fr-llm"
+    ],
+    [
+      "fr-aed",
+      "fr-ts"
+    ],
+    [
+      "freeze-ctc",
+      "freeze-j"
+    ],
+    [
+      "freeze-j",
+      "freeze-p"
+    ],
+    [
+      "gran-ctc",
+      "gran-llm"
+    ],
+    [
+      "hux",
+      "slctc"
+    ],
+    [
+      "hybrid",
+      "rw-llm"
+    ],
+    [
+      "jphu",
+      "jpgpt"
+    ],
+    [
+      "llamain",
+      "llamaout"
+    ],
+    [
+      "luise",
+      "seed-llm"
+    ],
+    [
+      "luise-ml",
+      "seed-ml"
+    ],
+    [
+      "mert",
+      "mu"
+    ],
+    [
+      "mhubert",
+      "sgpt"
+    ],
+    [
+      "mimi",
+      "moshi"
+    ],
+    [
+      "moshi",
+      "moshi-post"
+    ],
+    [
+      "msp",
+      "msp-post"
+    ],
+    [
+      "q2audio",
+      "q2post"
+    ],
+    [
+      "q30aed",
+      "q30join"
+    ],
+    [
+      "q30join",
+      "q30rl"
+    ],
+    [
+      "q30ssl",
+      "q30aed"
+    ],
+    [
+      "q3asr-t",
+      "q3asr"
+    ],
+    [
+      "q3tower",
+      "q3omni"
+    ],
+    [
+      "seed-llm",
+      "seed-ctx"
+    ],
+    [
+      "sgpt",
+      "sgpt3"
+    ],
+    [
+      "shallow",
+      "card-tr"
+    ],
+    [
+      "shallow",
+      "dota"
+    ],
+    [
+      "shallow",
+      "g12"
+    ],
+    [
+      "shallow",
+      "ink"
+    ],
+    [
+      "shallow",
+      "mel"
+    ],
+    [
+      "shallow",
+      "msp"
+    ],
+    [
+      "shallow",
+      "ntt"
+    ],
+    [
+      "shallow",
+      "rich"
+    ],
+    [
+      "slctc",
+      "slam-llm"
+    ],
+    [
+      "stepenc",
+      "stepjoin"
+    ],
+    [
+      "stepjoin",
+      "stepsft"
+    ],
+    [
+      "svbrq",
+      "sv-rq"
+    ],
+    [
+      "usmssl",
+      "usmft"
+    ],
+    [
+      "w2b",
+      "w2bl"
+    ],
+    [
+      "w3",
+      "afw"
+    ],
+    [
+      "w3",
+      "llamain"
+    ],
+    [
+      "w3",
+      "q2audio"
+    ],
+    [
+      "wavlm-base",
+      "wavllm"
+    ],
+    [
+      "wavlm-l",
+      "sv-wlm"
+    ],
+    [
+      "whv2",
+      "q1audio"
+    ],
+    [
+      "whv2",
+      "salmonn"
+    ],
+    [
+      "whv2",
+      "wavllm"
+    ]
+  ],
+  "overview": [
+    "w3",
+    "afw",
+    "af3base",
+    "afchat",
+    "q2audio",
+    "luise",
+    "seed-llm",
+    "hybrid",
+    "rw-llm",
+    "fr-aed",
+    "fr-ts",
+    "fr-llm",
+    "gran-ctc",
+    "gran-llm",
+    "whv2",
+    "beats",
+    "salmonn",
+    "clap",
+    "af2j",
+    "mimi",
+    "moshi",
+    "shallow",
+    "mel"
+  ],
+  "edge_semantics": {
+    "from_audio": "按音频来源选择的起点，不表示同一语料或权重",
+    "solid": "已核查的权重 / 表征接入或训练先后",
+    "dashed": "旁路、训练教师或无独立输入深塔的设计选择"
+  },
+  "version": "branch-map-v1",
+  "scope_model_ids": [
+    "seed",
+    "jphubert",
+    "roots",
+    "slam",
+    "speechverse",
+    "rw",
+    "fire",
+    "af3",
+    "gran",
+    "freeze",
+    "wh",
+    "q12",
+    "q3",
+    "q30",
+    "af2",
+    "salmonn",
+    "wavllm",
+    "music",
+    "usm",
+    "llama",
+    "step",
+    "speechgpt",
+    "moshi",
+    "mel",
+    "direct",
+    "card",
+    "native"
+  ]
+}

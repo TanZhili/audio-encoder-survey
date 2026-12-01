@@ -1,0 +1,1101 @@
+=== PDF PAGE 1 ===
+                   Integrating Pre-Trained Speech and Language Models
+                              for End-to-End Speech Recognition
+
+                              Yukiya Hono, Koh Mitsuda, Tianyu Zhao,
+                           Kentaro Mitsui, Toshiaki Wakatsuki, Kei Sawada
+
+                                                   rinna Co., Ltd.
+                   {yuhono,kohmi,tianyuz,kemits,towaka,keisawada}@rinna.co.jp
+
+
+                          Abstract                    methods typically employ external language model-
+                                                             fused decoding, which complicates the decoding
+               Advances in machine learning have made it
+                                                                 process. Although a more recent study (Radford
+                   possible to perform various text and speech pro-
+                                                                         et al., 2023) showed remarkable success with a                  cessing tasks, such as automatic speech recog-
+                   nition (ASR), in an end-to-end (E2E) manner.       single encoder-decoder model using 680k hours2024         E2E approaches utilizing pre-trained models       of weakly supervised labeled data without such
+                   are gaining attention for conserving training        pre-training models and decoding fusion, it is chal-
+                  data and resources. However, most of their       lenging to collect data on this scale.Jun            applications in ASR involve only one of ei-                                                                  In natural language processing (NLP) research,
+6             ther a pre-trained speech or a language model.                                                                     large language models (LLMs) pre-trained on mas-
+                 This paper proposes integrating a pre-trained
+                                                                    sive amounts of text data have significantly im-
+                 speech representation model and a large lan-
+                                                               pacted NLP benchmarks, such as question answer-                guage model (LLM) for E2E ASR. The pro-
+                posed model enables the optimization of the        ing, knowledge retrieval, and natural language un-
+                    entire ASR process, including acoustic feature       derstanding (Radford et al., 2018; Black et al.,
+                   extraction and acoustic and language model-      2022; Chowdhery et  al., 2023; Touvron et  al.,
+                    ing, by combining pre-trained models with a       2023).  In recent years, the success of LLMs[eess.AS]
+                   bridge network and also enables the application                                                            has sparked research interest in integrating LLMs
+                  of remarkable developments in LLM utiliza-
+                                                            with other modalities such as images, audio, and
+                     tion, such as parameter-efficient domain adap-
+                                                            video (Alayrac et al., 2022; Li et al., 2023; Zhu                    tation and inference optimization. Experimen-
+                        tal results demonstrate that the proposed model         et al., 2024; Chang et al., 2023; Zhang et al., 2023;
+                  achieves a performance comparable to that of      Shen et al., 2023; Wang et al., 2023b; Rubenstein
+               modern E2E ASR models by utilizing power-        et al., 2023; Fathullah et al., 2024; Wu et al., 2023;
+                     ful pre-training models with the proposed inte-      Pan et al., 2023; Yu et al., 2024; Chen et al., 2023a).
+                   grated approach.                                Pioneering studies (Zhang et al., 2023; Shen et al.,
+                                                         2023) utilized LLM as a control hub with several
+          1  Introduction
+                                                                  well-trained speech expert models. Several stud-
+            Mainstream of automatic speech recognition (ASR)    ies have investigated feeding the audio information
+            has shifted from  traditional pipeline methods    to the LLM as a prompt so that the decoder-onlyarXiv:2312.03668v2        to end-to-end (E2E) ones (Graves et al., 2013;   Transformer (Vaswani et al., 2017) can adapt to
+           Chorowski  et  al., 2015).  Some of the key   speech processing tasks (Chang et al., 2023; Zhang
+             techniques in E2E ASR include a connection-    et al., 2023; Wang et al., 2023b; Rubenstein et al.,
+                 ist temporal classification (CTC) (Graves et al.,   2023; Fathullah et al., 2024; Wu et al., 2023; Pan
+             2013), and an attention-based encoder-decoder    et al., 2023; Yu et al., 2024). These methods demon-
+           model (Chorowski et al., 2015).  Alternatively,    strate superior performance in various speech-text
+            speech representation models trained in a self-   processing tasks such as ASR and automatic speech
+             supervised manner using large amounts of unla-    translation, benefiting from the powerful linguistic
+             beled speech data have also attracted considerable   knowledge of LLMs. In addition, some work on
+              attention (Baevski et al., 2020; Hsu et al., 2021).  ASR and speech synthesis have also shown the po-
+             Fine-tuning these models achieves a better per-    tential of a pure decoder-only Transformer that has
+           formance in downstream tasks, including ASR,   yet to be pre-trained (Tsunoo et al., 2023; Wang
+              particularly in low-data settings. However, these    et al., 2023a).
+=== PDF PAGE 2 ===
+   Inspired by recent successes in speech represen-   Rubenstein et al., 2023; Chen et al., 2023b) to the
+tation learning and LLMs, this paper proposes a   LLM, empowering the decoder-only Transformer
+novel E2E ASR model by integrating two large-    to recognize and generate multimodal content, in-
+scale pre-trained models, HuBERT (Hsu et al.,   cluding audio. In practice, continuous speech rep-
+2021) and GPT (Radford et al., 2018). Our pro-   resentations or discrete audio tokens are injected
+posed method benefits from the powerful language    into a linguistic embedding space.
+modeling and decoding capabilities of autoregres-      In the continuous representation-based approach,
+sive LLMs, eliminating the need for complex de-   Transformer-based speech encoders are often intro-
+coding processes, such as external language model-   duced to obtain speech representations from acous-
+fused decoding. Even with simple greedy decoding,    tic features such as Mel filterbank outputs. The
+our approach achieves a performance comparable   sequence length of these features is longer than that
+to that of recent well-trained and carefully designed    of text tokens since these kinds of features are often
+ASR models. Furthermore, our model can take   50 and 100 frames per second. Therefore, down-
+advantage of recent rapid developments in LLM   sampling using a convolution layer (Fathullah et al.,
+research fields, such as inference optimization tools   2024) or CTC compression (Gaido et al., 2021; Wu
+and rich domain adaptation knowledge, which sug-    et al., 2023; Pan et al., 2023) is often employed.
+gest promising avenues for future progress. The   Other approaches employ a Querying Transformer
+primary contributions of this paper are as follows:   (Q-Former) (Li et al., 2023) to convert variable-
+                                                     length speech representations into fixed-length out-
+    • We propose a fully E2E ASR model capable of                                                  put query representations, or an enhancement of
+     directly generating text token sequences from                                                    the Q-Former to extract segment-level query rep-
+     speech waveforms, integrating pre-trained Hu-                                                     resentations (Yu et al., 2024). These approaches
+   BERT and GPT models.                                                    involve pre-training the speech encoder module or
+                                  CTC compression network with paired speech and    • Through ablation tests, we identify the op-
+                                                           text data using CTC loss, or leveraging the encoder     timal way to integrate these two pre-trained
+                                            from a well-trained encoder-decoder ASR model.     models.
+                                                 This implies a substantial requirement for training
+    • We demonstrate the fine-tuning of the pro-   the speech processing model with ASR tasks.
+    posed model for domain adaptation, which      In the discrete representation-based approach,
+     will be helpful for insight into the deployment    the outputs of speech representation models such as
+     of the proposed model in practical use cases.   HuBERT (Hsu et al., 2021) and w2v-BERT (Chung
+                                                           et al., 2021) are discretized via k-means, or neu-
+We call the proposed model Nue-ASR1 and release                                                            ral audio codec models such as EnCodec (Défos-
+an inference code with the model checkpoint for                                                  sez et al., 2023) are utilized to extract discrete to-
+Japanese E2E ASR2.                                            ken from speech waveforms. To address the gap
+                                             between the sequence lengths of speech and text
+2  Related Work
+                                                    tokens, a technique has also been proposed to re-
+There has been a recent surge in the use of LLMs   move adjacent duplicate indices. Discrete speech
+for speech processing tasks, including ASR. This    tokens can be treated similarly to text tokens by
+emerging trend reflects a growing awareness of the    extending the LLM vocabulary. However, detailed
+potential of LLMs to apply their ability to perform    information in speech may not be fully exploited,
+a variety of tasks.                              and optimization is inherently a two-step process.
+  The primary approach to directly exploiting      This paper integrates a pre-trained speech repre-
+LLMs for speech processing tasks is to feed the    sentation model with the LLM to utilize the speech
+continuous representation obtained from the speech    representations extracted from speech waveforms
+processing model (Fathullah et al., 2024; Wu et al.,   as continuous features directly. Our method, cat-
+2023; Pan et al., 2023; Yu et al., 2024) or dis-   egorized as a continuous representation-based ap-
+cretized features from its representation (Chang    proach, diverges from prior studies by not relying
+et al., 2023; Zhang et al., 2023; Wang et al., 2023b;   on signal processing-based acoustic features, thus
+                                                completely enjoying the advantages of a speech
+   1The name comes from the Japanese word “Nue,” one of
+the Japanese legendary creatures “Y¯okai.”                   representation model with self-supervised learn-
+   2https://huggingface.co/rinna/nue-asr              ing. The integrated model with a convolution-based
+=== PDF PAGE 3 ===
+                                                                Predicted Text Tokens
+                                                     follows:
+                               Next-Token Prediction:   𝑦$     𝑦!     𝑦"     𝑦#     eos
+                                               IY                           LLM (GPT-NeoX)                          p(y|s; θLM) =                                                                            p(yi|y<i, s; θLM),    (1)
+    Embedding:                                                                i=1
+
+     Text Token:   bos                                           sep    𝑦$     𝑦!     𝑦"     𝑦#
+                              Bridge Network                       where y<i is the generated text sequence before
+                                                 time step i, I is the number of tokens contained in
+  Speech Representation:
+                                                      the text sequence, and θLM denotes the parameters
+                       Speech Encoder (HuBERT)                         of the LLM.
+                            Transformer Encoder
+                                                    3.2  Prompting speech information
+                            Convolutional Encoder
+                                We adopted a pre-trained HuBERT model as the
+                            Input Speech Waveform                       speech encoder, focusing on the potential of self-
+Figure 1: Overview of the proposed model. All modules    supervised speech representation learning with
+of the speech encoder, bridge network, and LLM, except    large amounts of speech data. HuBERT contains a
+the convolutional waveform encoder, are simultaneously    convolutional waveform encoder and a BERT-like
+optimized in an E2E manner.                        Transformer-based encoder (Devlin et al., 2019),
+                                                         that is trained in a self-supervised manner using a
+bridge network can be trained with only a single   masked prediction objective (Hsu et al., 2021).
+causal language modeling objective. Consequently,     The output of the speech encoder is fed into the
+it achieves fully E2E ASR by directly processing    bridge network, which converts the speech repre-
+speech waveforms, exploiting the combined ca-   sentations into the embedding space of the LLM.
+pabilities of speech models and LLMs. This pa-   Because the output of HuBERT is a 20 ms shifted
+per focuses on the ASR task, which is appropriate    feature sequence, the sequence length is longer
+as a first consideration for integrating pre-trained    than that of text tokens, making direct handling
+speech and language models for E2E speech pro-   by the LLM inefficient. Therefore, sequence com-
+cessing tasks. It can assess whether speech infor-   pression is performed when a bridge network maps
+mation is accurately passed to the LLM without   HuBERT features onto the LLM embedding space.
+missing any content.                                Several studies (Gaido et al., 2021; Wu et al., 2023;
+                                           Pan et al., 2023; Tsunoo et al., 2023) introduces
+3  Methodologies                    CTC compression based on the tokens predicted
+                                          by CTC (Graves et al., 2013). Motivated by the
+An overview of the proposed model is presented in
+                                                 success of previous studies, the following three
+Fig 1. This model consists of three main compo-
+                                             methods are considered for sequence compression
+nents: speech encoder, bridge network, and LLM.
+                                                        in bridge networks.
+3.1  Leveraging LLMs for speech recognition
+                                          Downsampling: The output sequence from Hu-
+The  proposed  model  uses  a  decoder-only      BERT is downsampled to a quarter of its origi-
+Transformer-based LLM  to  perform  speech         nal length using two convolutional layers with
+recognition as next-token prediction. Any LLM        a kernel size of 4 and a stride of 2.
+can be used. We adopted the pre-trained GPT-
+NeoX (Andonian et al., 2021), a GPT variant with  CTC remove: The output frames of HuBERT that
+a modified architecture for the Transformer layer     CTC predicts as blank are removed. CTC
+and an alternative positional encoding mechanism         prediction is performed by adding a dedicated
+called rotary embedding (Su et al., 2021) to replace        softmax layer on top of the HuBERT encoder
+the original learnable position embeddings.  In         as a CTC branch.
+practice, a speech waveform x is fed into an
+                               CTC average: The adjacent output frames of Hu-
+speech encoder to obtain speech representations,
+                                      BERT that CTC predicts as the same symbol
+followed by a bridge network to convert the
+                                                           are averaged. CTC prediction is performed in
+speech representations into the embedding space
+                                                          the same manner as CTC remove.
+of text tokens to feed LLM as speech prompts.
+Given speech prompt s, the generation of the   The details of the bridge network using these three
+corresponding text sequence y is formulated as   methods are shown in Fig 2. CTC remove and
+=== PDF PAGE 4 ===
+       Speech Embedding               Speech Embedding                   As a popular technique for adapting large-scale
+         Linear Projection                   Linear Projection                LLMs to new datasets or tasks at a minimal cost,
+                                                     CTC Branch         parameter efficient fine-tuning (PEFT) (Houlsby
+             Conv.                          Blank removal              _  n  n  u  _  _  e  e  _       et al., 2019) has recently gained attention. Most of
+                                                    CTC Prediction         the previous studies (Zhang et al., 2023; Fathullah
+      Speech Representation             Speech Representation                          et al., 2024; Wu et al., 2023; Pan et al., 2023) to
+   (a): Downsampling                         (b): CTC remove
+                                                 extend LLMs to speech processing tasks have use
+                    Speech Embedding                              low-rank adaptation (LoRA) (Hu et al., 2022) to
+                                              perform PEFT. LoRA allows for efficient adapta-
+                       Linear Projection             CTC Branch                    tion by modifying a smaller subset of model’s pa-
+                    Frame averaging             _  n  n  u  _  _  e  e  _                rameters, enabling task-specific adjustments with-
+                                      CTC Prediction
+                   Speech Representation                                out the extensive computational overhead typically
+                                 (c): CTC average                        associated with training large models. Therefore,
+                                                            this study will also examine the optimization of an
+Figure 2: The details of the bridge network.  In (b)                                                            efficient LLM part using LoRA.
+CTC remove and (c) CTC average, a dedicated softmax
+                                             Through these methodologies, our study aims
+layer is placed on top of the HuBERT encoder as a CTC
+                                                       to create an efficient and effective bridge betweenbranch. An additional CTC loss is also introduced.
+                                                 speech and text modalities, harnessing the strengths
+                                                    of pre-trained speech and language models.
+CTC average are denoted as CTC compression in
+the following sections.                                       4  Experiments
+
+3.3  Training strategy
+                                                    4.1  Setup
+The proposed model can be trained using a causal
+                                           To evaluate the performance of the proposed model,
+language modeling loss function as follows:
+                                    we conducted Japanese ASR experiments using
+                          I                              publicly available speech corpora. We used the
+      LLM = − X log p(yi|y<i, s).       (2)   ReazonSpeech corpus (v1.0) (Yin et al., 2023), a
+                    i=1                            19,000-hour speech corpus collected from Japanese
+                                TV programs with a 16 kHz sampling. We used
+Furthermore, when CTC compression is applied
+                                               1,000 utterances as development data, 1,000 dif-
+within the bridge network, the model should be
+                                                        ferent utterances as test data, and the remainder as
+trained using CTC loss LCTC (Graves et al., 2006)
+                                                        training data. Before ASR training, all symbols ex-
+along with the causal language modeling loss, as
+                                                    cept hyphens, apostrophes, punctuation, and ques-
+follows:
+                                                         tion marks were removed as part of the text normal-
+     LLM+CTC = LLM + λCTCLCTC,     (3)    ization process. Further details of the dataset are
+                                                 provided in the Appendix A.
+where λCTC is a hyperparameter to controlling the     To initialize the speech encoder, we used a
+weight of CTC loss.                                  pre-trained japanese-hubert-base3 model (Sawada
+   Intuitively, to maximize the performance of our    et al., 2024), which was trained on the Reazon-
+proposed model,  it would be desirable to train   Speech corpus, consisting of 7-layer convolutions
+all parameters of the speech encoder, bridge net-   and a 12-layer Transformer with 768 hidden units
+work, and LLM simultaneously. This holistic ap-   and 12 attention heads. To initialize the LLM,
+proach ensures complete integration and optimiza-  we used a pre-trained japanese-gpt-neox-3.6b4
+tion across all components in a fully E2E manner.   model (Sawada et al., 2024), which was trained on
+However, because pre-trained models, especially   approximately 312.5 billion tokens, consisting of a
+LLM, have many parameters, full-parameter fine-   36-layer Transformer with 2,816 hidden units and
+tuning of these models is computationally expen-   22 attention heads. We used a SentencePiece (Kudo
+sive. It is also worth considering the effectiveness   and Richardson, 2018)-based tokenizer. The tok-
+of the built-in capabilities of these pre-trained mod-
+                                                        3https://huggingface.co/rinna/els for ASR tasks. Therefore, this paper will also
+                                                    japanese-hubert-base
+consider cases where each model is frozen through       4https://huggingface.co/rinna/
+experiments in Section 4.2.                          japanese-gpt-neox-3.6b
+=== PDF PAGE 5 ===
+enizer had a vocabulary size of 32,000. The pro-            Model description     CER [%] (↓)                                                           IDs
+posed models were trained on four NVIDIA A100         HuBERT  GPT   Reazon  JSUT  CV8.0
+80GB GPUs for a single run of five epochs with                                            HuBERT + GPT (w/ Downsampling)
+four gradient accumulations. The total batch size      A1    Frozen    Full FT     9.7     10.4    10.2
+was set to 64 utterances per GPU. The optimizer      A2    Full FT    Frozen    10.8     19.1    13.4
+was AdamW (Loshchilov and Hutter, 2019) with      A3    Full FT    Full FT     8.4      8.6      9.2
+                                                A4    Full FT   PEFT     10.4     14.8    12.1
+parameters β1 = 0.9, β2 = 0.999, and a weight
+                                              HuBERT-CTC + GPT (w/ CTC remove)
+decay factor of 0.05. The learning rate was lin-                                                   B1    Frozen    Full FT     9.1     12.1    11.9
+early warmed up over a quarter of the epoch up       B2    Full FT    Frozen    13.6     18.5    18.4
+to a peak value of 0.0001 followed by a cosine-      B3    Full FT    Full FT     7.8     12.1    10.4
+                                                   B4    Full FT   PEFT     10.2     21.6    14.6
+decaying schedule. The wall-time required to train
+the proposed model was approximately 56 hours.     HuBERT-CTC + GPT (w/ CTC average)
+                                                   C1    Frozen    Full FT     8.6     11.9    10.6
+For CTC compression, λCTC was set to 0.5. To       C2    Full FT    Frozen    10.5     17.0    15.1
+efficiently train the proposed model with CTC com-      C3    Full FT    Full FT     7.8     11.5     9.7
+pression, HuBERT was fine-tuned in advance using       C4    Full FT   PEFT     10.1     15.3    13.0
+only the CTC loss. This CTC fine-tuned model is     HuBERT-CTC
+referred to as HuBERT-CTC hereinafter. In the      D     Frozen         -       16.3     23.8    21.5
+preliminary experiments, we found that the convo-
+                                                     Table 1: ASR results of ablation test with Reazon-
+lutional waveform encoder in HuBERT should be                                                Speech test set, JSUT basic5000, and Common Voice
+frozen for stable training of the proposed model.                                                         8.0 (CV8.0) test set.
+  We optimized the inference process of the
+GPT in the proposed model using DeepSpeed-
+                                            by calculating character error rates (CERs) for text
+Inference (Aminabadi et al., 2022). Greedy search
+                                          by removing all symbols, including punctuation
+was used for inference the proposed model. We
+                                               marks, and converting numbers to words using
+investigated suitable decoding strategies for the
+                                            num2words5.
+proposed model in Appendix C.1.
+                                           The results are presented in Table 1. All mod-
+4.2  Ablation study                                  els integrating HuBERT and GPT (A1–4, B1–4,
+                                          C1–4) significantly outperformed HuBERT-CTCThe performance of the proposed model was com-
+                                                    (D). The results show that integrating HuBERTpared under various conditions.  In addition to
+                                                with GPT, which has vast linguistic knowledge,the ReazonSpeech test set, we used two other
+                                              improves recognition accuracy. In addition, fine-Japanese speech corpora for evaluation: 1) JSUT
+                                                  tuning the full parameters of both HuBERT andbasic5000 (Sonobe et al., 2017), which contains
+                                  GPT (A3, B3, C3) achieved lower CERs, regard-5,000 utterances by a single female speaker with
+                                                         less of the bridge network type. We also observedhigh-quality recordings for speech synthesis, and
+                                                         that GPT fine-tuning was more effective than Hu-2) Common Voice 8.0 (CV8.0) Japanese  test
+                                  BERT fine-tuning. When GPT was frozen (A2,set (Ardila et al., 2020), which consists of 4,483
+                                              B2, C2), the bridge network was forced to map theutterances by multiple speakers. The detailed in-
+                                                 speech representation to the LLM embedding spaceformation of additional datasets is provided in Ap-
+                                                         suitable for text tokens to perform the ASR task viapendix A.
+                                   GPT in a zero-shot manner. By contrast, GPT fine-
+  As introduced in Section 3.2, we compared three
+                                                   tuning enhanced the ability to handle speech infor-
+methods of bridging the HuBERT output space and
+                                               mation directly and appropriately. When HuBERT
+the GPT input embedding space: Downsampling
+                                          was frozen (A1, B1, C1), the recognition accuracy
+with convolution, CTC remove, and CTC average.
+                                                 decreased only slightly because GPT could be op-In each case, we compared whether to fine-tune
+                                                 timized to handle speech information. This alsothe HuBERT encoder and GPT. Following previ-
+                                                  implies that pre-trained HuBERT and HuBERT-
+ous studies (Fathullah et al., 2024), we investigated
+                                 CTC already have the potential to extract usefulusing LoRA to efficiently fine-tune GPT param-
+                                                       features for ASR.eters with a rank parameter R = 32 instead of
+                                                     In evaluating the system that performed PEFTfull-parameter fine-tuning (Full FT). We also in-
+                                                  with LoRA on GPT (A4, B4, C4), we observed thatcluded a method that uses only HuBERT-CTC in
+this comparison. We measured ASR performance       5https://github.com/savoirfairelinux/num2words
+=== PDF PAGE 6 ===
+its performance exceeded that of the corresponding        Transformer-based decoder trained on the Rea-
+system with a frozen GPT (A2, B2, C2). However,       zonSpeech corpus (Yin et al., 2023). This is a
+it did not reach the level of systems that had un-         character-level ASR model with joint decod-
+dergone full-parameter fine-tuning (A3, B3, C3).        ing by combining both attention-based and
+These results suggest that GPT optimization signif-     CTC scores. Language model fused decoding
+icantly contributes to achieving high recognition       was also performed using an external LSTM-
+accuracy in the proposed model.                       based language model.
+  Here, we compare sequence compression tech-
+                                            Whisper7: An  encoder-decoder  Transformer
+niques in bridge networks among models using
+                                              model  trained on the  large-scale weakly
+the same training strategies. When comparing the
+                                                        labeled speech data (Radford et al., 2023).
+CTC-based compression methods, CTC average
+                                              The base, small, medium and large-v2 models
+groups (C1–3) demonstrated better performance
+                                                were trained on 680k hours of multilingual
+in all training strategies than CTC remove groups
+                                                   speech data, including 7k hours of Japanese
+(B1–3), particulally for the JSUT basic5000 and
+                                                    speech data. The large-v3 model was trained
+CV8.0 test sets. This result differs from previous
+                                                on 1M hours of weakly labeled and 4M hours
+ASR studies that employed a decoder-only Trans-
+                                                         of pseudo-labeled data.
+former model (Tsunoo et al., 2023), which could
+be attributed to whether or not pre-training models   These models operate on the 80-dimensional log
+were used or the fact that a different target lan-   Mel-spectrograms instead of raw waveforms, un-
+guage may have affected the results. In contrast,    like the proposed model.
+Downsampling (A1–3) showed different trends for      This experiment was performed using the Rea-
+different test sets. CTC average (C1–3) showed   zonSpeech test set, JSUT basic5000, and CV8.0
+improved performance on the ReazonSpeech test    test sets and three evaluation sets from the Corpus
+set, yet Downsampling (A1-3) consistently outper-   of Spontaneous Japanese (CSJ) (Maekawa et al.,
+formed CTC on JSUT basic5000 and CV8.0, mark-   2000) to evaluate robustness to a broader domain.
+ing a departure from prior findings (Tsunoo et al.,   The CSJ data are recordings of actual and mock
+2023; Wu et al., 2023). The results suggest that   conference lectures that contain more fillers, dis-
+CTC-based compression is sensitive to the domain    fluency, and mispronounced words than the other
+match between the training and evaluation data. Al-   corpora. Note that the transcription tendency dif-
+though CTC compression can effectively compress    fers from that of the written text. We measured
+the sequence of speech representations to be close    the average real-time factor (RTF) on an NVIDIA
+to the text length, CTC compression’s inaccuracies,  T4 GPU using the first 100 utterances from JSUT
+often due to prediction errors, can negatively im-   basic5000.
+pact GPT-driven text generation. In addition, allow-     The results are presented in Table 2. The in-
+ing the speech encoder to perform CTC prediction    ference speed of the proposed model improved
+implies a shift to a two-stage model, potentially   1.4 times faster with DeepSpeed-Inference while
+compromising end-to-end optimization compared    maintaining recognition accuracy.  Next, we fo-
+to downsampling. A detailed analysis can be found   cused on the results of recognition accuracy. The
+in Appendix B.1. We also investigated the utilizing    results on ReazonSpeech test set shows that the pro-
+different speech encoder in Appendix C.2.          posed model outperforms the all beam size settings
+                                                   of reazonspeech-espnet-v1, which is the encoder-
+4.3  Comparison with other ASR models                                                decoder model trained on the same ReazonSpeech
+We evaluated the performance of the proposed    corpus, in the in-domain scenario. On the JSUT
+model in comparison with publicly available ASR    basic5000 and CV8.0 test sets, the proposed model
+models. The proposed model is denoted A3 in Ta-   achieved a lower CER than reazonspeech-espnet-
+ble 1. We also compared the results of the proposed   v1 with a beam size of 1, although the CER was
+model with and without DeepSpeed-Inference op-    slightly worse than reazonspeech-espnet-v1 with
+timization. The following models were used as   beam sizes of 5 or 20.  The proposed model
+baseline E2E ASR models:                        achieved comparable performance with a lower
+
+                                                        6https://huggingface.co/reazon-research/
+reazonspeech-espnet-v16: An  encoder-decoder    reazonspeech-espnet-v1
+    model using a Conformer-based encoder and       7https://github.com/openai/whisper
+=== PDF PAGE 7 ===
+                                             CER [%] (↓)
+                          Model   Beam
+  Model name                           params.     size   Reazon    JSUT    CV8.0         CSJ        RTF (↓)
+                                                             test     basic5000     test    Eval1   Eval2   Eval3
+
+                                       1       12.0        8.7       10.5     22.9     20.1     15.3      0.06
+  reazonspeech-espnet-v1      90M      5        9.1         7.6        9.0     21.4     18.6     15.3      0.20
+                                      20       8.7         7.5        8.9     21.8     19.1     15.5      0.27
+
+                                       1       38.6       23.5       25.7     29.9     27.5     25.9      0.06
+  Whisper-base             74M
+                                       5       35.4       22.2       23.6     28.0     25.7     24.2      0.08
+
+                                       1       27.3       14.1       14.9     21.7     21.5     18.0      0.10
+  Whisper-small            244M
+                                       5       24.0       13.6       13.9     20.9     20.2     17.4      0.14
+
+                                       1       21.6        9.6       10.8     19.3     17.6     15.0      0.21
+  Whisper-medium          769M
+                                       5       20.6        9.4       10.7     18.5     17.3     14.9      0.28
+
+                                       1       21.8        8.1        9.4     23.7     17.1     19.6      0.31
+  Whisper-large-v2           1,541M
+                                       5       20.3        7.9        9.2     17.9     16.3     16.3      0.49
+
+                                       1       12.4        7.1        8.2     17.2     15.6     14.8      0.30
+  Whisper-large-v3           1,541M
+                                       5       11.9        7.1        8.0     17.0     15.6     15.6      0.46
+
+  Proposed model
+    w/o DeepSpeed-Inference              1        8.4         8.6        9.1     31.0     26.6     22.9      0.22
+                          3,708M
+    w/ DeepSpeed-Inference               1        8.4         8.6        9.2     30.9     26.6     22.9      0.15
+
+Table 2: ASR results of the proposed model and the publicly available ASR models on the ReazonSpeech test set,
+JSUT basic5000, CV8.0 test set, and three evaluation sets from CSJ. We compared different beam sizes in beam
+search decoding for inference of baseline models. Beam size 1 means greedy decoding.
+
+
+RTF and without complicated decoding procedures    speech files were automatically segmented for eval-
+such as explicit language model fused decoding,    uation, resulting in some segments containing mul-
+indicating the high potential of decoder-only model-    tiple sentences. This problem of dropping a part of
+based ASR. Compared with Whisper models, our    the text to be recognized possibly stems from the ar-
+model achieved the same performance as the large-    chitecture of the decoder-only Transformer. In the
+v2 model, with a lower RTF than the medium ver-   standard encoder-decoder models, source-target at-
+sion.  It does not reach the CER of the large-v3    tention layers can explicitly capture the alignment
+model; one reason was the amount of training data   between speech and text, while in the proposed
+used.  Training the proposed model on a larger   model, self-attention layers in the decoder-only
+speech corpus may close the gap. Additional analy-   Transformer capture the alignment. This structural
+sis of this experiment is provided in Appendix B.2.   difference to capture alignments may affect the
+  All models exhibited worse CERs on CSJ Eval    robustness of such a segment within multiple sen-
+sets than on the other test sets. This is because    tences. This problem might be mitigated by in-
+the compared models tended to ignore some words,   creasing the diversity of the training data, such as
+such as fillers and disfluencies. Note that our model   by including longer speech segments.
+performed significantly worse than the other mod-
+                                                    4.4  Domain adaptationels. A possible reason for this difference is that in
+the proposed model, the weight of the LLM part   Adapting models to specific domains is widely used
+was initialized with GPT pre-trained on written    to address the issue of robustness to out-of-domain
+texts where fillers and disfluencies did not appear.    data, including speech recognition. However, since
+Since the proposed model leverages on the text gen-   the amount of adaptive data is often limited in prac-
+eration ability of the LLM to recognize speech, it    tical use, it is beneficial to consider efficient adap-
+tends to drop some words corresponding to such    tation for proposed models with a large number of
+disfluencies and fillers.                        model parameters. Therefore, we conducted ad-
+  In addition, we found that the proposed model    ditional experiments to evaluate the domain adap-
+lost the first or last sentence when a given speech    tation performance of the proposed model with
+segment contained multiple sentences. Since the   PEFT, which has recently been demonstrated to
+CSJ corpus consists of 5 to 20 minutes of lecture   have significant adaptation performance for vari-
+speech and no manual annotation of full stops, the   ous generation tasks such as LLM and image gen-
+=== PDF PAGE 8 ===
+eration. The base model without adaptation is A3              Adaptation               CER [%] (↓)
+in Table 1. Considering with the practical conve-    HuBERT   Bridge  GPT  JSUT  CV8.0        CSJ
+                                                                               network       basic5000  test   Eval1  Eval2  Eval3
+nience required for domain adaptation, this section
+explores PEFT using LoRA for both HuBERT and     No adaptation                  8.6      9.2     30.9    26.6    22.9
+GPT. We set the LoRA parameter to R = 32 to       Adaptation to CV8.0 train (9 hours)
+adjust the self-attention parameters for HuBERT                ✓      7.6      8.6     28.1    24.9    20.7
+                                                 ✓    ✓      7.7      8.9     30.5    26.2    23.0
+and GPT. We used the same objective (2) as for      ✓     ✓    ✓      7.7      8.9     29.4    25.8    22.4
+regular training on a single A100 80GB GPU with       Adaptation to CSJ core (34 hours)
+                                                      ✓      8.7     11.2     7.9     7.0     4.9
+a batch size of 64. The total number of updat-           ✓    ✓      8.8     15.1     7.4     6.2     4.4
+ing parameters in adapting all modules, including      ✓     ✓    ✓      8.5     12.4     7.0     6.2     4.1
+HuBERT and GPT, was only 22 million. We per-      Adaptation to CSJ all (520✓ hours)8.6     14.9     6.6     5.3     4.1
+formed domain adaptation experiments with five            ✓    ✓      9.5     15.9     5.8     4.6     3.4
+                                            ✓     ✓    ✓      8.7     15.5     5.4     4.4     3.4different scenarios using two dataset: CV8.0 train
+set and CSJ train set. Two data sizes were used as       Adaptation to CV8.0 train✓ and CSJ7.2 core 8.9(43 hours)7.9     6.9     4.7
+adaptation scenarios for CSJ: core data only (34            ✓    ✓      8.1      8.7      7.5     6.3     4.4
+                                            ✓     ✓    ✓      7.7      8.7      7.2     6.1     4.3
+hours) and all data (520 hours). The case of simul-
+                                                                        Adaptation to CV8.0 train and CSJ all (529 hours)
+taneous adaptation to CV8.0 and CSJ data was also                ✓      7.8      9.0      6.6     5.3     4.0
+                                                 ✓    ✓      7.9      9.0      5.6     4.5     3.8
+considered.                                   ✓     ✓    ✓      7.8      9.1      5.4     4.5     3.5
+  The results are listed in Table 3. The models
+adapted to CV8.0, slightly improved the CER on    Table 3: ASR results with different adaptation settings.
+CV8.0 test set. This limited improvement could be   The gray color means the same domain of test sets as
+                                                               that of adaptation data.attributed to the small amount of adaptation data
+available. It should also be noted that the CV8.0
+adapted models also outperformed the non-adapted
+                                                      hallucination phenomenon was particularly promi-
+model not only on the CV8.0 dataset but also on
+                                                   nent in the CV8.0 test set. The CER on CV8.0 test
+the JSUT and CSJ datasets. The ReazonSpeech
+                                                     of the adapted models was significantly lower than
+corpus, which we used as training data for the base
+                                                        that of JSUT basic5000 compared with the non-
+model, suffers from a partial mismatch between
+                                                 adapted models. The features of CV8.0 speech are
+speech and text, owing to the automatic collection
+                                                      similar to CSJ with some noise and reverberation,
+and segmentation of TV program recordings with
+                                             whereas JSUT consists of clean speech. Similari-
+a pre-trained ASR model. Although the CV8.0
+                                                              ties in the characteristics between CV8.0 and CSJ
+corpus contains speeches of poor recording quality
+                                                     datasets caused the CER on CV8.0 to worsen the
+and by non-native speakers, it has been verified
+                                          more the model adapted to the CSJ dataset.
+by comparing transcriptions to recorded speech by
+                                              Models adapted to both CV8.0 and CSJ enabledthe contributors. This result suggests that model
+                                                     the adaptation of CSJ while maintaining the sameoptimization with limited human-validated data im-
+                                                   or better recognition performance for CV8.0 testproves recognition accuracy, regardless of the spe-
+                                                               set. Furthermore, these adapted models were ablecific domain.
+                                                         to achieve a better CER for JSUT basic5000 as well  The models adapted to CSJ significantly im-
+                                                    as models adapted to only CV8.0.proved CER on CSJ evaluation sets in both the core
+and all data settings. However, the adapted models     Appendix C.3 also discusses the results of inde-
+had a worse CER for out-of-domain test data such    pendently adapting each model within the proposed
+as JSUT basic5000 and CV8.0, in contrast to the   framework. As an additional example of extend-
+results for the CV8.0 adaptation. Upon inspecting    ing the proposed model, we conducted adaptation
+the recognition results of the adapted model, we no-   experiments to output a Japanese mora sequence in-
+ticed that fillers that should only be present in CSJ    stead of plain text as ASR outputs in Appendix C.4.
+data were sometimes included in the recognized        It is difficult to adapt to the target domain while
+texts of JSUT basic5000 and CV8.0, even though    maintaining the recognition accuracy for the out-of-
+they were not present in the actual speech. The    target domain of adaptation, depending on the par-
+possible reason for this is that model optimization    ticularities of the adaptation domain. Nevertheless,
+could have been promoted to insert such fillers as a   owing to the recent PEFT methods, because fine-
+text-generation task rather than an ASR task. This    tuning a large-scale model does not always require
+=== PDF PAGE 9 ===
+enormous computational costs or large amounts    grated model will decrease as the amount of data
+of adaptation data, domain adaptation each time    decreases, an investigation into the actual trade-
+for each domain is not a significant problem for    off between data volume and performance is war-
+practical application.                                 ranted.  Future directions to overcome this lim-
+                                                          itation include exploring data augmentation and
+5  Conclusions                                applying transfer learning techniques from other
+                                                  languages. The adaptation experiments presented
+This paper proposed a fully E2E ASR model that in-
+                                                      in Section 4.4 are expected to facilitate extension
+tegrates a pre-trained speech representation model
+                                                   of multilingual ASR and transfer learning to low-
+and an LLM. In the proposed model, the pre-trained
+                                                   resource languages.
+HuBERT and GPT are connected by a convolution-
+                                                  Moreover, given that it is impractical to constructbased bridge network and are fully fine-tuned,
+                                                     pre-trained models exclusively with low-resourcewhere the bridge network passes meaningful con-
+                                                  languages, one direction is to use a multilingualtinuous latent representations extracted from the
+                                                      pre-training model (Yong et al., 2023). However,speech waveform sample to the LLM as speech
+                                                     since the parameter size tends to increase with theprompts. Experiments demonstrated that the pro-
+                                                       size of the training data, the relationship betweenposed model achieved a performance comparable
+                                                     the model size and pre-training model size shouldto that of publicly available modern ASR models.
+                                              be investigated.We also investigated the domain adaptation capa-
+                                            The second limitation concerns inference speed.bilities of different text and speech domains using
+                             A significant challenge of the proposed methodPEFT. The strength of the proposed model lies in
+                                                                is the difficulty of performing inferences on low-its potential to be easily integrated with various
+                                                    resource devices, mainly because of the large num-speech and language pre-trained models, including
+                                                  ber of parameters in the LLM. Recently, ASR onmultilingual LLMs such as Yong et al. (2023). Fu-
+                                            compact devices such as smartphones and smartture work includes further comparison of existing
+                                                   speakers has become widespread as a input methodE2E baseline models, use of different pre-training
+                                                       for natural human-computer interactions. In thesemodels, and extension to multilingual ASR.
+                                                        scenarios, there is demand for on-device ASR from  While this paper focused on the ASR task as an
+                                                 a privacy perspective and off-line inference.extension of pre-trained models, we believe that it
+                                                These limitations are not unique to the proposedis essential to investigate ways to improve perfor-
+                                            model but are a common issue in recent multimodalmance in specific domains to advance multi-task
+                                                  processing that utilizes self-supervised learningspeech-text processing capabilities by leveraging
+                                              models and LLMs. Starting various speech and lan-these models. Extending pre-trained models to en-
+                                              guage processing tasks on the common foundationcompass a wider range of multimodal speech and
+                                                    of these pre-trained models leads to a multifacetedtext tasks, such as automatic speech translation,
+                                                 understanding of these models. Research address-speech question answering, and other related areas,
+                                                   ing these challenges is expected to continue.is a promising future direction.
+                                           The third limitation relates to the evaluation
+6  Limitations                             method for ASR systems in languages that exhibit
+                                                    orthographic variations. For example, in the case of
+Based on our experimental results and analyses, we                                                    Japanese, the correct forms are written in hiragana
+discuss some limitations and avenues for address-                                            and kanji. It should be noted that the current stan-
+ing them.                                                  dard evaluation metric in ASR, which directly uses
+  The primary consideration in the proposed                                                    the Levenshtein distance against the correct text,
+method is the amount of data required. As men-                                                               fails to proper consider orthographic variations.
+tioned in Section 4.1 and Appendix A, the pro-
+posed model was trained on over 15,000 hours of   7  Ethics Statement
+speech/text pair data to integrate pre-trained Hu-
+BERT and GPT. This is a concern when consider-   The proposed model shares ethical concerns with
+ing extensions to languages for which such large    the other ASR models. Because it uses human
+amounts of speech data do not exist, especially   speech as input, differences in user attributes, such
+for low-resource languages. Although it is intu-   as age, gender, dialect, and whether the speaker
+itively expected that the performance of the inte-    is native or non-native, could potentially impact
+=== PDF PAGE 10 ===
+recognition accuracy. For instance, it has been re-   Rosana Ardila, Megan Branson, Kelly Davis, Michael
+ported that various characteristics of elderly voices       Henretty, Michael Kohler, Josh Meyer, Reuben
+                                                       Morais, Lindsay Saunders, Francis M Tyers, anddiffer significantly from those of younger people,
+                                                    Gregor Weber. 2020. Common Voice: A massively-
+such as hoarseness, slower speech, and unclear       multilingual speech corpus.  In Proc. LREC, Mar-
+pronunciation (Winkler et al., 2003; Takeshi et al.,        seille, France.
+2010). In addition, non-native speakers may pro-
+                                                      Alexei Baevski, Yuhao Zhou, Abdelrahman Mohamed,
+duce more ambiguous pronunciations close to their
+                                                    and Michael Auli. 2020. wav2vec 2.0: A framework
+native language. From a text perspective, it would       for self-supervised learning of speech representations.
+also be ethically controversial if the recognition re-      In Proc. NeurIPS, volume 33, pages 12449–12460,
+sults showed extreme accuracy or inaccuracy only       Online.
+for specific topics, such as certain political or re-                                                    Sidney Black, Stella Biderman, Eric Hallahan, Quentin
+ligious beliefs. Given the data-driven nature of      Anthony, Leo Gao, Laurence Golding, Horace He,
+recent ASR approaches, the variability in the do-     Connor Leahy, Kyle McDonell, Jason Phang, et al.
+mains of speech and text data used for training      2022. GPT-NeoX-20B: An open-source autoregres-
+                                                              sive language model.  In Proc. BigScience, pages
+requires careful consideration in the practical ap-
+                                                     95–136, Virtual+Dublin.
+plication of ASR systems.
+  This work used publicly available datasets and   Kai-Wei Chang, Yu-Kai Wang, Hua Shen, Iu-thing
+pre-trained models, which ensured the transparency      Kang, Wei-Cheng Tseng, Shang-Wen Li, and Hung-
+                                                              yi Lee. 2023.   SpeechPrompt v2:  Prompt tun-
+of the experiments. The additional data used in the                                                         ing for speech classification tasks. arXiv preprint
+evaluation and adaptation experiments are also pub-      arXiv:2303.00733.
+licly available and widely used in Japanese speech-
+                                                     Feilong Chen, Minglun Han, Haozhi Zhao, Qingyangrelated research.
+                                                    Zhang, Jing Shi, Shuang Xu, and Bo Xu. 2023a. X-
+  The proposed model output the recognized text                                         LLM: Bootstrapping advanced large language mod-
+by a decoder-only Transformer as a next-token pre-       els by treating multi-modalities as foreign languages.
+diction, similar to recent LLMs. This may cause      arXiv preprint arXiv:2305.04160.
+hallucinations, as is the case with existing LLMs,
+                                                Qian Chen, Yunfei Chu, Zhifu Gao, Zerui Li, Kai Hu,
+leading to the generation of a recognized text that                                                    Xiaohuan Zhou, Jin Xu, Ziyang Ma, Wen Wang, Siqi
+differs from the actual spoken content. However,      Zheng, et al. 2023b. LauraGPT: Listen, attend, under-
+such recognized errors are a potential risk com-       stand, and regenerate audio with GPT. arXiv preprint
+                                                        arXiv:2310.04673.mon to all speech recognition models, not just the
+proposed method, and further improvements are                                                    Jan K  Chorowski,  Dzmitry  Bahdanau,  Dmitriy
+required from both data and method perspectives.       Serdyuk, Kyunghyun Cho, and Yoshua Bengio. 2015.
+                                                         Attention-based models for speech recognition. In
+                                                         Proc. NeurIPS, volume 28, Montreal, Canada.
+References
+                                               Aakanksha Chowdhery, Sharan Narang, Jacob Devlin,
+Jean-Baptiste Alayrac,  Jeff Donahue, Pauline Luc,      Maarten Bosma, Gaurav Mishra, Adam Roberts, Paul
+  Antoine Miech,  Iain Barr, Yana Hasson, Karel      Barham, Hyung Won Chung, Charles Sutton, Sebas-
+  Lenc, Arthur Mensch, Katherine Millican, Malcolm        tian Gehrmann, et al. 2023. PaLM: Scaling language
+  Reynolds, et al. 2022. Flamingo: A visual language      modeling with pathways. JMLR, 24(240):1–113.
+  model for few-shot learning. In Proc. NeurIPS, vol-
+  ume 35, pages 23716–23736, New Orleans, LA,   Yu-An Chung, Yu Zhang, Wei Han, Chung-Cheng
+  USA.                                                Chiu, James Qin, Ruoming Pang, and Yonghui Wu.
+                                                      2021. W2v-BERT: Combining contrastive learning
+Reza Yazdani Aminabadi, Samyam Rajbhandari, Am-     and masked language modeling for self-supervised
+  mar Ahmad Awan, Cheng Li, Du Li, Elton Zheng,      speech pre-training. In Proc. ASRU, pages 244–250,
+   Olatunji Ruwase, Shaden Smith, Minjia Zhang, Jeff       Cartagena, Colombia.
+   Rasley, et al. 2022. DeepSpeed-Inference: Enabling
+   efficient inference of transformer models at unprece-   Alexandre Défossez, Jade Copet, Gabriel Synnaeve, and
+   dented scale. In Proc. SC22, pages 1–15, Dallas, TX,      Yossi Adi. 2023. High fidelity neural audio compres-
+  USA.                                                        sion. Trans. MLR.
+
+Alex Andonian, Quentin Anthony, Stella Biderman, Sid    Jacob Devlin, Ming-Wei Chang, Kenton Lee, and
+   Black, Preetham Gali, Leo Gao, Eric Hallahan, Josh       Kristina Toutanova. 2019. BERT: Pre-training of
+  Levy-Kramer, Connor Leahy, Lucas Nestler, et al.     deep bidirectional transformers for language under-
+  2021. GPT-NeoX: Large scale autoregressive lan-      standing. In Proc. NAACL-HLT, pages 4171–4186,
+  guage modeling in pytorch.                             Minneapolis, MN, USA.
+=== PDF PAGE 11 ===
+Angela Fan, Mike Lewis, and Yann Dauphin. 2018.   Kikuo Maekawa, Hanae Koiso, Sadaoki Furui, and Hi-
+   Hierarchical neural story generation. In Proc. ACL,       toshi Isahara. 2000. Spontaneous speech corpus of
+  pages 889–898, Melbourne, Australia.                    Japanese. In Proc. LREC, Athens, Greece.
+
+Yassir Fathullah, Chunyang Wu, Egor Lakomkin, Jun-    Jing Pan, Jian Wu, Yashesh Gaur, Sunit Sivasankaran,
+   teng Jia, Yuan Shangguan, Ke Li, Jinxi Guo, Wenhan     Zhuo Chen, Shujie Liu, and Jinyu Li. 2023. COS-
+  Xiong, Jay Mahadeokar, Ozlem Kalinli, Christian     MIC: Data efficient instruction-tuning for speech in-
+  Fuegen, and Mike Seltzer. 2024. Prompting large       context learning. arXiv preprint arXiv:2311.02248.
+  language models with speech recognition abilities.
+   In Proc. ICASSP, pages 13351–13355, Seoul, Korea,   Alec Radford, Jong Wook Kim, Tao Xu, Greg Brock-
+  Republic of.                                      man, Christine McLeavey, and Ilya Sutskever. 2023.
+                                                    Robust speech recognition via large-scale weak su-
+Marco Gaido, Mauro Cettolo, Matteo Negri, and Marco       pervision. In Proc. ICML, volume 202, pages 28492–
+   Turchi. 2021.  CTC-based compression for direct      28518, Honolulu, HI, USA.
+  speech translation. In Proc. EACL, pages 690–696,
+                                                   Alec Radford, Karthik Narasimhan, Tim Salimans, Ilya   Online.
+                                                           Sutskever, et al. 2018. Improving language under-
+Alex Graves, Santiago Fernández, Faustino Gomez, and       standing by generative pre-training. OpenAI.
+  Jürgen Schmidhuber. 2006. Connectionist temporal
+                                                     Paul K  Rubenstein,  Chulayuth  Asawaroengchai,   classification: labelling unsegmented sequence data
+                                            Duc Dung Nguyen, Ankur Bapna, Zalán Borsos,  with recurrent neural networks. In Proc. ICML, pages
+                                                           Félix de Chaumont Quitry, Peter Chen, Dalia El  369–376, New York, NY, USA.
+                                                 Badawy, Wei Han, Eugene Kharitonov, et al. 2023.
+                                               AudioPaLM: A large language model that can speakAlex Graves, Abdel-rahman Mohamed, and Geoffrey
+                                                   and listen. arXiv preprint arXiv:2306.12925.  Hinton. 2013. Speech recognition with deep recur-
+   rent neural networks. In Proc. ICASSP, pages 6645–
+                                                 Kei Sawada, Tianyu Zhao, Makoto Shing, Kentaro
+  6649, Vancouver, BC, Canada.
+                                                           Mitsui, Akio Kaga, Yukiya Hono, Toshiaki Wakat-
+                                                                 suki, and Koh Mitsuda. 2024. Release of pre-trainedAri Holtzman, Jan Buys, Li Du, Maxwell Forbes, and
+                                                  models for the Japanese language. In Proc. LREC-  Yejin Choi. 2020. The curious case of neural text
+                                             COLING, pages 13898–13905, Torino, Italia. https:   degeneration. In Proc. ICLR, Online.
+                                                  //arxiv.org/abs/2404.01657.
+Neil Houlsby, Andrei Giurgiu, Stanislaw Jastrzebski,                                                   Yongliang Shen, Kaitao Song, Xu Tan, Dongsheng Li,
+  Bruna Morrone, Quentin De Laroussilhe, Andrea                                              Weiming Lu, and Yueting Zhuang. 2023. Hugging-
+  Gesmundo, Mona Attariyan, and Sylvain Gelly. 2019.
+                                               GPT: Solving AI tasks with ChatGPT and its friends
+   Parameter-efficient transfer learning for NLP.  In                                                              in Hugging Face.  In Proc. NeurIPS, volume 36,
+  Proc. ICML, volume 97, pages 2790–2799, Long                                                      pages 38154–38180, New Orleans, LA, USA.
+  Beach, CA, USA.
+                                               Ryosuke Sonobe, Shinnosuke Takamichi, and Hiroshi
+Wei-Ning Hsu, Benjamin Bolte, Yao-Hung Hubert Tsai,                                                          Saruwatari. 2017. JSUT corpus: Free large-scale
+  Kushal Lakhotia, Ruslan Salakhutdinov, and Abdel-                                                           japanese speech corpus for end-to-end speech synthe-
+  rahman Mohamed. 2021. HuBERT: Self-supervised                                                                            sis. arXiv preprint arXiv:1711.00354.
+  speech representation learning by masked prediction
+   of hidden units. IEEE/ACM Trans. ASLP, 29:3451–    Jianlin Su, Yu Lu, Shengfeng Pan, Ahmed Murtadha,
+  3460.                                    Bo Wen, and Yunfeng Liu. 2021.  Roformer: En-
+                                                    hanced transformer with rotary position embedding.
+Edward J Hu, yelong shen, Phillip Wallis, Zeyuan Allen-      arXiv preprint arXiv:2104.09864.
+  Zhu, Yuanzhi Li, Shean Wang, Lu Wang, and Weizhu
+  Chen. 2022. LoRA: Low-rank adaptation of large    Miyazaki Takeshi, Mizumachi Mitsunori, and Niyada
+  language models. In Proc. ICLR, Online.                Katsuyuki. 2010. Acoustic analysis of breathy and
+                                                    rough voice characterizing elderly speech. JACIII,
+Taku Kudo and John Richardson. 2018. SentencePiece:      14(2):135–141.
+ A simple and language independent subword tok-
+   enizer and detokenizer for neural text processing. In   Hugo Touvron, Thibaut Lavril, Gautier Izacard, Xavier
+  Proc. EMNLP, pages 66–71, Brussels, Belgium.          Martinet, Marie-Anne Lachaux, Timothée Lacroix,
+                                                           Baptiste Rozière, Naman Goyal,  Eric Hambro,
+Junnan Li, Dongxu Li, Silvio Savarese, and Steven Hoi.       Faisal Azhar, et al. 2023. LLaMA: Open and ef-
+  2023. BLIP-2: Bootstrapping language-image pre-       ficient foundation language models. arXiv preprint
+   training with frozen image encoders and large lan-      arXiv:2302.13971.
+  guage models. In Proc. ICML, volume 202, pages
+  19730–19742, Honolulu, HI, USA.                 Emiru Tsunoo, Hayato Futami, Yosuke Kashiwagi, Sid-
+                                                       dhant Arora, and Shinji Watanabe. 2023. Decoder-
+Ilya Loshchilov and Frank Hutter. 2019. Decoupled      only architecture for speech recognition with CTC
+  weight decay regularization.  In Proc. ICLR, New      prompts and text data augmentation. arXiv preprint
+   Orleans, LA, USA.                                    arXiv:2309.08876.
+=== PDF PAGE 12 ===
+Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob  A  Dataset and Preprocessing Details
+   Uszkoreit, Llion Jones, Aidan N Gomez, Łukasz
+   Kaiser, and Illia Polosukhin. 2017. Attention is all  We used the following datasets in the experiments:
+  you need. Proc. NeurIPS, 30.                     ReazonSpeech, JSUT, Common Voice 8.0, and CSJ.
+                                                  All datasets are publicly available and used in theChengyi Wang, Sanyuan Chen, Yu Wu, Ziqiang Zhang,
+  Long Zhou, Shujie Liu, Zhuo Chen, Yanqing Liu,   Japanese speech-related research community. The
+  Huaming Wang, Jinyu Li, et al. 2023a. Neural codec    details of each dataset are summarized below.
+  language models are zero-shot text to speech synthe-
+   sizers. arXiv preprint arXiv:2301.02111.           ReazonSpeech:  This corpus  is a large-scale
+                                                Japanese speech corpus constructed from audioTianrui Wang, Long Zhou, Ziqiang Zhang, Yu Wu, Shu-
+   jie Liu, Yashesh Gaur, Zhuo Chen, Jinyu Li, and Furu   and caption data from recorded TV programs (Yin
+  Wei. 2023b. VioLA: Unified codec language mod-    et al., 2023). It encompasses various sounds, rang-
+   els for speech recognition, synthesis, and translation.   ing from clean audio to recordings mixed with au-
+  arXiv preprint arXiv:2305.16107.
+                                                  dience cheers and background music.
+Ralf Winkler, Markus Brückl, and Walter Sendlmeier.    We used 1,000 utterances as development data,
+  2003. The Aging Voice: An acoustic, electroglotto-   1,000 different utterances as test data, and the re-
+   graphic and perceptive analysis of male and female
+                                             mainder as training data by following a publicly
+   voices. In Proc. ICPhS, volume 3, pages 2869–2872,
+   Barcelona, Spain.                                   available ASR recipe8. We found some duplica-
+                                                         tion between the utterances in the development/test
+Jian Wu, Yashesh Gaur, Zhuo Chen, Long Zhou, Yi-                                                         set and those in the training data. Therefore, we
+  meng Zhu, Tianrui Wang, Jinyu Li, Shujie Liu,
+                                              performed a transcript-level de-duplication to de-  Bo Ren, Linquan Liu, and Yu Wu. 2023. On decoder-
+  only architecture for speech-to-text and large lan-   velopment and test set and finally removed utter-
+  guage model integration. In Proc. ASRU, pages 1–8,   ances that matched more than 5 characters. This
+   Taipei, Taiwan.                                 corpus contains audio files with little or no hu-
+Yue Yin, Daijiro Mori, and Seiji Fujimoto. 2023. Rea-   man speech because of the properties of the corpus,
+  zonSpeech: A free and massive corpus for japanese   which is automatically constructed from audio and
+  ASR. In Proc. Annual Meeting of the Association for    caption data from recorded TV programs. Thus, we
+  NLP, pages 1134–1139, Okinawa, Japan.                                               pruned the data with a few speech segments based
+Zheng Xin Yong, Hailey Schoelkopf, Niklas Muen-   on the length of the transcribed text and speech
+   nighoff, Alham Fikri Aji, David Ifeoluwa Ade-   waveforms, wherein 10 million utterances (approx-
+   lani, Khalid Almubarak, M Saiful Bari, Lintang                                                  imately 15,700 hours) were used.
+  Sutawika, Jungo Kasai, Ahmed Baruwa, et al. 2023.
+  BLOOM+1: Adding language support to BLOOM                                       JSUT:  This corpus is a Japanese speech corpus
+   for zero-shot prompting. In Proc. ACL, pages 11682–
+                                                 designed for end-to-end speech synthesis (Sonobe  11703, Toronto, Canada.
+                                                           et al., 2017).   It consists of clean speech data
+Wenyi Yu, Changli Tang, Guangzhi Sun, Xianzhao   recorded with a 48 kHz sampling in an anechoic
+  Chen, Tian Tan, Wei Li, Lu Lu, Zejun Ma, and Chao
+                                         room by one female native Japanese speaker.  Zhang. 2024. Connecting speech encoder and large
+  language model for ASR. In Proc. ICASSP, pages      This corpus includes nine subsets, and basic5000
+  12637–12641, Seoul, Korea, Republic of.             subset was used for the evaluation of the ASR mod-
+                                                                 els. This subset contains 5,000 utterances, covering
+Dong Zhang, Shimin  Li, Xin Zhang,  Jun Zhan,
+  Pengyu Wang, Yaqian Zhou, and Xipeng Qiu. 2023.    all main pronunciations of daily-use characters and
+  SpeechGPT: Empowering large language models    their individual onyomi (Japanese readings) and
+  with intrinsic cross-modal conversational abilities. In   kunyomi (Chinese readings). The audio was down-
+  Findings of EMNLP, pages 15757–15773, Singapore.                                             sampled to 16 kHz for experiments.
+Deyao Zhu, Jun Chen, Xiaoqian Shen, Xiang Li, and
+                                Common Voice:  This corpus  is a massively  Mohamed Elhoseiny. 2024. MiniGPT-4: Enhancing
+  vision-language understanding with advanced large    multilingual, multispeaker dataset of transcribed
+  language models. In Proc. ICLR, Vienna, Austria.     speech intended to support research and devel-
+                                          opment in speech technologies, particularly for
+                                 ASR (Ardila et al., 2020). Because it relies on
+                                              crowdsourcing for data collection and validation,
+
+                                                        8https://github.com/espnet/espnet/tree/
+                                                    105e532/egs2/reazonspeech/asr1
+=== PDF PAGE 13 ===
+   A1                                                     A1
+   A2                                                     A2
+   A3                                                     A3
+   A4                                                     A4
+   B1                                                     B1
+   B2                                                     B2
+   B3                                                     B3
+   B4                                                     B4
+   C1                                                    C1
+   C2                                                    C2
+   C3                                                    C3
+   C4                                                    C4
+   D                                              D
+      0    10   20   30   40   50   60   70   80   90        0    10   20   30   40   50   60   70   80   90
+                         Levenshtein distance                                              Levenshtein distance
+               (a) ReazonSpeech development set                                  (b) ReazonSpeech test set
+
+   A1                                                     A1
+   A2                                                     A2
+   A3                                                     A3
+   A4                                                     A4
+   B1                                                     B1
+   B2                                                     B2
+   B3                                                     B3
+   B4                                                     B4
+   C1                                                    C1
+   C2                                                    C2
+   C3                                                    C3
+   C4                                                    C4
+   D                                              D
+      0    10   20   30   40   50   60   70   80   90        0    10   20   30   40   50   60   70   80   90
+                         Levenshtein distance                                              Levenshtein distance
+                       (c) JSUT basic5000                                              (d) CV8.0 test set
+
+Figure 3: Letter-value plot of Levenshtein distance for ablation study of the proposed model. The IDs of each model
+are the same as the IDs in the Table 1.
+
+
+there are some recordings with a lot of background    related presentations. It also transcribes fillers, dis-
+noise due to poor recording environments and    fluency, and mispronounced words found in spon-
+recordings from non-native speakers.               taneous speech, which significantly differs from
+  For our study, we used the Japanese subset of    the ReazonSpeech corpus. Hence, this dataset was
+Common Voice 8.0. The test set was employed    utilized to evaluate the out-of-domain performance
+to evaluate the ASR models, and the training and    of the ASR models in Section 4.3 and as adap-
+development sets were further used for domain    tation data for domain adaptation in Section 4.4
+adaptation experiments detailed in Section 4.4 and   and Appendix C.3. This corpus contained the pro-
+Appendix C.3. Since the audio clips are provided as    nunciative form notation, which was used in the
+16-bit MPEG-3 files with a 48 kHz sampling rate,    additional experiments in Appendix C.4.
+they were downsampled to 16 kHz for experiments.     The sampling rate of provided audio samples
+                                         was 16 kHz. The CSJ files are grouped into Core,
+CSJ:  This corpus contains 660-hour sponta-                                             which contains detailed annotations but limited au-
+neously uttered Japanese speech and the morpho-                                                   dio data, and others, which do not. The same three
+logically annotated transcriptions. Most of this                                                    evaluation sets presented in the CSJ corpus were
+corpus consists of data recorded from academic                                               used as test data.
+presentation speech and simulated public speaking.
+Since the length of such speech is mostly 10 to 25  B  Supplementary Experimental Analysis
+minutes, the audio files were segmented based on
+the annotated pause information, following a pub-   B.1  Analysis of ablation study
+licly available ASR recipe9. This corpus includes
+                                We analyzed the ablation study for the proposed
+speeches with text domains not commonly found
+                                          model in Section 4.2. Figure 3 shows the letter-
+in standard speech corpora, such as those from
+                                                    value plot of the Levenshtein distances between the
+science and engineering, humanities, and society-
+                                                           target and recognized texts of each utterance on the
+   9https://github.com/kaldi-asr/kaldi/tree/       ReazonSpeech development and test set, the JSUT
+master/egs/csj/s5/local/csj_make_trans              basic5000, and the CV8.0 test set.
+=== PDF PAGE 14 ===
+       Model description                               CER [%] (↓)
+
+   IDs                       ReazonSpeech dev        ReazonSpeech test        JSUT basic5000            CV8.0 test
+      HuBERT  GPT
+                              short  mid  long    all   short  mid  long    all   short  mid  long*    all   short  mid  long    all
+
+ HuBERT + GPT (w/ Downsampling)
+  A1    Frozen    Full FT    8.1    6.1   24.2   8.9    9.7    7.1   21.9   9.7    10.4   10.4    7.1    10.4    9.7    10.6    –    10.2
+  A2    Full FT    Frozen   10.4    9.6   15.0   10.5   14.6    9.7   10.9   10.8   19.7   18.3   31.0   19.1   11.7   14.7    –    13.4
+  A3    Full FT    Full FT    7.6    5.4   23.0   8.2    9.0    6.2   18.0   8.4    8.6    8.6     5.8     8.6    8.9    9.4    –     9.2
+  A4    Full FT   PEFT     8.8    8.1   28.3   10.9   10.3    8.0   21.7   10.4   15.0   14.5   12.3   14.8   11.3   12.7    –    12.1
+
+ HuBERT-CTC + GPT (w/ CTC remove)
+  B1    Frozen    Full FT    9.0    8.1   11.0   8.7    12.2    7.9   10.1   9.1    12.0   12.2    9.0    12.1   10.6   12.8    –    11.9
+  B2    Full FT    Frozen   12.8   13.0   14.7   13.2   15.8   12.5   15.4   13.6   14.8   22.6   25.8   18.5   14.6   21.2    –    18.4
+  B3    Full FT    Full FT    7.1    5.8    8.0    6.4    9.9    7.0    8.8    7.8    12.8   11.2    9.0    12.1    9.8    10.9    –    10.4
+  B4    Full FT   PEFT    10.9    8.6   14.2   9.9    12.0    9.3   11.8   10.2   23.2   19.7   20.6   21.6   12.5   16.1    –    14.6
+
+ HuBERT-CTC + GPT (w/ CTC average)
+  C1    Frozen    Full FT    9.0    6.9   15.0   8.5    10.9    7.4   11.2   8.6    12.4   11.4   11.6   11.9    9.9    11.0    –    10.6
+  C2    Full FT    Frozen   12.1    9.8   14.9   11.0   12.0   10.1   9.9   10.5   15.7   18.5   15.5   17.0   12.4   17.1    –    15.1
+  C3    Full FT    Full FT    7.5    6.1    6.8    6.6    8.8    7.1    9.4    7.8    12.3   10.6    3.2    11.5    9.2    10.0    –     9.7
+  C4    Full FT   PEFT     9.2    8.0   12.8   8.9    11.7    9.0   12.9   10.1   15.2   15.5   11.6   15.3   11.1   14.4    –    13.0
+
+ HuBERT-CTC
+  D     Frozen         -      16.9   16.8   18.3   16.9   15.9   16.7   16.6   16.3   24.1   23.0   26.3   23.8   21.3   21.7    –    21.5
+
+Table 4: Detailed ASR results of the ablation study on the ReazonSpeech development and test set, JSUT basic5000,
+and CV8.0 test set. The CER was calculated based on the groups categorizing audio length as “short,” “mid,” and
+“long.” The number of samples in each group is listed in Table. 5. Note that the results for long JSUT basic5000
+(marked as “*”) are unreliable because they were computed from only two long utterance samples.
+
+
+                     Short     Mid      Long           each group is summarized in Table 5.
+      Dataset                                           Total                      (<5.1s)  (5.1s – 15.9s)  (≥15.9s)
+                                                   Table  4  shows   that  the  models  with
+  ReazonSpeech dev    332       349        28      709     downsampling-based   sequence   compression
+  ReazonSpeech test    292       375        31      698
+  JSUT basic5000      3,498      1,500        2      5,000    (A1–A4) heavily depend on the length of the
+  CV8.0 test           2,599      1,884        0      4,483     speech for their performance.  In particular, the
+                                  GPT fine-tuned models (A1, A3, and A4) suffer a
+Table 5: Number of short, medium, and long utterances                                                        significant degradation in CER when processing
+in the development and test data. The boundaries for
+                                                long utterances that do not appear in the trainingeach group, at 5.1 seconds and 15.9 seconds, correspond
+                                                         data. This is because downsampling, with its fixedto the median and maximum utterance lengths in the
+filtered ReazonSpeech training set used to train the pro-   compression rate, is sensitive to temporal structure
+posed model.                                       of speech, such as speaking rate and the number
+                                            and frequency of pauses. Conversely, the models
+                                                with CTC remove (B1–B4) and CTC average
+  The HuBERT-CTC model (D) had larger dis-   (C1–C4) are less sensitive to utterance length than
+tances on average than other models integrating    those with downsampling-based ones.  In fact,
+GPT, yet it had fewer outliers across each test set.   the HuBERT-CTC model (D4) is likewise hardly
+In contrast, the overall tendency of the models in-   affected by speech utterance length. Thus, it can
+tegrating HuBERT and GPT was to have a wider   be seen that CTC-based sequence compression is
+range of Levenshtein distance values and more out-   superior in terms of robustness to utterance length.
+liers, especially for the ReazonSpeech development
+                                              B.2  Analysis of comparison with other ASRand test sets.  This indicates that the integrated
+                                                modelsmodel is less stable in sequence generation than the
+HuBERT-CTC model due to autoregressive decod-  We conducted additional analysis on the compar-
+ing by the GPT.                                       ative experiment results between our proposed
+  For a more detailed analysis, each development   model and publicly available models in Section 4.3.
+and test set was divided into three groups based on    Figure 4 shows the letter-value plot of the Leven-
+the length of the speech: short, mid, and long, and    shtein distances between the target and recognized
+the CER was calculated for each group. The results    texts of each utterance on the JSUT basic5000 and
+of the CER aggregated for each group are summa-   the CV8.0 test set.
+rized in Table 4, and the number of utterances for     Each Whisper model, particularly with the JSUT
+=== PDF PAGE 15 ===
+   reazon-espnet-v1                                                                 reazon-espnet-v1
+       whisper-base                                                                     whisper-base
+      whisper-small                                                                       whisper-small
+   whisper-medium                                                            whisper-medium
+    whisper-large-v2                                                                     whisper-large-v2
+    whisper-large-v3                                                                     whisper-large-v3
+   Proposed w/o DS                                                              Proposed w/o DS
+    Proposed w/ DS                                                               Proposed w/ DS
+                0        10       20       30       40       50                      0        10       20       30       40       50
+                                       Levenshtein distance                                                                          Edit distance
+                       (a) JSUT basic5000                                              (b) CV8.0 test set
+
+Figure 4: Letter-value plot of Levenshtein distance for the comparison of the proposed model with the publicly
+available ASR models. The proposed model employed greedy search, while the comparative models used beam
+search with a beam size of 5. “DS” denotes DeepSpeed-Inference.
+
+
+basic5000 dataset, resulted in a higher incidence of                         CER [%] (↓)
+                                                          Decoding strategies
+undesirable outliers. Upon examining these recog-                            Reazon dev  Reazon test
+nition results, it became apparent that the errors
+                                                           Greedy                         8.2           8.4
+were more frequently due to orthographic varia-
+                                                 Beam search (size=2)           8.6           8.9
+tions (such as kanji in Japanese texts being tran-                                                 Beam search (size=3)           8.6           8.7
+scribed as hiragana or katakana) rather than fail-     Beam search (size=4)           8.4           8.7
+ures inherent to autoregressive models (such as      Beam search (size=5)           8.7           8.6
+repeating some words). These orthographic vari-       Top-k sampling (k=2)           9.3           9.3
+ations are not incorrect but somewhat unnatural       Top-k sampling (k=3)           9.9           9.6
+                                                            Top-k sampling (k=4)           9.9           9.9
+as Japanese text. The reason why Whisper strug-                                                            Top-k sampling (k=5)          10.5          10.3
+gles with such issues may stem from the quality
+                                                             Nucleus sampling (p=0.1)       8.2           8.4
+of the transcribed texts derived from training data                                                             Nucleus sampling (p=0.3)       8.3           8.5
+automatically collected from the Internet.                 Nucleus sampling (p=0.5)       8.4           8.7
+  Meanwhile, as with reazonspeech-espnet-v1, the       Nucleus sampling (p=0.7)       8.9           8.8
+                                                             Nucleus sampling (p=0.9)       9.6           9.3
+proposed model did not generate samples with a
+huge Levenshtein distance for either test set, unlike                                                      Table 6: Comparison of decoding strategies for the pro-
+Whisper model family. This demonstrates that in-                                                   posed model.
+tegrating pre-trained speech and language models
+enables the construction of an ASR model whose
+performance is comparable to that of the typical     ily, as shown in Table 2. This could be because
+source-target attention-based ASR model utilizing    the proposed model with the LLM has more pa-
+external language models in practical applications.   rameters and a higher modeling capability than
+                                                    other ASR models, allowing the LLM to decode
+C  Additional Investigation for the            the text tokens of the recognition results from the
+    Proposed Model                            given speech prompts with high confidence. On the
+                                                     other hand, unlike popular text generation tasks by
+C.1  Decoding strategies                                       LLMs, such as story generation (Holtzman et al.,
+In this section, we compare the decoding strate-   2020), Table 6 also shows that decoding strategies
+gies for the proposed model. We conducted ex-   involving sampling are ineffective for ASR tasks.
+periments using four different decoding strategies:   The speech prompt is a powerful condition in ASR
+greedy search, beam search, top-k sampling (Fan    tasks, making it sufficient to perform likelihood-
+et al., 2018), and nucleus sampling (Holtzman et al.,   based deterministic decoding.
+2020), with different parameters.
+                                            C.2  Integrating other speech pre-trained  The results are listed in Table 6.  Table 6
+                                                modelsshows that introducing beam search did not re-
+sult in a noticeable improvement in CER, un-  We compared wav2vec 2.0 Base (Baevski et al.,
+like typical encoder-decoder ASR models such as   2020) and the encoder of Whisper small (Rad-
+reazonspeech-espnet-v1 and Whisper model fam-   ford et al., 2023) with HuBERT Base (Hsu et al.,
+=== PDF PAGE 16 ===
+         Architecture         CER [%] (↓)                        Adaptation               CER [%] (↓)
+       of speech encoder     Reazon  JSUT  CV8.0       HuBERT   Bridge  GPT  JSUT  CV8.0        CSJ
+                                                                               network       basic5000  test   Eval1  Eval2  Eval3
+                   Frozen     31.1     26.9    37.3         No adaptation    wav2vec2.0
+                 Updated     8.5     10.4    10.8                                              8.6      9.2     30.9    26.6    22.9
+                   Frozen      9.7     10.4    10.2            Adaptation to CV8.0 train (9 hours)
+    HuBERT                                  ✓                           7.8      9.8     30.5    26.5    23.7
+                 Updated     8.4      8.6      9.2               ✓               7.7      8.9     31.1    27.6    25.3
+                                                      ✓      7.6      8.6     28.1    24.9    20.7                   Frozen      9.7     10.1     9.8
+   Whisper-small
+                 Updated     8.2      8.6     10.0            Adaptation to CSJ core (34 hours)
+                                            ✓                         12.7     13.0    17.4    16.9    13.5
+                                                  ✓               9.9     13.9     8.0     6.8     4.7
+ Table 7: ASR results with different speech encoders.                 ✓      8.7     11.2     7.9     7.0     4.9
+
+                                                                        Adaptation to CSJ all (520 hours)
+                                            ✓                           9.2     14.6    13.8    13.5    10.3
+                                                  ✓              10.4     15.9     6.4     5.3     4.0
+                                                      ✓      8.6     14.9     6.6     5.3     4.1
+2021) as pre-trained models for initializing the
+                                                                        Adaptation to CV8.0 train and CSJ core (43 hours)
+speech encoder. All models contain 12 transformer      ✓                         12.1     9.7     17.4    16.5    13.3
+blocks, model dimension 768, inner feed-forward            ✓    ✓      8.87.2      9.48.9      8.47.9     7.06.9     7.04.7
+network dimension 3,072, and 12 attention heads.      Adaptation to CV8.0 train and CSJ all (529 hours)
+wav2vec 2.0 takes speech waveform directly as in-     ✓                           9.1      9.8     14.0    13.1    10.4
+                                                  ✓               9.2      9.7      6.6     5.2     4.1
+put and then is fed into a convolutional waveform                ✓      7.8      9.0      6.6     5.3     4.0
+encoder as the same in HuBERT, while Whisper
+encoder takes an 80-dimensional mel-spectrogram    Table 8: ASR results with different adaptation settings.
+                                             The gray color means the same domain of test sets ascomputed with a hop size of 10 ms. We used a pre-
+                                                               that of adaptation data.trained japanese-wav2vec2-base10 model (Sawada
+et al., 2024), which was a wav2vec 2.0 Base model
+trained on the ReazonSpeech corpus. Under the                                            C.3  Additional results of domain adaptation
+condition in GPT with full-parameter fine-tuned,
+                                We conducted additional experiments to evaluatewe compared whether or not the Speech encoder is
+                                                      the effectiveness of domain adaptation of each mod-full-parameter fine-tuned in the case of each model.
+                                                     ule of the proposed model to better understand do-
+  The ASR results using the ReazonSpeech test set,                                            main adaptation. The setting for the adaptation data
+JSUT basic5000, and CV8.0 test set are listed in                                                                 is the same as in Section 4.4.
+Table 7. HuBERT integrated models demonstrate
+                                            The results are listed in Table 8. From the table,
+a lower CER compared to wav2vec 2.0 integrated
+                                            domain adaptation to HuBERT alone had a limited
+ones, with notable improvements, especially in sce-
+                                                           effect, unlike the bridge network and GPT. Hu-
+narios when the speech encoder is frozen. This
+                                  BERT may have been robust to differences in the
+indicates that HuBERT, which performed repre-
+                                           domain of input speech (e.g., the age group of the
+sentation learning via masked prediction using a
+                                                         target speaker, microphone, and noise conditions)
+pseudo-discrete label, can provide more useful fea-
+                                             and enables the extraction of domain-independent
+tures for the proposed model as a speech encoder
+                                                speech features without being affected by such do-
+compared to wav2vec 2.0, which performed con-
+                                          main differences. On the other hand, adapting
+trastive learning along with auxiliary diversity loss
+                                                  bridge networks or GPT led to a significant im-
+to encourage the use of discrete units. Moreover,
+                                               provement in CER, especially for the adaptation to
+models integrated with HuBERT have shown per-
+                                        CSJ data.
+formance comparable to the ones integrated with
+                                             While it is intuitively understandable that GPT
+Whisper encoder, which has already been trained
+                                                     adaptation plays a crucial role in improving perfor-
+on a large amount of multi-lingual speech data for
+                                         mance for different text domains, the interesting
+ASR tasks, even though pre-trained HuBERT is not
+                                                         result is that adaptation effective for bridge net-
+fine-tuned in the ASR task. These results confirmed
+                                             works alone is significant. Bridge networks reduce
+that integrating HuBERT as the pre-trained speech
+                                                    the temporal resolution of speech representations
+encoder suits the proposed model framework.
+                                                       to be close to the text embedding and embed their
+                                                     representations as speech prompts. Adaptation to
+  10https://huggingface.co/rinna/                   bridge networks helped generate speech prompts
+japanese-wav2vec2-base                         from speech representations that would facilitate
+=== PDF PAGE 17 ===
+the generation of text in different domains for sub-                Adaptation         CER [%] (↓)
+sequent GPT.                                                             Bridge              CSJ
+                                               HuBERT        GPT
+                                                                        network         Eval1  Eval2  Eval3
+C.4  Mora-level ASR experiments
+                                                            “Katakana” mora adaptation to CSJ core (34 hours)
+In order to further evaluate the adaptability of                  ✓      5.9     4.4     4.2
+                                             ✓    ✓      5.1     3.6     3.4the proposed model to different ASR scenarios,
+                                       ✓     ✓    ✓      4.8     3.7     3.2
+we conducted experiments to adapt the proposed
+                                                              “Hiragana” mora adaptation to CSJ core (34 hours)
+model to Japanese mora-level ASR. In Japanese,                 ✓      5.7     4.2     3.9
+a mora is a rhythmic unit that plays a key role             ✓    ✓      4.8     3.6     3.3
+                                       ✓     ✓    ✓      4.5     3.3     3.2in the language’s rhythm and is defined as a unit
+represented by a single sound of kana and long        “Katakana” mora adaptation to CSJ all (520 hours)
+                                                  ✓      4.9     3.9     3.4
+sound symbol. Note that the contracted sounds do             ✓    ✓      4.4     2.8     2.6
+not form a mora by themselves and are attached       ✓     ✓    ✓      3.9     2.7     2.6
+to other kana. All the other of the kana form a        “Hiragana” mora adaptation to CSJ all (520 hours)
+mora on their own. For example, the word “研究”                 ✓      4.6     3.3     3.0
+                                             ✓    ✓      4.2     2.8     2.6
+(research in Japanese) is considered to have four       ✓     ✓    ✓      3.7     2.6     2.4
+morae “ケ/ン/キュ/ー” (ke / N / kyu / –). In this
+experiment, the text in the pronunciative form nota-   Table 9: ASR results with different adaptation settings
+tion contained in the CSJ annotation data was used    for Japanese Mora-level ASR. We used two mora no-
+as the target mora sequence. We conducted experi-    tations, katakana and hiragana, as the target transcrip-
+                                                                 tions.ments with two different data sizes: core data only
+(34 hours) and all data (520 hours), as the same in
+the Section 4.4. The mora set conforms to the CSJ    notation. This may be because katakana is more
+corpus and consists of 145 types.               commonly used for foreign words and technical
+  One approach to extending a pre-trained speech    terms, while hiragana is more prevalent in ordinary
+recognition model for mora recognition involves   Japanese texts, including particles and auxiliary
+replacing the tokenizer with a vocabulary set of    verbs.  Therefore, GPT integrated with the pro-
+morae. However, this approach may face issues   posed model may be more adept at generating text
+with mismatching the text embedding space, which   sequences in hiragana.
+could prevent leveraging the capabilities of the ac-
+cumulated language knowledge in the proposed
+model. Therefore, as an alternative approach, this
+experiment treated the mora sequences as plain text,
+using the same tokenizer before and after adapta-
+tion. In the case of Japanese, the mora sequence
+can be noted in both katakana and hiragana; for
+the aforementioned “研究,” it is represented as “ケ
+ンキュー” in katakana and ”けんきゅー” in hi-
+ragana. Hence, both cases were examined in the
+same configuration except for the mora notation.
+  The results are listed in Table 9. This table shows
+that the proposed model adapted to the mora-level
+transcription achieved a low CER of less than 6.0%.
+In particular, the model adapted only to GPT re-
+vealed a performance decrease of only approxi-
+mately 1% compared to the model adapted to all
+modules, suggesting that the proposed model is
+highly adaptable to various scenarios by simply
+switching the adaptation module. It is also inter-
+esting to note that ASR systems targeting the mora
+sequence in hiragana notation had a lower CER
+than those targeting the mora sequence in katakana

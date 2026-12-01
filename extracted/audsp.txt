@@ -1,0 +1,1652 @@
+=== PDF PAGE 1 ===
+        ANY CHANNEL COUNT, ONE TOKEN STREAM: INCORPO-
+          RATING SPATIAL AUDIO UNDERSTANDING AND REASONING
+           INTO LARGE AUDIO-LANGUAGE MODELS
+
+
+                Yuhuan You1, Wenxiang Guo2, Zhifang Guo1,
+                  Yuxuan Wang1, Jin Xu1
+                    1Alibaba Group     2Zhejiang University
+
+
+                                          ABSTRACT
+
+                        Audio carries phase relations that encode where sources are, yet existing large2026
+                           audio-language models (LALM) reduce it to single-channel content for stability
+                             of general audio understanding, leaving essential spatial information for answer-
+                            ing questions about direction, distance, and source relations unused. We presentNov                      SpheraAudio, which accepts recordings with any channel count — mono, stereo,
+                              First-Order Ambisonics (FOA), or higher — and maps them into a single token
+                             stream. A spatial encoder turns complex multichannel spectra into spatial to-13
+                          kens that are interleaved with audio tokens at corresponding temporal positions,
+                           while we propose Spatial Multimodal RoPE (SMRoPE), which makes each token’s
+                           modality identity and temporal slot visible to rotary attention without altering the
+                           language model’s original RoPE. Training runs in three stages — spatial-encoder
+                               pretraining, projector alignment, and joint supervised-and-reinforcement learning
+            — progressing from geometric supervision to language-based spatial decisions,[cs.SD]                      with answers trained as an explicit spatial chain-of-thought: step-by-step geomet-
+                                  ric reasoning over the heard scene. Considering that current benchmarks tie their
+                             questions to a fixed channel-count format and score answers without spatial rea-
+                           soning evidence, we introduce SpheraQA, which spans mono, stereo, and FOA
+                            recordings and organises questions hierarchically from single-attribute perception
+                           through cross-source relations to multi-step reasoning, scored programmatically
+                              against simulated scene geometry and real-recording annotations with step-by-
+                              step solution references. Across SpheraQA and public spatial-audio benchmarks,
+                         SpheraAudio sets a new performance standard for spatial audio understanding. On
+                                spatial tasks, it supports high-precision localisation, tracking, and reasoning over
+                                  static and moving sound sources; beyond them, the model preserves strong general-
+                           audio capabilities. We will release the code, the SpheraQA benchmark, and its
+                             evaluation metrics to support reproducibility.
+
+
+              1  INTRODUCTIONarXiv:2611.18112v1
+                    Binaural hearing helps humans locate sound sources and follow their motion, providing spatial in-
+                   formation that complements vision. Bringing this spatial awareness to large audio-language models
+               (LALMs) can support perception, navigation, and interaction in embodied agents operating in dy-
+                 namic environments.
+
+                     Traditional sound source localization and sound event localization and detection (SELD) methods
+                    estimate source directions, positions, and activity (Adavanne et al., 2019; Hu et al., 2024). Their out-
+                    puts primarily consist of task-specific estimates, such as coordinates and event labels, leaving open-
+                  ended scene interpretation and spatial reasoning to downstream systems. Recent LALMs support
+                   language-based audio understanding, but many general-purpose models retain mono-audio process-
+                    ing to maintain stable general-audio performance and limit potential interference from redundant or
+                      task-irrelevant information in multichannel inputs, leaving inter-channel spatial cues unused (Qwen
+                 Team, 2025a).
+
+
+
+
+                                                        1
+=== PDF PAGE 2 ===
+Recent spatial extensions address this gap but differ in their input requirements and feature inte-
+gration. BAT is designed for two-channel binaural audio (Zheng et al., 2024). Spatial-Omni-7B
+is a recent spatial-audio LLM that takes an initial step toward the LLM paradigm for spatial-audio
+training and evaluation, but does not systematically examine its effects on single-channel general-
+audio capabilities (Zhu et al., 2026). PhaseCoder introduces a spatial encoder for microphone-array
+recordings with varying channel counts, yet requires microphone coordinates; when integrated with
+a LALM, it prepends spatial tokens to the audio token sequence, leaving temporal correspondence
+to be learned implicitly during fine-tuning (Dementyev et al., 2026). Furthermore, spatial adapta-
+tion risks degrading general-audio performance, and findings from low-rank adaptation (LoRA) or
+other lightweight adapters cannot be directly extrapolated to full-parameter updates. We therefore
+investigate explicit temporal pairing alongside full-parameter spatial adaptation, evaluating spatial
+understanding together with general-audio performance.
+
+We present SpheraAudio, a LALM framework for understanding and reasoning about spatial sound
+scenes. SpheraAudio comprises an audio encoder, Audio Transformer (AuT), and a spatial encoder,
+Spatial AuT. AuT extracts audio-content features, while Spatial AuT extracts spatial features from
+complex multichannel spectra. Their respective projectors map these features into audio tokens and
+spatial tokens. We interleave time-aligned audio tokens and spatial tokens into a shared sequence
+for the language model, using Spatial Multimodal Rotary Position Embedding (SMRoPE) to en-
+code their temporal correspondence and modality identities within rotary attention. Through ap-
+propriate input mappings, the framework supports mono, stereo, first-order Ambisonics (FOA), and
+other compatible multichannel recordings, including higher-order Ambisonics (HOA) and calibrated
+microphone-array inputs.
+
+Training begins with geometric pretraining of Spatial AuT, followed by projector alignment within
+joint supervised fine-tuning (SFT). This stage emphasizes explicit, fine-grained spatial audio chain-
+of-thought (CoT) supervision: the targets specify source identities, time intervals, spatial attributes,
+and geometric operations, teaching the model to associate audible sources with spatial observations
+and derive answers step by step. Finally, outcome-based reinforcement learning (RL) refines spatial
+decisions using three types of final-answer rewards: numerical proximity, correctness of judgments
+or choices, and hitting-list matching.
+
+Existing spatial-audio benchmarks differ in recording formats, task coverage, and scoring criteria,
+complicating a unified assessment of geometric precision and reasoning across sources and time.
+We therefore introduce SpheraQA, a benchmark containing 20,492 questions organized into three
+levels: L1 perception, L2 relations, and L3 reasoning. Its tasks progress from identifying individ-
+ual attributes, such as direction and distance, to describing trajectories and combining observations
+across sources and time. Numerical, categorical, and structured answers are scored against simulated
+scene geometry and real-recording annotations using explicit task-specific criteria. Step-by-step so-
+lution references additionally support inspection of the geometric reasoning underlying an answer.
+This design connects language-based evaluation with concrete spatial measurements and scene rela-
+tionships.
+
+At the four-billion-parameter (4B) scale, SpheraAudio achieves state-of-the-art performance on
+the public SO-Bench and TWNM benchmarks, outperforming Spatial-Omni-7B, and obtains the
+strongest overall results on SpheraQA. Its gains in precise localization, distance-change reasoning,
+and source-identity binding connect spatial perception to geometric reasoning.  Dedicated stereo
+experiments demonstrate two-channel laterality and motion understanding, while controlled sound-
+field transformations show that spatial predictions track changes in directional input. A general-audio
+study further shows improvements over mono-only adaptation, supporting spatial learning alongside
+retained general-audio capabilities.
+
+2  RELATED WORK
+
+Sound source localization.  Localization estimates directions from inter-channel timing and phase;
+SELD pairs positions with activity and event labels (Knapp & Carter, 1976; Adavanne et al., 2019;
+Hu et al., 2024). Geometry-conditioned methods generalize across microphone layouts (Grinstein
+et al., 2023; Baek et al., 2025). Spatial language queries additionally require binding sound identity
+to geometry across observations.
+
+
+
+                                       2
+=== PDF PAGE 3 ===
+Spatial audio-language representations.  ELSA learns contrastive audio–text embeddings that
+combine sound semantics with spatial attributes for retrieval and localization (Devnani et al., 2024).
+Generative models impose more specific input assumptions: BAT and OWL specialize in binaural
+recordings (Zheng et al., 2024; Biswas et al., 2025), while SPUR and Spatial-Omni use FOA (Sak-
+shi et al., 2025; Zhu et al., 2026). Spatial-Omni-7B advances spatial-audio training and evaluation
+toward the LLM paradigm, yet its effects on single-channel general-audio capabilities remain sys-
+tematically unexplored. PhaseCoder conditions on microphone coordinates to accommodate varying
+array layouts (Dementyev et al., 2026).
+
+Channel compatibility also depends on device acoustics. PhaseCoder assumes free-floating omni-
+directional microphones, whereas deployed devices introduce housing and baffle scattering, micro-
+phone directivity, and mounting effects.  Identical microphone coordinates can thus yield distinct
+direction- and frequency-dependent responses. Calibrated array-to-Ambisonics encoding incorpo-
+rates measured device responses into a shared FOA basis (Gayer et al., 2024; Zotter & Frank, 2019).
+SpheraAudio adopts this interface for compatible arrays, alongside stereo mid–side mapping and
+first-order extraction from HOA.
+
+Content must also be associated with spatial evidence.  Sci-Phi and PhaseCoder separate spatial
+and audio token blocks (Jiang et al., 2025; Dementyev et al., 2026); ST-AudioLM pairs a clip-level
+semantic summary with trajectory-aware tokens (Oh et al., 2026). SpheraAudio instead establishes
+temporal pairs and encodes their correspondence with SMRoPE.
+
+Spatial reasoning and model adaptation.  LTU and Audio Flamingo 2 use instruction tuning and
+reasoning curricula (Gong et al., 2023; Ghosh et al., 2025); SARI and R1-AQA explore outcome re-
+wards (Wen et al., 2025; Li et al., 2025). OWL supervises source-relation explanations, and TWNM
+employs Soft Adaptive Policy Optimization (SAPO) (Biswas et al., 2025; You et al., 2026). Spatial
+adaptation commonly uses LoRA or lightweight adapters (Hu et al., 2021; Biswas et al., 2025; Sakshi
+et al., 2025; Zhu et al., 2026; Dementyev et al., 2026), leaving full-parameter effects less explored.
+We study full-parameter adaptation with fine-grained spatial CoT and Group Relative Policy Opti-
+mization (GRPO) (Shao et al., 2024), evaluating both spatial gains and general-audio performance.
+
+Spatial audio benchmarks.  SpatialSoundQA and BiDepth test discretized binaural attributes and
+relations (Zheng et al., 2024; Biswas et al., 2025); TWNM tests scene-level multiple-choice rea-
+soning (You et al., 2026), and SO-Bench covers localization, motion, relations, and semantics (Zhu
+et al., 2026). SpheraQA unifies perception, relations, and reasoning, requiring numerical coordinates,
+time-indexed trajectories, and geometric decisions to satisfy all queried components and timestamps.
+
+3  ARCHITECTURE
+
+SpheraAudio combines the audio encoder AuT, spatial encoder Spatial AuT, separate projectors, and
+a large language model (LLM). The input mappings use shared encoders across recording formats.
+Projected audio and spatial tokens are paired in time and interleaved, with SMRoPE encoding time
+and modality (Figure 1).
+
+
+3.1  AUDIO AND SPATIAL ENCODERS
+
+AuT extracts content features from a single-channel log-mel spectrogram. Spatial AuT extracts spa-
+tial features from the real and imaginary components of multichannel short-time Fourier transform
+(STFT) coeﬀicients. Appendix A.2 details the convolutional and temporal-attention architecture.
+Let hat and hst denote the audio and spatial encoder features at temporal position t. The audio projector
+Pa and spatial projector Ps map these features into the language embedding space:
+                         At = Pa(hat ),     St = Ps(hst).                               (1)
+
+The projected embeddings At and St denote the audio token and spatial token, respectively, each
+matching the language embedding dimension of 2560.
+
+
+
+
+
+                                       3
+=== PDF PAGE 4 ===
+Figure 1: SpheraAudio overview. The audio encoder AuT and spatial encoder Spatial AuT extract
+complementary features from the same recording. Separate projectors produce audio tokens and
+spatial tokens, which are paired in time and interleaved. SMRoPE encodes their temporal correspon-
+dence and modality identities for the language model.
+
+
+3.2  EXPLICIT TEMPORAL PAIRING ACROSS MODALITIES
+
+The two encoders share the input frame grid, chunk boundaries, and temporal downsampling sched-
+ule, yielding temporally aligned features and projected tokens (Appendix A.1).
+
+We place each spatial token immediately before its corresponding audio token. For K paired output
+positions, the audio segment of the language-model input is
+
+               X = [⟨audio⟩, S1, A1, . . . , SK, AK, ⟨/audio⟩].                        (2)
+
+Under the causal attention mask, this ordering allows At to attend to its paired St, while the re-
+verse same-step interaction remains masked. The two token positions retain separate key and value
+representations, allowing the language model to attend to audio content and spatial information in-
+dividually.
+
+SMRoPE adapts rotary position embeddings (RoPE) via coordinates inspired by multimodal
+RoPE (Qwen Team, 2025a). Like neighboring visual patches in one frame, paired spatial and audio
+tokens share temporal and row coordinates but differ in the third coordinate, retaining the backbone’s
+rotary operation.
+
+With positional offset b before the first paired time step, SMRoPE assigns
+
+              p(St) = (b + t, b + t, b + t),    p(At) = (b + t, b + t, b + t + 1).             (3)
+
+The shared baseline advances with acoustic time, while the third coordinate distinguishes modalities.
+Within a modality, relative positions follow temporal displacement; between modalities, the third
+coordinate adds a signed phase offset. Appendix A.4 derives the key-minus-query coordinates and
+attention kernel, including frequency allocation and boundary-token positions.
+
+
+3.3  SHARED REPRESENTATIONS ACROSS CHANNEL COUNTS
+
+Input mappings maintain a common four-component spatial input. FOA contains the omnidirectional
+W and directional components in Ambisonic Channel Number (ACN) order [W, Y, Z, X], using
+three-dimensional Schmidt semi-normalization (SN3D) (Zotter & Frank, 2019). Native FOA enters
+directly; HOA supplies its zeroth- and first-order components (Appendix A.1).
+
+
+                                       4
+=== PDF PAGE 5 ===
+Microphone directivity, mounting, and scattering alter device transfer functions beyond what ar-
+ray coordinates capture. Calibrated array-to-Ambisonics encoding incorporates these measured re-
+sponses into the shared spatial basis (Dementyev et al., 2026; McCormack et al., 2022; Gayer et al.,
+2024):
+                            ba1(f, t) = EC(f)xC(f, t),    EC(f) ∈C4×C.                       (4)
+Here xC(f, t) is the STFT vector of C microphone signals at frequency f and time t. Calibration
+determines EC(f) from measured directional responses, allowing one spatial representation to serve
+compatible capture devices.
+
+Stereo uses the invertible mid–side mapping
+
+                 L + R      L −R
+          Wm =            ,  Ym =            ,    ea = [Wm, Ym, 0, 0]T.                   (5)
+                         2             2
+The inverse L = Wm + Ym, R = Wm −Ym preserves both waveforms. Spatial AuT processes
+the complex spectra of ea, while AuT receives Wm. Mono retains the base model’s native AuT-only
+sequence and positions.
+
+4  TRAINING
+
+Training combines Spatial AuT pretraining and projector alignment with joint SFT and outcome-
+based RL to learn audio-conditioned spatial decisions (Figure 2).
+
+
+
+
+
+Figure 2: Schematic training framework. Spatial-encoder pretraining learns temporally resolved
+geometry. Projector alignment connects spatial features to the pretrained language representation.
+Joint SFT & RL combines spatial and acoustic evidence through supervised answer learning and
+group-relative optimization with verifiable outcome rewards.
+
+
+4.1  SPATIAL-ENCODER PRETRAINING
+
+We pretrain Spatial AuT from scratch on simulated FOA with temporal source annotations and room
+properties. Auxiliary heads predict azimuth, elevation, distance, activity, room floor area, and wall
+absorption. Regression uses mean squared error at active positions, with sine–cosine azimuth targets;
+activity uses binary cross-entropy over sound and silence. Appendix A.3 specifies the masked losses
+and task balancing.
+
+
+4.2  JOINT SFT
+
+Projector alignment first maps spatial features into the language embedding space with other mod-
+ules frozen. Joint SFT subsequently mixes general-audio samples with spatial CoT supervision, op-
+
+
+                                       5
+=== PDF PAGE 6 ===
+timizing both encoders, both projectors, and the language backbone via an autoregressive loss over
+reasoning traces and final answers.
+
+Spatial CoT targets are constructed from each training recording’s source annotations. They identify
+the queried source and time, state spatial observations, apply geometric operations, and derive the
+answer. Counting uses source activity and attributes; navigation derives a turn from direction; rela-
+tions compare sources in a shared coordinate frame. The model receives audio and a question, with
+annotations supplying reasoning and answer supervision (Appendices A.5 and I.2).
+
+
+4.3  REINFORCEMENT LEARNING
+
+Outcome rewards follow three answer formats. Numerical answers receive tolerance-based partial
+credit from their reference error: circular error for azimuth and listener rotation, and absolute error
+for elevation and distance.  Categorical and multiple-choice answers receive correctness rewards.
+Descriptions receive the weighted fraction of matched reference-checklist entries. Appendix A.5
+specifies the scoring functions.
+
+A single RL stage applies GRPO (Shao et al., 2024), converting final-answer rewards across sampled
+responses into group-normalized advantages. RL updates both encoders, both projectors, and the
+language backbone; the final SFT policy initializes training and supplies the fixed Kullback–Leibler
+(KL) reference. SFT supervises spatial observations and operations, while RL rewards final answers.
+
+5  EVALUATION
+
+We evaluate spatial reasoning, general-audio retention, stereo compatibility, and the contributions
+of token integration and outcome rewards. The language backbone starts from the Qwen3-Omni 4B
+pretrained LLM (Qwen Team, 2025b), and Spatial AuT from geometric pretraining. Appendix A
+details architecture and optimization.
+
+
+5.1  SPATIAL UNDERSTANDING AND REASONING
+
+SpheraQA: from attributes to spatial decisions. SpheraQA contains 20,492 questions spanning
+L1 perception, L2 relations, and L3 reasoning (Figure 3). Tasks progress from source attributes to
+relations and geometric decisions across sources and time. Table 1 reports task-level and overall
+whole-answer accuracy.
+
+Numerical answers use geometric tolerances; coordinates and trajectories must satisfy every re-
+quested component and timestamp. GPT-4o extracts values and source references from free-form
+responses for programmatic scoring (Appendix B).
+
+Public spatial benchmarks. SO-Bench (Zhu et al., 2026) measures localization, motion, relations,
+and semantics via mean per-question scores. TWNM (You et al., 2026) tests perception, relations,
+and reasoning through multiple-choice questions, scored by option likelihood for SpheraAudio and
+Spatial-Omni-7B and generated letters for Gemini (Appendix C).
+
+SpheraAudio and Spatial-Omni-7B (Zhu et al., 2026) receive the same multichannel recordings and
+question prompts. Gemini 3.1 Pro receives only the omnidirectional W channel, testing how far
+single-channel audio understanding supports these spatial questions (Table 1).
+
+
+
+
+
+                                       6
+=== PDF PAGE 7 ===
+    Q:  Where is the speaker?                                                         1. Azimuth         1. Distance          Q:  Which is nearer: throat clearing or sneezing?
+                              Forward                                    N          comparison                                                     Forward
+                                                                                  2. Elevation
+                                                                                                                                            2. Relative
+                                                                                                                          position
+                                 37.5°                                                                                            Sneeze  Throat clearing
+                                                                                                                                                2.86 m      1.98 m
+                     2.67 m                                       3. Distance
+
+                                                                                                                                                      3. Navigation
+                                                                 4. Source
+                                                   count
+    A:  37.5° places the source in front-left;
+             −2.3° puts it slightly below. It is 2.67 m                                                         A:  Throat clearing is 1.98 m away and
+            away,                 so                               its
+              −2.3°,                   2.67                        m).                         coordinates are (37.5°,           5. Lateral                                                                                                 the1.98sneeze< 2.86,isthroat2.86 mclearingaway. isSincenearer.
+                                                       position
+                                                                                                                                                          1. Multi-hop
+                                                                                                                          reasoning
+    Q: Whichfarthest,voicesand whatare nearestis the farthestand              6.statusMotion                                                                            2. Cross-source   Q:  AfterA andaB's110°azimuths,right turn,andwhatwhichare
+             voice's azimuth relative to the                                                                            comparison               is nearer straight ahead?
+            nearest?
+                                                                                                                                                                 vs.                     Forward       B                    Forward                                  7. Motion        SpheraQA
+       C               B                         direction                                                                                                              −13.1°
+        +12.8°                    −8.9°     A                                                                                        3. Distance
+        2.31 m                   1.66 m                                             −12.5°                                                                                                         change
+                                                                                                                          A                                                                                8. Spatial                                             1.36
+                                                                                                                                                                                        −83.5°                            m                Categories
+
+                                                                                            9. Coordinates
+                                                                                                                                          / Trajectory                           4. Acoustic                                     110° right
+                                                                                                                   inference
+                                                                                        Free-form   Identity           A:   Turning right adds 110°. A becomes 166.5 + 110 − 360
+              < 1.66                   <                          2.31                           m,                              so                         A is nearest                                         and                                 C                                                                 farthest.    A:  1.36
+             azimuth                  gap                                 is                           12.8                         −                                    (−12.5)                                 = 25.3°,                                            so C                                                                      is                                                               to A's left.                                                   The                          reasoning   binding                     =|−13.1|−83.5°,< |−83.5|,and B becomesB is nearer−123.1straight+ 110ahead.= −13.1°. Since
+
+
+Figure 3: SpheraQA. The task taxonomy spans single-attribute perception, cross-source relations,
+and spatial reasoning. Examples connect source observations to comparisons and geometric opera-
+tions.
+
+
+Table 1: Spatial understanding (%). SpheraQA reports whole-answer accuracy, with Spatial Rea-
+soning pooling six reasoning question types. SO-Bench reports the mean per-question score. Gemini
+receives only W. N counts questions and ∆is SpheraAudio minus Spatial-Omni-7B in percentage
+points before rounding. Best scores are in bold.
+                                               Spatial-       Gemini 3.1
+Task / benchmark        N      Omni-7B           Pro          SpheraAudio      ∆(pp)
+
+(a) SpheraQA by question type
+Azimuth                   1,563           22.39              9.72              55.60       +33.21
+Elevation                   1,556           35.86            32.46              69.34       +33.48
+Distance                   1,564           49.55            55.75              74.81       +25.26
+Source count                1,107           46.52            54.29              60.70       +14.18
+Lateral position             1,315           29.66            44.64              41.52       +11.86
+Motion status               1,604           63.34            73.94              73.38       +10.04
+Motion direction            1,314           45.36            49.39              34.93        -10.43
+Spatial categories           5,852           59.11            56.49              74.57       +15.46
+Coordinates                1,451            2.07              1.31              35.91       +33.84
+Trajectory                  897            0.45              0.45              36.12       +35.67
+Distance comparison         334           32.93            37.43              32.04          -0.90
+Relative position             229           31.88            41.05              32.75        +0.87
+Navigation                  1,586           40.04            39.28              58.83       +18.79
+Spatial Reasoning            120           19.17            27.50              30.00       +10.83
+
+(b) Benchmark summaries
+SpheraQA                20,492           41.65            42.73              60.18       +18.53
+SO-Bench                  7,877           64.61            32.32              66.94        +2.32
+TWNM                    1,000           46.20            56.60              71.70       +25.50
+
+SpheraAudio leads on all three spatial benchmarks and achieves 60.18% overall accuracy on Spher-
+aQA, exceeding Spatial-Omni-7B by 18.53 percentage points (Table 1).  Its largest gains arise in
+direction, coordinates, and trajectories. Spatial AuT pretraining targets these geometric quantities,
+while spatial CoT connects them to queried sources. The gain on Spatial Reasoning extends this
+connection from identifying spatial attributes to combining source identity and geometry across ob-
+servations.
+
+Gemini 3.1 Pro performs well on coarse lateral and motion judgments but trails SpheraAudio in
+precise azimuths and complete coordinates. Single-channel audio retains content and some distance
+
+
+                                       7
+=== PDF PAGE 8 ===
+or motion cues while omitting inter-channel directional evidence. These results support an explicit
+spatial pathway for fine-grained localization alongside audio-content understanding.
+
+Appendix F also reports a 100-question diagnostic with a waveform-analysis agent.
+
+5.2  GENERAL AUDIO UNDERSTANDING
+
+A separate study examines general-audio retention following full-parameter adaptation by comparing
+Base, Adapted (Mono Data), and Adapted (Mono + Spatial Data). Base utilizes the Qwen3-Omni
+4B pretrained LLM with its original audio pathway. The mixed-data configuration combines mono
+and spatial examples and incorporates the spatial pathway.
+
+Transcription reports character error rate (CER) for Mandarin and word error rate (WER) for En-
+glish (Conneau et al., 2022; Ardila et al., 2020; Zhang et al., 2021); emotion and vocal-sound clas-
+sification report accuracy (Busso et al., 2008; Poria et al., 2019; Gong et al., 2022). Table 2 lists
+datasets; Appendix C.3 details prompts and parsing.
+
+Table 2: General-audio recognition for Base, Adapted (Mono Data), and Adapted (Mono + Spatial
+Data). Arrows indicate the direction of improvement; the best result per subset is bold.
+                                                      Adapted         Adapted
+            Test subset               Metric        Base   (Mono Data)   (Mono + Spatial Data)
+
+        FLEURS (cmn)       CER (%) ↓    11.14          6.10                 2.97
+        FLEURS (en)       WER (%) ↓    4.51          6.62                 4.38
+        Common Voice 15 (zh)  CER (%) ↓     7.69        20.33                12.71
+        Common Voice 15 (en)  WER (%) ↓   11.22        16.58                10.76
+          WenetSpeech (meeting)  CER (%) ↓    15.35        15.31                 8.06
+          WenetSpeech (net)     CER (%) ↓    26.92        12.65                 7.48
+        IEMOCAP (session 5)    Acc. (%) ↑     4.54        59.61                69.59
+       MELD (test)             Acc. (%) ↑     0.77        45.59                52.72
+          VocalSound (test)        Acc. (%) ↑    51.66        85.80                87.89
+
+Adapted (Mono + Spatial Data) outperforms Adapted (Mono Data) on all nine subsets and Base on
+eight. General-audio examples maintain supervision for sound content, while mono inputs retain
+the native AuT-only sequence. SMRoPE preserves within-modality temporal displacements when
+spatial tokens are introduced. These training and input choices support spatial learning alongside
+retained or improved general-audio performance.
+
+5.3  STEREO UNDERSTANDING
+
+To test two-channel compatibility, Table 3 compares SpheraAudio after dedicated stereo SFT with
+BAT (Zheng et al., 2024) and Gemini on 416 questions about laterality and motion. SpheraAudio
+uses the invertible mid–side mapping; Gemini receives only (L + R)/2. Appendix E.1 separately
+reports transfer of the spatial SFT and RL policies.
+
+Table 3: Stereo question-answering accuracy (%) across 416 questions. SpheraAudio uses stereo
+SFT; Gemini 3.1 Pro receives only the mono mid channel (L+R)/2 through its native audio interface.
+                                   Left–right Acc. (%)   Lateral position Acc. (%)   Motion Acc. (%)
+    Method             N = 71         N = 73        N = 272
+
+    BAT (Zheng et al., 2024)                  70.4                      68.5               55.9
+     Gemini 3.1 Pro                           46.5                      19.2               50.4
+     SpheraAudio (stereo SFT)                 95.8                      93.2               85.3
+
+Stereo-adapted SpheraAudio achieves the highest performance across all three tasks. The invertible
+mapping preserves both recorded waveforms, enabling Spatial AuT to exploit inter-channel differ-
+ences through the shared encoder and token interfaces.
+
+5.4  ABLATIONS
+
+We evaluate token fusion, cross-stream temporal correspondence, and the coordinate grid used to
+retrieve temporal evidence.
+
+
+                                       8
+=== PDF PAGE 9 ===
+Separate token positions. Element-wise addition degrades spatial understanding and general-audio
+transcription relative to interleaving (Table 4a). Interleaving preserves distinct projected audio and
+spatial representations for attention to query, improving angular and distance estimates, AISHELL
+transcription, and laterality and motion-state judgments in single-source scenes, with little change in
+trajectory accuracy.
+
+Temporal correspondence. Named-source localization requires linking acoustic content to its spa-
+tial evidence.  Shifting only the spatial token vectors reduces accuracy from 75.00% to 25.00%,
+whereas shifting both streams jointly maintains 81.25% accuracy (Table 4b). A joint shift preserves
+audio–spatial pair associations, whereas a spatial-only shift misaligns acoustic content with geom-
+etry from a different time step. This contrast supports the explicit correspondence established in
+Section 3.2.
+
+Table 4: Component ablations. (a) Token fusion in single-source scenes: spatial mean absolute error
+(MAE), AISHELL CER, and task accuracy. (b) Named-source direction under token-stream shifts.
+(c) Timed and untimed queries under SMRoPE and sequential RoPE. Panels (b,c) evaluate a fixed
+SFT checkpoint on identical confirmation recordings, with N questions per task (Appendix C.1).
+                                                (a) Token fusion
+
+                                    Spatial MAE↓            Speech             Spatial Acc. (%)↑
+
+                     Azimuth   Elevation   Distance  AISHELL             Motion
+Variant                      (◦)          (◦)        (m)    CER (%)↓   Left/right     state     Trajectory
+
+Element-wise addition      13.47        7.93       1.32         5.34      91.19    82.85       64.60
+Token interleaving           4.79        5.97       1.20         2.81      94.82    87.23       65.49
+
+       (b) Temporal correspondence                        (c) Temporal coordinates: Acc. (%)
+
+
+Stream shift     N         Acc. (%)↑   Task            N    SMRoPE     Sequential
+
+None              16             75.00   Time-window direction    16        81.25         12.50
+Spatial only         16             25.00   Time-window content     16        81.25         25.00
+Both streams        16             81.25   Untimed direction         16        75.00         81.25
+
+Temporal coordinates. SMRoPE advances each modality by one position per acoustic time step.
+Standard sequential positions instead count all interleaved tokens, doubling the within-modality stride
+and altering positional relations across the entire input, including text. Switching to sequential RoPE
+at inference degrades time-window direction and content judgments (Table 4c), demonstrating that
+the learned shared temporal grid facilitates retrieving both sources of evidence at the queried time.
+
+
+5.5  SPATIAL REASONING AND POLICY REFINEMENT
+
+Spatial tasks improved by RL. Table 5 highlights tasks where final-answer rewards enhance poli-
+cies trained with spatial CoT. Gains in distance estimation and comparison, source relations, and
+location-conditioned timing link outcome rewards to improved selection and association of spatial
+observations. Stereo transfer likewise benefits lateral position and motion judgments. Appendix I
+illustrates corrected decisions under listener rotation and source motion, and Appendix E.1 presents
+supplementary stereo-transfer results.
+
+Table 5: Task-level gains after multiple-choice RL. Each supervised policy is compared with its direct
+RL continuation. Values are TWNM and stereo accuracy or SO-Bench mean per-question score (%);
+∆is the percentage-point gain before rounding.
+
+Task           N   SFT   RL   ∆  Task          N   SFT   RL   ∆
+
+TWNM / stereo transfer: Acc. (%)                  SO-Bench: Score (%)
+Distance estimation      43  41.86  62.79  +20.93  Distance comparison   333   56.46   57.96  +1.50
+Distance comparison     60  46.67  51.67   +5.00  Elevation comparison  333   82.88   84.68  +1.80
+Azimuth direction       43  83.72  86.05   +2.33  Relative left–right     333   75.98   76.88  +0.90
+Lateral position (stereo)   73  91.78  93.15   +1.37  Onset from location    487   88.71   89.32  +0.62
+Motion (stereo)        272  37.13  37.87   +0.74  Multi-hop reasoning   333   33.63   33.93  +0.30
+
+
+
+
+                                       9
+=== PDF PAGE 10 ===
+6  CONCLUSION AND FUTURE WORK
+
+SpheraAudio connects content and geometry through shared input mappings, temporally paired au-
+dio and spatial tokens, and SMRoPE. Geometric pretraining, spatial CoT supervision, and outcome
+rewards support spatial decisions across recording formats. SpheraQA evaluates source attributes,
+relations, and structured geometry. Results show gains on spatial benchmarks, stereo compatibility,
+and retention of general-audio capabilities. Future work will strengthen motion and source-relation
+reasoning across more varied recording conditions. We will release the code, SpheraQA, and evalu-
+ation tools.
+
+
+
+
+
+                                       10
+=== PDF PAGE 11 ===
+AI USE STATEMENT
+
+AI tools were used to assist and polish writing, retrieve and discover relevant literature, draft pa-
+per sections, and generate synthetic data. The authors take full responsibility for all data, methods,
+results, conclusions, and the final manuscript.
+
+REPRODUCIBILITY STATEMENT
+
+The appendix specifies input conventions, model configurations, SMRoPE construction, optimiza-
+tion, and benchmark protocols. The SpheraQA release will include questions, reference annotations,
+answer-extraction records, and scoring code for reproducing the reported scores.
+
+REFERENCES
+
+Sharath Adavanne, Archontis Politis, Joonas Nikunen, and Tuomas Virtanen. Sound event localization and
+   detection of overlapping sources using convolutional recurrent neural networks. IEEE Journal of Selected
+   Topics in Signal Processing, 13(1):34–48, 2019. doi: 10.1109/jstsp.2018.2885636.
+Rosana Ardila, Megan Branson, Kelly Davis, Michael Kohler, Josh Meyer, Michael Henretty, Reuben Morais,
+  Lindsay Saunders, Francis Tyers, and Gregor Weber. Common Voice: A Massively-Multilingual Speech
+  Corpus.  In Proceedings of the Twelfth Language Resources and Evaluation Conference, pp. 4218–4222,
+  2020. URL https://aclanthology.org/2020.lrec-1.520/.
+Min-Sang Baek, Joon-Hyuk Chang, and Israel Cohen. DNN-based geometry-invariant DOA estimation with
+  microphone positional encoding and complexity gradual training. IEEE Transactions on Audio, Speech and
+  Language Processing, 33:2360–2376, 2025. doi: 10.1109/taslpro.2025.3577336.
+Subrata Biswas, Mohammad Nur Hossain Khan, and Bashima Islam. Owl: Geometry-aware spatial reasoning
+   for audio large language models. arXiv preprint arXiv:2509.26140, 2025.
+Carlos Busso, Murtaza Bulut, Chi-Chun Lee, Abe Kazemzadeh, Emily Mower, Samuel Kim, Jeannette N.
+  Chang, Sungbok Lee, and Shrikanth S. Narayanan. IEMOCAP: interactive emotional dyadic motion capture
+   database. Language Resources and Evaluation, 42(4):335–359, 2008. doi: 10.1007/s10579-008-9076-6.
+Alexis Conneau, Min Ma, Simran Khanuja, Yu Zhang, Vera Axelrod, Siddharth Dalmia, Jason Riesa, Clara
+   Rivera, and Ankur Bapna. FLEURS: Few-shot Learning Evaluation of Universal Representations of Speech.
+   arXiv preprint arXiv:2205.12446, 2022.
+Artem Dementyev, Wazeer Zulfikar, Sinan Hersek, Pascal Getreuer, Anurag Kumar, and Vivek Kumar. Phasec-
+   oder: Microphone geometry-agnostic spatial audio understanding for multimodal llms.  arXiv preprint
+   arXiv:2601.21124, 2026.
+Bhavika Devnani, Skyler Seto, Zakaria Aldeneh, Alessandro Toso, Elena Menyaylenko, Barry-John Theobald,
+   Jonathan Sheaffer, and Miguel Sarabia. Learning spatially-aware language and audio embeddings. In Ad-
+  vances in Neural Information Processing Systems, 2024.
+Christine Evers, Heinrich W. Lollmann, Heinrich Mellmann, Alexander Schmidt, Hendrik Barfuss, Patrick A.
+   Naylor, and Walter Kellermann.  The LOCATA Challenge:  Acoustic Source Localization and Track-
+   ing. IEEE/ACM Transactions on Audio, Speech, and Language Processing, 28:1620–1643, 2020.  doi:
+   10.1109/taslp.2020.2990485.
+Yhonatan Gayer, Vladimir Tourbabin, Zamir Ben-Hur, Jacob Donley, and Boaz Rafaely. Ambisonics encoding
+   for arbitrary microphone arrays incorporating residual channels for binaural reproduction. In IEEE Interna-
+   tional Conference on Acoustics, Speech, and Signal Processing Workshops (ICASSPW), 2024.
+Sreyan Ghosh, Zhifeng Kong, Sonal Kumar, S Sakshi, Jaehyeon Kim, Wei Ping, Rafael Valle, Dinesh Manocha,
+  and Bryan Catanzaro. Audio flamingo 2: An audio-language model with long-audio understanding and expert
+   reasoning abilities. arXiv preprint arXiv:2503.03983, 2025.
+Yuan Gong, Jin Yu, and James Glass. Vocalsound: A Dataset for Improving Human Vocal Sounds Recognition.
+   arXiv preprint arXiv:2205.03433, 2022.
+Yuan Gong, Hongyin Luo, Alexander H. Liu, Leonid Karlinsky, and James Glass. Listen, think, and understand.
+   arXiv preprint arXiv:2305.10790, 2023.
+Eric Grinstein, Christopher M. Hicks, Toon van Waterschoot, Mike Brookes, and Patrick A. Naylor. The neural-
+  SRP method for universal robust multi-source tracking. IEEE Open Journal of Signal Processing, 5:19–28,
+  2023. doi: 10.1109/ojsp.2023.3340057.
+Edward J. Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean Wang, Lu Wang, and Weizhu
+  Chen. LoRA: Low-Rank Adaptation of Large Language Models. arXiv preprint arXiv:2106.09685, 2021.
+  URL https://arxiv.org/abs/2106.09685.
+
+
+
+
+                                       11
+=== PDF PAGE 12 ===
+Jinbo Hu, Yin Cao, Ming Wu, Fang Kang, Feiran Yang, Wenwu Wang, Mark D. Plumbley, and Jun Yang.
+  PSELDNets: Pre-trained neural networks on a large-scale synthetic dataset for sound event localization and
+   detection. arXiv preprint arXiv:2411.06399, 2024.
+Xilin Jiang, Hannes Gamper, and Sebastian Braun. Sci-phi: A large language model spatial audio descriptor.
+   arXiv preprint arXiv:2510.05542, 2025.
+Srđan Kitić and Alexandre Guérin. Tramp: Tracking by a real-time AMbisonic-based particle filter. In Pro-
+   ceedings of the LOCATA Challenge Workshop, 2018. URL https://arxiv.org/abs/1810.04080.
+Charles H. Knapp and G. Clifford Carter.  The generalized correlation method for estimation of time
+   delay.  IEEE Transactions on Acoustics, Speech, and Signal Processing, 24(4):320–327, 1976.   doi:
+   10.1109/tassp.1976.1162830.
+Gang Li, Jizhong Liu, Heinrich Dinkel, Yadong Niu, Junbo Zhang, and Jian Luan.  Reinforcement learn-
+   ing outperforms supervised fine-tuning: A case study on audio question answering.   arXiv preprint
+   arXiv:2503.11197, 2025.
+Leo McCormack, Archontis Politis, Raimundo Gonzalez, Tapio Lokki, and Ville Pulkki. Parametric ambisonic
+  encoding of arbitrary microphone arrays. IEEE/ACM Transactions on Audio, Speech, and Language Pro-
+   cessing, 30:2062–2075, 2022. doi: 10.1109/TASLP.2022.3182857.
+Hyun-Bin Oh, Kazuki Shimada, Yuhta Takida, Sung-Bin Kim, Toshimitsu Uesaka, Takashi Shibuya, Kyeongy-
+  oon Lee, Tae-Hyun Oh, and Yuki Mitsufuji. Spatio-temporal audio language modeling for dynamic sound
+   sources. arXiv preprint arXiv:2606.14141, 2026.
+Soujanya Poria, Devamanyu Hazarika, Navonil Majumder, Gautam Naik, Erik Cambria, and Rada Mihal-
+   cea. MELD: A Multimodal Multi-Party Dataset for Emotion Recognition in Conversations.  In Proceed-
+   ings of the 57th Annual Meeting of the Association for Computational Linguistics, pp. 527–536, 2019. doi:
+  10.18653/v1/P19-1050. URL https://aclanthology.org/P19-1050/.
+Qwen Team. Qwen2.5-omni technical report. arXiv preprint arXiv:2503.20215, 2025a.
+Qwen Team. Qwen3-omni technical report. arXiv preprint arXiv:2509.17765, 2025b.
+S. Sakshi, V. Lokegaonkar, N. Zhang, R. Duraiswami, S. Ghosh, D. Manocha, and L. Lu. Spur: A plug-and-play
+  framework for integrating spatial audio understanding and reasoning into large audio-language models. arXiv
+   preprint arXiv:2511.06606, 2025.
+Zhihong Shao, Peiyi Wang, Qihao Zhu, Runxin Xu, Junxiao Song, Xiao Bi, Haowei Zhang, Mingchuan Zhang,
+  YK Li, Y Wu, et al. Deepseekmath: Pushing the limits of mathematical reasoning in open language models.
+   arXiv preprint arXiv:2402.03300, 2024.
+Kazuki Shimada, Archontis Politis, Parthasaarathy Sudarsanam, Daniel Krause, Kengo Uchida, Sharath Ada-
+   vanne, Aapo Hakala, Yuichiro Koyama, Naoya Takahashi, Shusuke Takahashi, Tuomas Virtanen, and Yuki
+   Mitsufuji. Starss23: An audio-visual dataset of spatial recordings of real scenes with spatiotemporal annota-
+   tions of sound events. In Proceedings of the Neural Information Processing Systems Track on Datasets and
+  Benchmarks, 2023.
+Jianlin Su, Yu Lu, Shengfeng Pan, Ahmed Murtadha, Bo Wen, and Yunfeng Liu. RoFormer: Enhanced Trans-
+  former with Rotary Position Embedding. arXiv preprint arXiv:2104.09864, 2021.
+Cheng Wen, Tingwei Guo, Shuaijiang Zhao, Wei Zou, and Xiangang Li. SARI: Structured audio reasoning via
+   curriculum-guided reinforcement learning. arXiv preprint arXiv:2504.15900, 2025.
+Yuhuan You, Lai Wei, Xihong Wu, and Tianshu Qu. The world is not mono: Enabling spatial understanding in
+   large audio-language models. arXiv preprint arXiv:2601.02954, 2026.
+Binbin Zhang, Hang Lv, Pengcheng Guo, Qijie Shao, Chao Yang, Lei Xie, Xin Xu, Hui Bu, Xiaoyu Chen,
+  Chenchen Zeng, Di Wu, and Zhendong Peng.  WenetSpeech: A 10000+ Hours Multi-domain Mandarin
+  Corpus for Speech Recognition. arXiv preprint arXiv:2110.03370, 2021.
+Zhisheng Zheng, Puyuan Peng, Ziyang Ma, Xie Chen, Eunsol Choi, and David Harwath.  Bat: Learning to
+   reason about spatial sounds with large language models. arXiv preprint arXiv:2402.01591, 2024.
+Zhiyuan Zhu, Yixuan Chen, Yiwen Shao, Wenxiang Guo, Changhao Pan, Yu Zhang, Yuxiang Wang, Wei Liu,
+  Houhua Zhang, Chengkuan Zeng, Wenbo Cheng, Yunxi Liu, Rui Yang, Steve Yves, Liefeng Bo, and Zhou
+  Zhao. Spatial-omni: Spatial audio understanding integration in multimodal llms via foa encoding. arXiv
+   preprint arXiv:2606.10738, 2026.
+Franz Zotter and Matthias Frank. Ambisonics: A Practical 3D Audio Theory for Recording, Studio Production,
+  Sound Reinforcement, and Virtual Reality, volume 19 of Springer Topics in Signal Processing.  Springer,
+  2019. doi: 10.1007/978-3-030-17207-7.
+
+
+
+
+
+                                       12
+=== PDF PAGE 13 ===
+A  IMPLEMENTATION DETAILS
+
+A.1  INPUT FEATURES AND SEQUENCE CONSTRUCTION
+
+FOA represents a sound field with an omnidirectional component W and three directional com-
+ponents in ACN order [W, Y, Z, X]. Under SN3D normalization, a plane wave at azimuth ϕ and
+elevation θ satisfies
+
+            Y = W sin ϕ cos θ,   Z = W sin θ,   X = W cos ϕ cos θ.               (6)
+
+For a plane wave S from unit direction u = (ux, uy, uz), these relationships yield [W, Y, Z, X] =
+S[1, uy, uz, ux] and Re{W ∗[X, Y, Z]T} =  |S|2u.  The cross-spectra between pressure and di-
+rectional components produce the acoustic pseudo-intensity vector used for localization (Kitić &
+Guérin, 2018). Relative amplitudes and phases thus provide directional information, while direct-to-
+reverberant energy provides distance cues.
+
+The input representation uses 16 kHz audio in ACN order [W, Y, Z, X] with SN3D normalization.
+Cartesian axes X, Y , and Z point forward, left, and upward, respectively. For fully normalized                                            √
+three-dimensional Ambisonics (N3D) recordings, the first-order channels are divided by   3. We
+compute a complex STFT independently for each channel using a 400-sample Hann window and
+a 160-sample hop. Stacking the four real components followed by the four imaginary components
+yields the [8, 201, T] input to Spatial AuT. The audio pathway processes the corresponding omnidi-
+rectional signal as a log-mel spectrogram.
+
+The two encoders use the same STFT time grid and corresponding chunk boundaries. Removing the
+terminal centered-STFT frame in both pathways gives 100 frames for one second of audio. For a
+chunk with T frames, three stride-2 convolutions produce K(T) = ⌈T/8⌉feature positions. A com-
+plete one-second chunk therefore gives 13 features per encoder and, after projection, 13 tokens per
+pathway. Pairing these output positions before interleaving implements the temporal correspondence
+in Eq. (2).
+
+Table 6 lists the waveform signals used to construct each encoder’s input features. Mono uses the
+audio pathway alone; stereo uses the mid–side components in Eq. (5); and native FOA uses its four
+components. Higher-order Ambisonics and calibrated microphone arrays enter after external first-
+order extraction or array-to-Ambisonics encoding (Zotter & Frank, 2019; Gayer et al., 2024). For
+each complete one-second chunk, projection yields 13 audio tokens, or 13 + 13 = 26 tokens when
+the paired spatial pathway is present.
+
+Table 6: Input routing and projected token counts. Waveform signals are shown before spectrogram
+conversion; a denotes the mono waveform. Counts refer to a complete one-second chunk and exclude
+text and boundary tokens.
+                                        AuT    Spatial AuT
+          Recording        Front-end operation         signal      signals     Tokens / chunk
+
+       Mono           Audio pathway            a    —                13
+          Stereo           Mid–side transform     Wm  [Wm, Ym, 0, 0]           26
+       FOA             Native  first-order compo- W    [W, Y, Z, X]            26
+                             nents
+          Higher-order      External first-order extrac- W    [W, Y, Z, X]            26
+         Ambisonics        tion
+           Calibrated array   External           array-to- W    [W, Y, Z, X]            26
+                         Ambisonics encoding
+
+
+A.2  ENCODER AND LANGUAGE CONFIGURATION
+
+The language backbone is initialized from the Qwen3-Omni 4B pretrained LLM. AuT and the au-
+dio projector Pa inherit their architectures and pretrained parameters from the same Qwen3-Omni
+4B pretrained model, retaining its log-mel front end and temporal downsampling. Spatial AuT is
+geometrically pretrained, and the spatial projector Ps is learned during subsequent alignment.
+
+Spatial AuT begins with three 3×3 convolutional layers, each with stride 2, padding 1, and 64 output
+channels. The frequency dimension decreases from 201 to 101, 51, and 26 bins. Flattening the final
+
+
+                                       13
+=== PDF PAGE 14 ===
+channel and frequency dimensions produces a 1664-dimensional vector at each temporal position; a
+linear layer maps it to the encoder width of 384. Five temporal attention layers use six heads and a
+feed-forward width of 1536. The spatial projector Ps is a two-layer network that uses Gaussian error
+linear unit (GELU) activations and maps 384 →384 →2560, matching the language embedding
+width (Table 7).
+
+Table 7: Architecture configuration of the spatial encoder and language backbone. FFN denotes the
+feed-forward network, and KV denotes key/value.
+
+   Component          Layers   Hidden width  FFN width   Query / KV heads   Head dimension
+
+    Spatial AuT             5           384       1536              6 / 6              64
+   Language backbone      36          2560       9728             32 / 8             128
+
+
+A.3  SPATIAL-ENCODER PRETRAINING
+
+Pretraining attaches six linear prediction heads to the 384-dimensional Spatial AuT features before
+the spatial projector. The heads predict azimuth as a sine–cosine pair, elevation, source distance,
+room floor area, wall absorption, and source activity. Temporal source annotations align these targets
+with the encoder output positions.
+
+Let V contain non-padding positions, ai ∈{0, 1} denote source activity, and A = {i ∈V : ai = 1}.
+For azimuth ϕi in radians and predicted pair (bsi, bci), the angular loss is
+                          1 X
+                       Laz =              (bsi −sin ϕi)2 + (bci −cos ϕi)2  .                       (7)
+                            |A|
+                              i∈A
+
+For continuous attributes q ∈Q = {elevation, distance, area, absorption}, the remaining losses are
+                       1 X
+                Lq =           (byqi −yqi )2,                                                  (8)                         |A|
+                          i∈A
+                      Lact = −1 X [ai log σ(zi) + (1 −ai) log(1 −σ(zi))] ,                  (9)
+                             |V|
+                               i∈V
+where byqi and yqi denote the predicted and reference values of attribute q, respectively, zi is the activity
+logit, and σ represents the logistic sigmoid function. Geometry and room losses use active positions;
+activity supervision includes both sound and silence. Padding is excluded, and a loss with an empty
+valid set contributes zero. Elevation, distance, and floor area retain units of degrees, meters, and
+square meters; absorption is dimensionless.
+
+Losses expressed on different numerical scales are balanced using exponential moving averages. For
+task k ∈{az, act} ∪Q and optimization step u, let Lk,u be its detached loss averaged across data-
+parallel workers. After initializing mk,u from the first positive observation, we update
+                 X        Lk,u
+           mk,u = βmk,u−1 + (1 −β)Lk,u,     Lpre =   wk stopgrad(mk,u).          (10)
+                                                           k
+
+Here, β = 0.99 denotes the moving-average decay, and stopgrad treats its argument as a constant
+during differentiation. The loss weights for azimuth, elevation, distance, floor area, absorption, and
+activity are set to (3, 3, 2, 1, 1, 0.5). Moving averages are updated throughout training, omitting tasks
+with zero loss. This objective trains the encoder to capture temporal geometric features, which the
+spatial projector subsequently maps into tokens for the language model.
+
+A.4  SMROPE: RELATIVE PHASE AND CAUSAL PAIRING
+
+Each 128-dimensional attention head contains 64 two-dimensional rotary planes (Su et al., 2021).
+SMRoPE allocates 24, 20, and 20 such planes to its three position coordinates. Let Ig denote the set
+of plane indices assigned to coordinate g, and let ωℓbe the rotary frequency of plane ℓ. For a scalar
+coordinate p, the corresponding block rotation is
+
+                                          cos(ωℓp)  −sin(ωℓp)
+                      Rg(p) = diagℓ∈Ig                                        .                      (11)                                            sin(ωℓp)   cos(ωℓp)
+
+
+                                       14
+=== PDF PAGE 15 ===
+The third coordinate thus acts on 40 real channels of each head.
+
+The frequency allocation interleaves the three coordinates across the rotary spectrum. With zero-
+based plane indices, the second and third groups are I2 = {1+3r : 0 ≤r < 20} and I3 = {2+3r :
+0 ≤r < 20}; the first group contains the remaining indices in {0, . . . , 63}. The rotary base is
+106, giving ωℓ= (106)−ℓ/64. Temporal and modality-dependent phase shifts are thus applied across
+multiple frequencies.
+
+Table 8: SMRoPE coordinates for the first two spatial–audio token pairs with prefix position b = 0.
+
+                                 Token   Position coordinates
+
+                               S1                   (1, 1, 1)
+                           A1                   (1, 1, 2)
+                               S2                   (2, 2, 2)
+                           A2                   (2, 2, 3)
+
+For a query at step i with modality m and a key at step j with modality n, assigning 0 to spatial
+tokens and 1 to audio tokens gives the key-minus-query coordinates
+
+                  ∆p = (j −i, j −i, j −i + n −m).                         (12)
+Let q(g)i  and k(g)j  denote the query and key components in group g. For query modality m and key
+modality n, spatial tokens take 0 and audio tokens take 1. Applying Rg(a)TRg(b) = Rg(b −a) to
+the coordinate assignments in Eq. (3) yields the rotary attention score
+                          1 X3
+                ℓmnij = √         q(g)i  TRg(j −i + 1g=3(n −m)) k(g)j   .                 (13)
+                         128                              g=1
+
+The prefix position cancels in the difference. Within each modality, every group follows the tem-
+poral displacement j −i; across modalities, the third group also incorporates the signed modality
+displacement n −m.
+
+Table 8 illustrates the coordinates with prefix position b = 0. In the causal order St, At, an audio
+query At can attend to its paired spatial key St, yielding relative coordinates (0, 0, −1).  Its third-
+                    √
+group contribution is q(3)t  TR3(−1)k(3)t  /  128. With the modality coordinates fixed, this bilinear
+contribution varies with the query and key vectors. The same coordinate construction is retained
+during prefill and cached decoding.
+
+With prefix position b and K paired time steps as in Eqs. (2)–(3), the end-of-audio marker uses
+(b + K + 1, b + K + 1, b + K + 1). The next text token uses (b + K + 2, b + K + 2, b + K + 2), and
+subsequent text increments all three axes together. The boundary marker shares its third coordinate
+with AK, while its first two coordinates advance by one.
+
+A.5  OPTIMIZATION
+
+Joint SFT combines general-audio instruction instances with spatial question–answer sequences.
+Spatial targets integrate annotation-derived reasoning traces with final answers, supervising source
+identities, queried timestamps, spatial observations, and geometric operations. The response loss
+updates both encoders, both projectors, and the language backbone. Table 9 summarizes the opti-
+mization hyperparameters, followed by an illustrative example of the spatial CoT supervision.
+
+                                 Table 9: Joint SFT settings.
+
+                             Setting                                  Value
+
+                          Optimizer                    AdamW
+                          Learning rate            2 × 10−6 →5 × 10−7
+                    Warmup updates                         100
+                          Global batch size                         256
+                            Training sequence length                 4096
+                         Updates                               1633
+                        Weight decay                                  0.1
+                   Adam coeﬀicients                       (0.9, 0.95)
+                   Adam epsilon                         10−8
+
+
+                                       15
+=== PDF PAGE 16 ===
+        Audio-CoT supervision example. The audio question asks how many sound sources are
+          present. The supervised target is:
+        The question asks to count distinct sound sources in this recording.
+         Scanning for distinct spatial sources:
+            - Source 1: active from 0.00s to 2.50s, to the left (azimuth ~139°), distance ~3.5m
+            - Source 2: active from 0.00s to 6.75s, to the left (azimuth ~113°), distance ~3.0m
+        Each source occupies its own (active-window, azimuth, distance) signature. 2 distinct
+         sources identified.
+         There are 2 sound sources.
+
+Reinforcement learning rewards are determined by answer structure and evaluated on the extracted
+final answer. For numerical answers, the prediction–reference error e is measured as circular distance
+for azimuth and listener rotation, and as absolute error for elevation and distance. Given the task
+tolerance τ, the numerical reward is
+                    
+                     1,        e ≤τ,
+                             rnum(e; τ) =  2 −e/τ,  τ < e < 2τ,                         (14)
+                    
+                                               0,        e ≥2τ.
+
+For numerical training rewards, the tolerance is 2.5◦for azimuth, elevation, and listener-rotation
+answers, and max(0.3 m, 0.15d) for reference distance d. Categorical judgments and multiple-choice
+answers use rdisc = 1[ˆc = c⋆], where ˆc is the normalized predicted label or option and c⋆is the
+reference; missing or unparseable predictions receive zero.
+
+Descriptive answers are evaluated against a reference checklist of phrases or numerical entries. Given                      P
+hit indicators hj and non-negative weights wj satisfying    j wj > 0, the corresponding reward is
+                   P
+                                                                j wjhj
+                                                           rlist = ρ(ˆy) P        .                                 (15)
+                                                                  j wj
+
+Here ˆy is the final answer and item weights default to one. Items are matched by normalized phrases,
+numerical proximity, or word overlap. For a numerical entry v, a hit requires an answer value ˆv
+satisfying |ˆv −v| < max(0.5, 0.1|v|) on the entry’s numerical scale. Multiword entries require at
+least half of their words to appear. When an explicit checklist is absent, entries are drawn from the
+reference text. The factor ρ is 0.3 for descriptions shorter than 20 characters and 1 otherwise. The
+checklist measures reference coverage in the final description.
+
+The single RL stage employs three final-answer reward formulations depending on the target format:
+numerical proximity, categorical or multiple-choice correctness, and hitting-list matching. Optimiza-
+tion updates all modules, with the final supervised policy serving as both the initialization and the
+fixed KL reference. Table 10 details the optimization hyperparameters.
+
+Table 10: GRPO configuration for the single outcome-based RL stage. The final SFT policy initial-
+izes training and remains fixed as the KL reference.
+
+             Setting                                                              Value
+
+           Updates                                                       1000
+            Questions per update                                               32
+           Responses per question                                              8
+            Learning rate (constant)                                       5 × 10−7
+         Adam coeﬀicients                                                      (0.9, 0.999)
+           Weight decay                                                          0.01
+           Gradient-norm clip                                                        1.0
+              Policy-ratio clip                                                               [0.8, 1.2]
+            Negative-advantage dual clip                                               3.0
+        KL coeﬀicient                                                         0.01
+            Entropy coeﬀicient                                                   0.003
+           Sampling temperature / top-p                                          0.8/0.9
+         Maximum response length                                    256 tokens
+
+For each group of G = 8 answers, outcome rewards ri are centered by their group mean ¯r and scaled
+                                    PG
+by the sample standard deviation sr: Ai = (ri −¯r)/(sr +10−6), with s2r =   i=1(ri −¯r)2/(G−1).
+
+
+                                       16
+=== PDF PAGE 17 ===
+The resulting scalar advantage weights every token in the response. We average token-level losses
+within each response and then across responses. The policy ratio is clipped to [0.8, 1.2], with dual
+clipping applied at coeﬀicient 3 for negative advantages. KL regularization employs the low-variance
+k3 estimator with coeﬀicient 0.01, and entropy regularization uses coeﬀicient 0.003.
+
+B  SPHERAQA: TASKS AND REFERENCES
+
+SpheraQA contains 20,492 questions across 7,059 recordings, organized into L1 perception, L2 re-
+lations, and L3 reasoning. Table 1 reports whole-answer accuracy for each question type and the
+complete benchmark, pooling left–right, front–back, up–down, and near–far as spatial categories
+and combining the six reasoning question types as Spatial Reasoning.  Table 12 summarizes the
+question types, answer formats, and counts throughout the hierarchy.
+
+The recordings total 24.92 hours. Annotated clip durations have a median of 7.52 seconds and an
+interquartile range of 5.21–11.44 seconds. The evaluation covers scalar geometry, source counting,
+categorical positions, coordinates, motion, trajectories, navigation, source relations, and reasoning
+that combines spatial observations. Numerical and structured answers complement coarse directional
+judgments by testing whether the model can express and combine the relevant geometry precisely.
+
+SpheraQA combines simulated static and moving sound scenes, including single and multiple
+sources, with real recordings from LOCATA (Evers et al., 2020) and STARSS23 (Shimada et al.,
+2023). Table 11 gives the recording and question counts by source. Multichannel evaluation uses the
+shared four-component spatial representation, while mono-input baselines receive its omnidirectional
+component.
+
+Table 11: Recording sources in SpheraQA. Recordings are counted uniquely within each source, and
+N denotes the number of questions.
+
+Source                                          Recordings                    N
+
+Simulated scenes                                      6,828                                  7,047
+LOCATA                                           63                                  1,140
+STARSS23                                         168                                 12,305
+
+Questions are constructed from source annotations and structured scene summaries containing source
+descriptions, activity intervals, positions, trajectories, and room properties. Templates and LLM-
+assisted generation produce questions and reference explanations at different levels. Each retained
+question requires an identifiable target and valid references at the queried times. Source evaluation
+pools and recording identities are preserved; simulated reasoning questions use a held-out scene
+partition, with question, recording, and scene identities disjoint from the corresponding training and
+development partitions.
+
+
+
+
+
+                                       17
+=== PDF PAGE 18 ===
+Table 12: SpheraQA question types, answer formats, and counts across the L1–L3 hierarchy, corre-
+sponding to Table 1.
+
+Question type                       Answer format                        N
+
+L1 Perception
+Azimuth                            Numeric angle                                         1,563
+Elevation                            Numeric angle                                         1,556
+Distance                            Numeric distance                                       1,564
+Source count                               Integer                                                1,107
+Lateral position                           Direction category                                     1,315
+Motion status                       Moving or stationary                                   1,604
+Motion direction                         End–start relation on three axes                          1,314
+Spatial categories                       Binary spatial attribute                                  5,852
+Coordinates                                 Joint coordinate object                                  1,451
+Trajectory                             Time-indexed coordinates                             897
+L2 Relations
+Distance comparison                      Selected source or equal distance                        334
+Relative position                       Ordered source relation                               229
+Navigation                            Turn direction                                          1,586
+L3 Reasoning
+Multi-hop reasoning                    Source identity and geometric result                      20
+Cross-source comparison               Comparison across sources and times                     20
+Distance change                         Distance-change judgment and reasoning                  20
+Acoustic inference                       Acoustic property and interpretation                      20
+Identity binding                        Source identity linked to location                         20
+Free-form reasoning                       Structured scene interpretation                           20
+
+SpheraQA total                                                                             20,492
+
+
+Table 13: SpheraQA evaluation rules. Numerical predictions are scored against reference annota-
+tions, and structured outputs must satisfy all required components.
+
+   Criterion                            Tolerance or rule
+   Azimuth                              Circular error ≤20◦
+   Elevation                           Absolute error ≤10◦
+   Distance                            Absolute error ≤1 m
+   Coordinates                          All requested axes pass
+   Trajectory timestamp matching      ≤0.051 s
+   Trajectory                            All required times and coordinates pass
+   Source relations                   Match requested attribute and ordered pair
+
+Numerical values and categorical labels are directly parsed into predefined answer fields. For free-
+form responses, gpt-4o-2024-11-20 extracts predicted values and source mentions conditioned
+solely on the question and model response, without access to ground-truth answers or model iden-
+tities. Reference-based semantic matching reconciles synonymous source labels and explanatory
+responses. Deterministic programmatic rules subsequently evaluate geometric tolerances and ag-
+gregate all queried components into a whole-answer assessment, applying uniform criteria across
+all evaluated models. Azimuth uses circular error, elevation uses absolute angular error, and dis-
+tance uses absolute metric error, with tolerances of 20◦, 10◦, and 1 m (Table 13). Coordinate an-
+swers must satisfy all requested axes. Dynamic trajectories must cover all requested times, matched
+within 0.051 s, and satisfy every required coordinate; an explicit static trajectory can specify a single
+constant position. Categorical answers must match the requested attribute; relational answers must
+additionally match the ordered source pair.
+
+Each question must have an identifiable source and reference at the required times. Correct answers
+satisfy all requested fields or axes; missing, unparseable, or incorrect predictions receive zero. Cat-
+egory and overall accuracy use the same fixed question set.
+
+Whole-answer accuracy requires every queried component in a given question to be correct. For
+reasoning tasks, numerical components adhere to identical angular and distance tolerances as those
+used in direct localization tasks. Explicitly queried absorption coeﬀicients are evaluated under an
+absolute tolerance of 0.005 following fractional conversion from percentages. Any required source
+identities and explanations must semantically align with the corresponding ground-truth references.
+
+
+
+                                       18
+=== PDF PAGE 19 ===
+In the single-source fusion study, azimuth MAE is evaluated on 218 valid predictions per model
+out of 300 questions; elevation and distance use all 193 and 253 questions, respectively. Left–right,
+motion-state, and trajectory accuracies use all 193, 274, and 113 questions, respectively, treating
+invalid answers as incorrect.
+
+C  BENCHMARK PROTOCOLS
+
+For SpheraAudio and Spatial-Omni-7B, SpheraQA uses greedy decoding with a 16,384-token limit
+and shared answer-format prompts. SO-Bench and stereo transfer use 256 tokens, while stereo-
+adapted SFT uses 512. On TWNM, these two models select the option with the highest conditional
+probability among A–D. SpheraQA reports whole-answer accuracy, SO-Bench averages task-specific
+per-question scores, and TWNM reports option accuracy. Appendix I.4 provides the standalone
+explanation-evaluation prompt.
+
+The Gemini baseline uses gemini-3.1-pro-preview. Each request contains a question, its answer-
+format instruction, and the complete native-audio waveform: FOA W or stereo (L + R)/2, at its
+original sampling rate. Generation uses temperature 0 and a 16,384-token limit. TWNM scores the
+generated option letter; SpheraQA follows the extraction and geometric criteria above.
+
+
+C.1  TEMPORAL INTERVENTIONS
+
+Using a fixed SFT checkpoint, we evaluate on 16 confirmation recordings drawn from SO-Bench
+validation audio in the TAU2019 source family, disjoint at the parent-recording level from a 16-
+recording development panel. Each full FOA recording provides four-choice questions assessing
+a named source’s nearest horizontal cardinal direction, the sound direction within a specified 0.6-
+second interval, and the sound category in that interval. Scene annotations identify a unique static
+target class and an interval containing solely that target. Target directions and answer positions are
+balanced across the confirmation panel.
+
+We project the audio and spatial tokens once per recording. With K tokens per stream, the stream-
+shift interventions cyclically shift token vectors by ⌊K/2⌋positions, either within the spatial stream
+alone or synchronously across both streams to preserve pair associations. Token slots, position IDs,
+causal masks, boundary tokens, and text remain fixed. For the coordinate intervention, SMRoPE
+follows Eq. (3), whereas sequential RoPE assigns (i, i, i) to physical token index i throughout the
+complete input, including boundary and text tokens (such that the within-modality stride becomes
+two instead of one). Token vectors and the causal mask remain unchanged.
+
+All conditions use identical questions and answer keys. Predictions are determined by selecting the
+option letter among A–D with the highest logit at the first answer position. Each task has N =
+16; paired confidence intervals are computed using 50,000 parent-recording bootstrap resamples
+stratified by target direction.
+
+For named-source direction, the baseline-minus-spatial-shift and joint-shift-minus-spatial-shift dif-
+ferences are 50.00 [18.75, 81.25] and 56.25 [25.00, 81.25] percentage points, respectively. Under the
+coordinate intervention, the corresponding SMRoPE-minus-sequential differences are 68.75 [43.75,
+93.75] for time-window direction and 56.25 [31.25, 81.25] for content (95% intervals).
+
+
+C.2  SO-BENCH AND TWNM
+
+SO-Bench combines task-specific scoring rules: localization uses angular or distance tolerances,
+time-interval queries use interval overlap, and source descriptions and relations use semantic match-
+ing. Its aggregate score is the mean of per-question scores computed by task rules, including frac-
+tional scores from continuous metrics. For TWNM, we evaluate the final selected option on the fixed
+question set used in this study, comprising 300 perception, 300 relation, and 400 reasoning questions.
+The same benchmark-specific rules are applied to all evaluated models.
+
+Spatial prompts specify the queried source, spatial attribute, and answer format. For coordinate
+queries, SpheraQA requests JavaScript Object Notation (JSON) and states its coordinate convention
+in the question: the listener is at the origin, azimuth 0◦points forward, +90◦points leftward, and
+positive elevation points upward. TWNM presents its original options and concludes with Answer
+
+
+                                       19
+=== PDF PAGE 20 ===
+with only one option letter: A, B, C, or D. SO-Bench retains the task-specific instructions attached to
+each question. Each evaluation supplies the audio and question in a single user turn.
+
+        Coordinate prompt. Provide the spatial coordinates for the sound source in JSON format.
+        Answer in polar coordinates (azimuth in degrees, elevation in degrees, distance in meters).
+         Coordinate system: The listener is at the origin. Azimuth 0◦is straight ahead, +90◦is to
+          the left, and -90◦is to the right; elevation 0◦is on the horizontal plane, positive above and
+          negative below; distance is in meters.
+         Reference answer format. {"azimuth_deg": 98.1, "elevation_deg": 53.2,
+        "distance_m": 4.44}
+
+
+C.3  GENERAL AUDIO
+
+The general-audio evaluation suite comprises nine test subsets totaling 69,181 samples. The Base
+configuration utilizes the Qwen3-Omni 4B pretrained LLM together with its inherited AuT and au-
+dio projector. Speech transcription evaluates CER for Mandarin and WER for English under native
+text normalization. Emotion recognition on IEMOCAP and MELD covers four and seven emotion
+categories, respectively, while VocalSound assesses six acoustic classes. Classification accuracy is
+determined by matching canonical labels within normalized outputs, resolving ambiguities in Vo-
+calSound by selecting the longest matching class name. Base, Adapted (Mono Data), and Adapted
+(Mono + Spatial Data) are evaluated on identical audio inputs and ground-truth targets using their
+respective native prompt templates.
+
+For transcription, the system prompt is You are a speech recognition model. English audio uses
+Transcribe the English audio into text without any punctuation marks. The corresponding Chinese
+instruction asks for plain Chinese text without punctuation. Emotion recognition uses the system
+prompt You are a speech emotion recognition model. followed by Listen to the audio clip and identify
+the primary emotion being expressed. Provide keywords. Vocal-sound classification uses the system
+prompt You are a vocal sound classification model. followed by Classify the given human vocal
+sound in English.
+
+The Adapted (Mono Data) emotion evaluation uses the instruction Recognize the Meld style emotion
+with keywords:. Vocal-sound classification uses the same instruction quoted above.
+
+
+C.4  STEREO
+
+BAT estimates source laterality using its direction prompt. For motion questions, BAT compares
+directional estimates from the two halves of the recording, predicting motion if they differ and falling
+back to a direct motion query if they coincide. This procedure yields the left–right, lateral-position,
+and motion predictions reported in Table 3.
+
+D  SUPPLEMENTARY SPATIAL RESULTS
+
+D.1  SPHERAQA
+
+Table 1 reports 14 question groups covering the complete 20,492-question SpheraQA benchmark.
+The spatial-categories row combines left–right, front–back, up–down, and near–far; Spatial Rea-
+soning pools the six reasoning question types detailed in Table 12. Overall accuracy weights every
+question equally.
+
+
+D.2  SO-BENCH
+
+Table 14 provides supplementary SO-Bench results for source detection, localization, temporal
+queries, motion, and speech content. These tasks complement the overall benchmark comparison
+and the policy-refinement analysis presented in the main text.
+
+
+
+
+
+                                       20
+=== PDF PAGE 21 ===
+Table 14: Supplementary SO-Bench task scores (%) for the models in Table 1. Gemini receives the
+omnidirectional W channel.
+                                                             Gemini 3.1
+                                          Spatial-Omni-7B            Pro            SpheraAudio
+Task               N            Score (%)             Score (%)           Score (%)
+
+Source detection              667                   58.77              30.88                50.07
+Time interval                 667                   83.48              48.43                86.96
+Azimuth                     1,152                   71.44              11.37                70.05
+Elevation                     1,153                   76.41              32.61                70.34
+Distance                     486                   86.42              42.59                77.37
+Source by direction            667                   62.82              41.83                66.57
+Source by location             666                   59.46              32.73                58.41
+Motion classification            62                   45.16              33.87                43.55
+Source count                  34                   26.47              44.12                38.24
+Spatio-temporal query          333                     9.88                2.10                42.56
+Speech content               171                   23.39              26.32                53.22
+
+
+D.3 TWNM
+
+TWNM tests perceptual evidence, source associations, and reasoning about hypothetical scenes. Ta-
+ble 15 reports supplementary task results. Questions involving listener rotation and source removal
+require maintaining source descriptions while updating the spatial relations under consideration.
+
+Table 15: Supplementary TWNM task accuracies (%). Gemini 3.1 Pro receives only the W channel
+through its native audio interface. The last column presents the TWNM-SAPO results reported in the
+original paper (You et al., 2026). Its evaluation contains 385/279/336 questions across L1/L2/L3,
+whereas our evaluation contains 300/300/400; published values retain their original denominators.
+The best displayed values in each row are shown in bold.
+                                                Spatial-      Gemini               TWNM-SAPO
+                                  Omni-7B       3.1 Pro      SpheraAudio         (paper)
+Task category            N     Acc. (%)     Acc. (%)       Acc. (%)         Acc. (%)
+
+Source counting                 43         55.81        62.79            69.77              60.00
+Environment acoustics            43         48.84        46.51            62.79              69.09
+Event identification               43         65.12        74.42            69.77              83.64
+Speech transcription              43         74.42        97.67            81.40              60.00
+Elevation sign                   42         45.24        38.10            83.33              47.27
+
+Identity–location–distance         60         35.00        78.33            66.67              71.43
+association
+Identity from location             60         48.33        55.00            65.00              91.07
+Location from identity            60         30.00        50.00            83.33              58.93
+Relative direction                60         18.33        23.33            63.33              45.45
+
+Causal intent                    67         62.69        92.54            88.06              82.14
+Source-removal counterfactual      67         29.85        55.22            70.15              78.57
+Listener-rotation counterfactual     67         28.36        28.36            79.10              69.64
+Multi-hop query                 67         34.33        43.28            55.22              71.43
+Physical consistency              66         80.30        53.03            84.85              89.29
+Scene abduction                 66         71.21        92.42            89.39              87.50
+
+Across the three main spatial benchmarks, we estimate uncertainty via a paired bootstrap grouped by
+source audio. All questions associated with a sampled recording are retained together, and SpheraAu-
+dio and Spatial-Omni-7B are evaluated on the identical resampled question set. Table 16 presents the
+95% bootstrap percentile intervals for question-weighted score differences across 2000 resamples.
+
+Table 16: Source-audio bootstrap 95% confidence intervals for the SpheraAudio minus Spatial-
+Omni-7B score differences reported in Table 1. Intervals are expressed in percentage points.
+
+                        Benchmark   Audio groups  95% interval (pp)
+
+                       SpheraQA           7,059       [17.17, 20.12]
+                        SO-Bench           7,877          [1.23, 3.44]
+               TWNM             961       [21.82, 29.26]
+
+
+
+                                       21
+=== PDF PAGE 22 ===
+E  SUPPLEMENTARY AUDIO RESULTS
+
+E.1  STEREO
+
+In stereo transfer, left–right accuracy remains 95.77% across 71 questions after RL. Table 5 reports
+the lateral-position and motion results for the spatial SFT policy and its RL continuation.
+
+F  SPATIAL QUESTION ANSWERING WITH A WAVEFORM-ANALYSIS AGENT
+
+We evaluate gpt-6-astra with xhigh reasoning effort through Codex on a task-stratified sample
+of 100 questions, 25 from each benchmark. Each question starts in a fresh isolated environment with
+the public question, anonymous full-duration mono audio, and fixed numerical and plotting tools.
+The waveform is FOA W or stereo (L + R)/2, and the agent analyzes it through waveform and
+spectrogram tools rather than a native audio encoder.
+
+        Table 17: Waveform-analysis diagnostic on 25 selected questions per benchmark.
+
+                      Benchmark  N   Metric               Result (%)
+
+                     SpheraQA   25   Whole-answer Acc.       28.00
+                      SO-Bench    25  Mean Score              34.47
+              TWNM     25   Option Acc.              60.00
+                           Stereo       25   Acc.                       0.00
+
+The cases show useful low-level acoustic analysis but weaker directional and source-time interpre-
+tation. In one correctly answered TWNM example, a narrowband peak near 3916 Hz and repeated
+energy pulses identify a beeping sound. All four single-angle questions in the SpheraQA sample
+instead receive an incorrect 0◦answer. A temporal query also fails when the observed interval is as-
+signed to the wrong sound category. On stereo questions, 19 responses abstain and the six submitted
+choices are incorrect.
+
+G  ENCODER LOCALIZATION
+
+The pretrained Spatial AuT localization head evaluates the geometric representation prior to lan-
+guage integration (Table 18). It achieves its strongest performance on static speakers and simulated
+directional estimation. Moving-speaker localization remains more challenging, with steered response
+power (SRP) performing better on that task and on pooled SELD error. This task profile motivates
+learning temporally resolved spatial features while retaining direct geometric supervision.
+
+Table 18: Localization errors (◦) of pretrained Spatial AuT and comparison methods. LOCATA
+evaluates static and moving speakers separately, whereas SELD pools static and moving scenes. The
+simulated evaluation set contains 223 azimuth and 222 elevation cases. LE denotes localization
+error; MUSIC is multiple signal classification; PIV is pseudo-intensity vector; DPD is direct-path
+dominance.
+Model                LOCATA static ↓  LOCATA moving ↓  SELD LE ↓   Sim. azimuth ↓   Sim. elevation ↓
+
+Spatial AuT                               8.23                18.25        15.78             7.51              3.11
+SRP                                      9.99                15.24        14.19            14.57              7.35
+MUSIC                                 11.12                16.64        15.49            16.12              7.46
+PIV+DPD                              12.54                17.95        16.62            16.96              7.90
+PSELDNets (Hu et al., 2024)              18.86                46.92        40.56            16.42              8.31
+
+
+H  SPATIAL REPRESENTATION ANALYSIS
+
+We probe the SpheraAudio supervised policy via controlled transformations of the directional fea-
+tures across 223 fixed azimuth questions. Yaw rotation acts on the horizontal components as
+              Y ′ = Y cos α + X sin α,    X′ = −Y sin α + X cos α,                (16)
+with reference azimuth ϕ′ = wrap(ϕ + α). Left–right reflection sets Y to −Y and the reference az-
+imuth to −ϕ. The transforms are applied to the native spatial STFT prior to the encoder. The acoustic
+features, W component, question tokens, and position indices remain identical across conditions.
+
+
+                                       22
+=== PDF PAGE 23 ===
+   (a) Yaw rotation                                 (b) Reflection and channel removal
+    10
+                                                                 Reflection    6.98
+ (°) 8
+                                                Remove X                    65.63 MAE 6
+                                                Remove Y          31.10
+     4
+                                                 Remove Z    8.14 Azimuth 2
+         9 angles · 223 questions               W only                         85.79
+     0
+        0    30   60   90   120  150  180                     0      30     60     90
+              Yaw angle (°)                                     Azimuth MAE (°)
+
+
+Figure 4: Responses to sound-field transformations on 223 fixed azimuth questions. (a) MAE across
+all nine yaw rotations. (b) Left–right reflection and removal of directional channels. Rotation and
+reflection use transformed reference directions; channel removal uses original reference directions.
+The same supervised model is evaluated across all conditions.
+
+On original inputs, the azimuth MAE is 7.66◦. Across the nine yaw angles from 0◦to 180◦, error
+against the transformed references remains between 7.00◦and 8.30◦; left–right reflection yields 6.98◦
+(Figure 4). The predictions therefore track the prescribed changes in sound-field direction across the
+tested transformations.
+
+Channel removal identifies the directional features that most strongly influence azimuth estimation.
+Removing X or Y raises the MAE to 65.63◦or 31.10◦, respectively, whereas removing Z yields
+8.14◦. Retaining only W degrades MAE to 85.79◦. Together with rotation and reflection, these
+interventions demonstrate that the model has learned to use directional spatial information for local-
+ization: its predictions track changes in geometry while the audio-content pathway remains fixed.
+
+
+
+
+
+                                       23
+=== PDF PAGE 24 ===
+I  SPATIAL PROMPTS AND ANSWER EXAMPLES
+
+I.1  PROMPTS FOR AUDIO-CONDITIONED ANSWERING
+
+Each evaluation prompt combines the recording, a task question, and an instruction specifying the
+answer form. The coordinate convention is given in Appendix C.2. The following boxes pair rep-
+resentative question templates with the corresponding evaluation instructions. Braced fields denote
+source descriptions, queried times, sampling intervals, or coordinate notes, and are populated dur-
+ing question construction. Numerical questions require numeric values with units, relations identify
+the queried sources, and temporal questions specify the observations needed over time. For tra-
+jectory questions, the answer instruction places the trajectory array inside an object with type and
+trajectory fields.
+
+  Perception: numerical and categorical answers
+
+  Azimuth question. What is the azimuth angle of {source_name}{time}?
+
+  Answer instruction. Answer with a single signed azimuth value in degrees.
+
+  Coordinate question. Provide the spatial coordinates for {source_name}{time} in JSON format.
+  {coord_note}
+
+  Answer instruction. Return one JSON object with numeric keys azimuth_deg, elevation_deg, and
+  distance_m. Their units are degrees, degrees, and meters.
+
+  Laterality question. Is {source_name} on the left side or the right side{time}?
+
+  Answer instruction. Answer left or right.
+
+
+  Source relations and navigation
+
+  Navigation question. Which way should I turn to face {source_name}{time}?
+
+  Answer instruction. Answer with the required turn direction: left, right, turn around, or already facing.
+
+  Distance-comparison question. Between {desc1} and {desc2}, which one is closer to the listener{time}?
+
+  Answer instruction. Identify which of the two queried sources is closer, or state that they are at the same
+  distance. Use an unambiguous source name or first/second source.
+
+  Relative-position question. In terms of left-right positioning, is {desc1} to the left or right of
+  {desc2}{time}?
+
+  Answer instruction. Answer the requested spatial relation between the two queried sources. Identify the
+  sources unambiguously using their names or first/second source.
+
+
+  Motion and timed trajectories
+
+  Motion question. Is {source_name} moving or stationary?
+
+  Answer instruction. Answer moving or stationary.
+
+  Trajectory question. Describe the spatial trajectory of {source_name} sampled every {interval}
+  second(s) as a JSON array. {coord_note}
+
+  Answer instruction. Return valid JSON with type (static or dynamic) and trajectory. A source that is
+  stationary over the queried interval needs one position object. For a dynamic trajectory, include every
+  requested timestamp. Each position uses numeric keys azimuth_deg, elevation_deg, distance_m; timed
+  positions also use time_s. Angles are in degrees, distances in meters, and times in seconds.
+
+
+I.2  LLM-ASSISTED TRAINING QUESTION CONSTRUCTION
+
+Programmatic CoT construction uses source annotations to instantiate spatial observations and geo-
+metric operations, as described in Appendix A.5. A complementary LLM-assisted construction path
+generates varied questions and explanations from a JSON scene summary. This summary contains
+source descriptions, activity timing, sampled trajectories, and room properties. Each call combines
+the shared system instruction with the scene summary and one task-specific instruction, and returns
+separate question, cot, and answer fields. The question is paired with the original recording;
+
+
+                                       24
+=== PDF PAGE 25 ===
+the reasoning and final answer form the supervision target. The following excerpts show how the
+generator is instructed to use scene annotations.
+
+  QA-generation LLM: shared instruction and response schema
+
+  System instruction (excerpt). You are an expert spatial audio question-answer generator with deep
+  expertise in 3D sound perception, room acoustics, and auditory scene analysis.
+
+  Your task: given a JSON description of a spatial audio scene (with sound source positions, trajectories,
+  room properties), generate ONE high-quality QA pair for training a spatial audio understanding model.
+
+  Response schema (excerpt). Return ONLY a valid JSON object with exactly 3 fields:
+  - ”question”: Natural English question. Varied and creative phrasing. If directions/angles are relevant,
+  embed coordinate system definition.
+  - ”cot”: Chain-of-thought reasoning that cites EXACT numerical values from the scene data. Structure:
+  (1) restate what’s asked, (2) extract relevant numbers from the provided trajectory data, (3) apply
+  logic/computation step by step, (4) conclude. ONLY reference time points that exist in the trajectory data.
+  - ”answer”: Short final answer (1-2 sentences). Must be verifiable against the metadata.
+
+
+  QA-generation LLM: task-specific instruction excerpts
+
+  Numerical direction. Generate a question that asks about the **direction** (azimuth) of a specific sound
+  source at a specific time.
+  The answerer must read the azimuth value and interpret which side (front/back/left/right) the source is on.
+ Embed the coordinate system definition (Azimuth: 0°=ahead, +90°=left, -90°=right, ±180°=behind) in the
+  question.
+
+  Source comparison. Generate a question that asks the answerer to **compare two sound sources** —
+  which is closer/further from the listener — at a specific time.
+ Embed the coordinate system definition in the question.
+
+  Temporal tracking. Generate a **spatial tracking** question about when a dynamic source is in a
+  specific region.
+  E.g. ”During which time interval is the source saying ’...’ located to the listener’s left?”
+  Or: ”At what time does the source cross from the right side to the left side of the listener?”
+
+  Listener rotation. Generate a **counterfactual** question: ”If the listener turns their head X° to the
+  right/left at time T, what would be the new perceived azimuth of source S?”
+  The answerer must apply:
+  - Turns right: new_azimuth = old_azimuth + X
+  - Turns left: new_azimuth = old_azimuth - X
+  Then normalize to [-180, +180]: if > 180, subtract 360; if < -180, add 360.
+ Embed the coordinate system definition AND the normalization rule in the question. Use ”turns to the
+  right/left” phrasing, NOT ”clockwise/counterclockwise”.
+
+
+I.3  MODEL ANSWER EXAMPLES
+
+The following examples compare numerical localization across models and illustrate subsequent spa-
+tial decisions corrected after RL. Each case presents the question, reference, and recorded responses.
+Quoted model outputs are preserved, with translated source phrases identified where they occur.
+
+A paired response illustrates the temporal decision being refined. When asked whether a designated
+source crosses from right to left, the supervised policy answers “No”, whereas its RL continuation
+correctly identifies the crossing. The reference places the passage behind the listener. Comparing
+both answers alongside the reference directly reveals this change in spatial judgment.
+
+
+
+
+
+                                       25
+=== PDF PAGE 26 ===
+A source crossing behind the listener
+
+
+
+                 Front
+    Left                       Right    Reference geometry. The source passes from right to left behind the listener
+               Behind            between 0.75 and 1.0 s.
+                         Schematic of the annotated relation.
+
+              0.75–1.0 s
+
+
+Question. In this scene, does the sound source saying “Monster Mountain” ever cross from the listener’s
+right side to their left side during its trajectory? (Azimuth 0◦is ahead, +90◦left, −90◦right, and ±180◦
+behind.)
+
+SFT.    No
+
+RL.       Yes, during the trajectory, the sound source saying “Monster Mountain” crossed from the right
+           side to the left side.
+The source phrase is translated for readability.
+
+
+Numerical localization
+
+        Question (abridged). Provide the source coordinates in JSON format, using degrees
+           for azimuth and elevation and meters for distance.
+         Reference. {"azimuth_deg": 98.1, "elevation_deg": 53.2,
+        "distance_m": 4.44}
+         Spatial-Omni-7B. {"azimuth_deg": 10.0, "elevation_deg": 10.0,
+        "distance_m": 1.8}
+        SpheraAudio SFT. {"azimuth_deg": 96.0, "elevation_deg": 54.7,
+        "distance_m": 4.75}
+
+
+Source-conditioned localization
+
+Identity followed by localization. First, identify the adult male speaking rapidly. What is the direction of
+this voice?
+Options. A) Front-right; B) Front-left; C) Left; D) Back.
+Reference. D.  SFT. A.  RL. D.
+
+
+Listener rotation
+
+Counterfactual listener rotation. Listen to the laughing and coughing from the crowd. Assuming the
+coordinate system where azimuth 0 deg = front, 90 deg = left, 180 deg = back, and 270 deg = right, what
+would be the new azimuth of this sound if the listener turns 180 degrees?
+Options. A) 321.26 degrees (front-right); B) 51.26 degrees (front-left); C) 141.26 degrees (back-left); D)
+231.26 degrees (back-right).
+Reference. C.  SFT. D.  RL. C.
+
+
+Following motion over time
+
+Trajectory and crossing time in one real recording.
+Question 1. How does the source of the blowing sound move throughout the recording?
+Options. A) Laterally from front-right to front-left; B) Straight towards the listener from far away; C)
+Behind the listener and back to the front; D) Essentially stationary, with changing loudness; E) Laterally
+from front-left to front-right.
+Reference. E.  SFT. A.  RL. E.
+Question 2. Approximately when after the start of the recording does the source pass directly in front of
+the listener (centred left to right)?
+Options. A) 1–2 seconds; B) 3–4 seconds; C) 5–6 seconds; D) 8–9 seconds.
+Reference. C.  SFT. B.  RL. C.
+
+
+
+
+
+                                     26
+=== PDF PAGE 27 ===
+I.4  PROMPTED SPATIAL EXPLANATIONS
+
+The explanation evaluation assesses twelve audio questions, querying the spatial observation, ge-
+ometric operation, and final option. Greedy decoding generates up to 384 response tokens. The
+following examples illustrate a successful listener half-turn alongside a correct option accompanied
+by inconsistent directional statements.
+
+  Explanation-evaluation instruction
+
+  Explain your answer in three short sections:
+  1. Heard spatial evidence: describe the relevant sound source and spatial cues you can hear.
+  2. Geometric steps: connect those observations to the spatial or temporal relation requested in the question.
+  3. Final option: end with a separate line in the form “Final option: <letter>”, choosing A, B, C, or D.
+
+
+  Prompted geometric reasoning
+
+ A half-turn of the listener. The harmonica initially lies at 324.35◦(front-right); after a 180◦listener
+  turn, the reference is 144.35◦(back-left), option A.
+  SFT.
+  1. I heard the sound source located at the front-right and below during 0.0s to 5.0s.
+  2. Applying a 180-degree rotation to that position gives back-right and above.
+  3. Final option: D
+  RL.
+  1. I heard the sound source located at the front-right and below.
+  2. Turning the source by 180 degrees would position it at the back-left.
+  3. Final option: A
+
+
+  Correct option with inconsistent reasoning
+
+ A correct option with inconsistent geometry. The reference changes from 230.11◦(back-right) to
+  50.11◦(front-left), option D, after a 180◦listener turn. Both policies generate the same response:
+  1. I can hear the sound source located at the back-left position.
+  2. Following the geometric transformation of moving from the back-left to the front-right, the new
+  position is front-left.
+  3. Final option: D
+
+Although the final option is correct, the explanation begins in the wrong quadrant and names two
+different destination quadrants. This case separates final-answer correctness from the consistency of
+the generated geometric explanation.
+
+
+
+
+
+                                       27

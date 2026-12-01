@@ -1,0 +1,1638 @@
+=== PDF PAGE 1 ===
+                    Technical Report
+
+
+         MIDASHENGLM-SPATIAL: UNIFYING GENERAL AU-
+          DIO UNDERSTANDING AND SPATIAL AWARENESS
+
+
+                   Xiaoai Plus, Dasheng Team
+                  Xiaomi Inc., China
+
+
+                                     ABSTRACT
+
+                          Large audio-language models (LALMs) have achieved strong performance in
+                             general audio understanding, yet most are designed for monaural input and dis-
+                            card the inter-channel cues essential for spatial perception.  In contrast, exist-
+                            ing spatial audio-language models are purpose-built for spatial tasks and fail to2026                          capitalize on the general understanding capabilities of monaural LALMs. We
+                             present MiDashengLM-Spatial, the first open-source end-to-end unified audio-
+                           language model, to our knowledge, which supports both general audio understand-Oct                       ing and spatial awareness within a single architecture. It extends MiDashengLM
+                           with a spatial audio encoder, Spatial-Dasheng, integrated through a hierarchical8
+                              semantic-to-spatial conditioning module that injects intermediate semantic repre-
+                              sentations into the spatial branch at multiple depths while preserving the original
+                           semantic pathway. To provide spatial audio-language supervision at scale, we
+                           develop a data synthesis pipeline that renders diverse spatial acoustic scenes with
+                              scene-level spatial descriptions and question-answer pairs. Experiments show that
+                           Spatial-Dasheng achieves strong performance on sound event localization and de-[cs.SD]                          tection in real-world scenes, and that MiDashengLM-Spatial substantially out-
+                           performs existing LALMs on spatial understanding and reasoning benchmarks.
+                         Meanwhile, it remains competitive with state-of-the-art 8B-scale LALMs on di-
+                             verse monaural benchmarks, demonstrating that spatial awareness can be acquired
+                           without compromising general audio understanding. The source code and model
+                           checkpoint are available at    1 and    2.
+
+
+              1  INTRODUCTION
+
+               Humans naturally perceive both what they hear and where sounds originate, with binaural hearing
+                    providing essential cues for spatial perception. Inspired by this ability, extensive research has ex-
+                    plored sound event localization and detection (SELD) Adavanne et al. (2019); Politis et al. (2021);
+              Hu et al. (2025a); Shimada et al. (2023); Dong et al. (2025). SELD jointly recognizes sound events
+                 and estimates their temporal boundaries and three-dimensional locations, even when multiple soundarXiv:2610.11156v1               events overlap. However, conventional SELD systems are typically restricted to predefined event
+                     categories and structured outputs, limiting their ability to describe unseen acoustic events, complex
+                       spatial relations, and source movements through open-ended natural language.
+
+                  Although large audio-language models (LALMs) offer flexible natural-language interaction for au-
+                    dio understanding tasks Xu et al. (2025b); Team et al. (2026); Ghosh et al. (2026a); Dinkel et al.
+                   (2025) and have achieved strong performance across various audio benchmarks, most are developed
+                    primarily for monaural audio and do not explicitly model the inter-channel cues required for spatial
+                    perception Kumar et al. (2026); Liu et al. (2026). Recent efforts Zheng et al. (2024); Biswas et al.
+                    (2026); Dementyev et al. (2026); Sakshi et al. (2025) have extended LALMs with dedicated spatial
+                   audio encoders to enable spatial understanding and reasoning. Nonetheless, these methods are de-
+                   signed specifically for spatial tasks, from their model architectures to their data pipelines, and do
+                    not fully leverage available monaural LALMs with strong general audio understanding capabilities.
+                  Moreover, available monaural audio data is at a substantially larger scale than spatial audio data.
+
+                  1https://github.com/xiaomi-research/midashenglm-spatial
+                  2https://huggingface.co/mispeech/midashenglm-spatial
+
+
+                                                        1
+=== PDF PAGE 2 ===
+Technical Report
+
+
+
+
+
+Unifying general monaural audio understanding and spatial awareness in a single model remains an
+open problem.
+
+To address these limitations, we present MiDashengLM-Spatial, which supports both general audio
+understanding and spatial awareness within a single architecture. MiDashengLM-Spatial extends
+MiDashengLM Dinkel et al. (2025) with Spatial-Dasheng through a dual-branch audio encoder
+equipped with a hierarchical semantic-to-spatial conditioning (HSSC) module. Spatial-Dasheng is
+a spatial variant of Dasheng Dinkel et al. (2024) designed to capture spatial cues for estimating the
+direction of arrival (DOA), distance, and motion of overlapping sound sources. HSSC hierarchically
+conveys intermediate-layer semantic embeddings from the semantic branch to the corresponding
+layers of the spatial branch, enabling spatial modeling to leverage semantic context at multiple
+network layers. This design jointly models semantic and spatial information while maintaining a
+clear functional separation between the two branches.
+
+Given the scarcity of large-scale available spatial audio datasets with rich language annotations, we
+develop a scalable data synthesis pipeline to construct diverse spatial acoustic scenes. The pipeline
+generates multi-channel audio clips encompassing environmental sounds, speech, and music, to-
+gether with scene-level spatial textual descriptions and question-answer (QA) pairs, thereby provid-
+ing the supervision to align spatial audio representations with language and supporting training for
+spatial understanding and reasoning.
+
+We evaluate Spatial-Dasheng on publicly available real-scene SELD datasets Shimada et al. (2023);
+Guo et al. (2026) and assess MiDashengLM-Spatial on established audio benchmarks that contain
+dedicated spatial understanding and reasoning subsets Kumar et al. (2026); Liu et al. (2026). Ex-
+perimental results show that Spatial-Dasheng achieves superior performance on real-world acoustic
+scenes, while MiDashengLM-Spatial substantially outperforms existing models on spatial audio un-
+derstanding without sacrificing its general audio understanding capabilities.
+
+Our contributions are summarized as follows:
+
+      1. We introduce Spatial-Dasheng, a spatial audio encoder that performs frame-wise detection
+       and localization of overlapping sound events.
+
+      2. We present MiDashengLM-Spatial, the first open-source end-to-end unified model, to our
+        knowledge, which supports both general audio understanding and spatial awareness.  Its
+         hierarchical semantic-to-spatial conditioning mechanism integrates MiDashengLM with
+        Spatial-Dasheng while preserving their functional separation.
+
+      3. We develop a scalable data synthesis pipeline that constructs large-scale multi-channel
+        scenes involving environmental sounds, speech, and music, together with rich spatial scene
+         descriptions and question-answer pairs.
+
+      4. Extensive experiments demonstrate that MiDashengLM-Spatial achieves superior perfor-
+       mance on spatial audio understanding and reasoning benchmarks while maintaining com-
+          petitive general audio understanding capabilities, and that Spatial-Dasheng exhibits robust
+          spatial perception and sim-to-real generalization.
+
+
+2  RELATED WORK
+
+2.1  SOUND EVENT LOCALIZATION AND DETECTION
+
+SELD Adavanne et al. (2019) combines sound event detection (SED) and sound source localiza-
+tion (SSL), and has been a core task in the DCASE1 Challenge since 2019. Existing works can
+be broadly categorized into single-branch and multi-branch architectures, exemplified by Activity-
+coupled Cartesian DOA (ACCDOA) Shimada et al. (2021; 2022) and Event-Independent Network
+V2 (EINV2) Cao et al. (2021); Hu et al. (2022; 2025a) methods, respectively. ACCDOA unifies
+SED and SSL within a single output representation by encoding event activity into Cartesian DOA
+vectors, whereas EINV2 adopts separate but interconnected branches that learn partially specialized
+representations for the two subtasks. These SELD methods demonstrate promising performance in
+real spatial environments, but they do not provide an open-ended language interface for describing
+
+  1https://dcase.community
+
+
+                                       2
+=== PDF PAGE 3 ===
+Technical Report
+
+
+
+
+
+arbitrary spatial acoustic scenes. Our work retains the need for structured spatial audio modeling
+while extending the output space to language-based spatial reasoning.
+
+
+2.2  LARGE AUDIO-LANGUAGE MODELS AND SPATIAL EXTENSIONS
+
+LALMs Dinkel et al. (2025); Team et al. (2026); Yang et al. (2026) connect audio encoders with
+LLMs to formulate diverse audio tasks as text generation. Through audio-text alignment, these
+models provide a natural-language interface to the audio modality, supporting general audio under-
+standing and reasoning. Most existing LALMs, however, such as the Qwen-Audio/Omni family
+Chu et al. (2023; 2024); Xu et al. (2025a;b) and the Audio-Flamingo family Ghosh et al. (2026b;a),
+are generally trained on monaural data. When processing multi-channel audio, they typically col-
+lapse the channel dimension, for example, by averaging across channels. This operation discards
+inter-channel cues that are essential for spatial perception.
+
+Prior work on spatial audio-language modeling has explored two main paradigms: encoder-only
+ALMs and encoder-decoder ALMs. Encoder-only ALMs, e.g., ELSA Devnani et al. (2024), Spatial-
+CLAP Seki et al. (2026), SALM Hu et al. (2025b), and CoSTALA Ren et al. (2026), learn a joint
+embedding space for spatial audio and text, enabling spatial attribute modeling and providing spa-
+tially grounded representations for downstream tasks such as text-based retrieval, captioning, and
+editing.  In contrast, encoder-decoder ALMs, including BAT Zheng et al. (2024), OWL Biswas
+et al. (2026), SPUR Sakshi et al. (2025) and PhaseCoder Dementyev et al. (2026), augment LALMs
+with dedicated spatial modeling components, enabling spatial perception while retaining natural-
+language interaction and producing free-form descriptions or answers. These methods primarily
+focus on static or clip-level spatial attributes. More recent work Zhu et al. (2026); Hyun-Bin et al.
+(2026) has begun to model moving sound sources via frame-level source trajectories.
+
+Despite this progress, existing approaches fail to preserve the general audio understanding capabil-
+ities acquired through large-scale monaural pre-training: although the aforementioned models typ-
+ically build upon pre-trained audio encoders, they introduce substantial architectural modifications
+and extensively fine-tune the encoder on spatially augmented data, compromising its original general
+understanding ability. Moreover, they typically characterize spatial sound sources with predefined,
+closed-set labels, limiting their ability to describe complex acoustic scenes in open-ended natural
+language. Our work fills these gaps by retaining the original audio encoder of the base LALM with
+minimal modification and synthesizing scene-level spatial audio-language data at scale.
+
+3  DATA PIPELINE
+
+Although abundant audio resources have been collected and annotated Gemmeke et al. (2017);
+Panayotov et al. (2015); LAION (2025); He et al. (2024), most are monaural. In contrast, exist-
+ing spatial audio datasets are typically recorded with a particular microphone array and thus con-
+strained to a fixed channel configuration Shimada et al. (2023); Guo et al. (2026); Yang et al. (2024);
+multi-channel data with specific array configurations and annotations therefore remains scarce and
+is largely obtained through simulation Hu et al. (2025a); Zheng et al. (2024); Biswas et al. (2026);
+Dementyev et al. (2026). We construct spatial acoustic scenes at scale, together with corresponding
+scene-level descriptions and question-answer pairs, for model training.
+
+
+3.1  SPATIAL ACOUSTIC SCENE GENERATION
+
+We synthesize spatial audio in two stages.  First, we pre-compute a large-scale database of room
+impulse responses (RIRs) for thousands of randomly sampled rooms using the image source method
+Allen & Berkley (1979), generating RIRs along diverse linear and circular trajectories. Second,
+dry clips drawn from audio-text corpora, including audio/music captioning and speech transcription
+datasets, are arranged on a timeline with randomized onsets; each event is then rendered either as
+a static source at a fixed position by convolving it with the corresponding RIR, or as a moving
+source by applying time-varying convolution with a sequence of RIRs along its trajectory. Because
+the scenes are simulated parametrically, complete and exact scene metadata, including source and
+receiver positions, event timestamps, room dimensions, and reverberation time, is available, enabling
+frame-level annotations of the azimuth, elevation, and distance of every active source.  Figure 1
+presents a typical synthetic spatial acoustic scene.
+
+
+                                       3
+=== PDF PAGE 4 ===
+Technical Report
+
+
+
+
+
+Figure 1: An example of a typical spatial acoustic scene. Left: a top-down view of a room, illustrat-
+ing the categories, positions, and movement trajectories of sound events. Right: the timeline of the
+corresponding sound events.
+
+
+3.2  SCENE-LEVEL SPATIAL DESCRIPTION AND QUESTION-ANSWER PAIR GENERATION
+
+Spatial acoustic scenes require corresponding scene-level descriptions to align spatial audio with
+language and support spatial understanding, following the training data of general LALMs Dinkel
+et al. (2025); Ghosh et al. (2026a). The spatial metadata described in Sec. 3.1 enables a holistic
+description of each spatial acoustic scene, specifying what occurs at each moment, where each
+sound source is located, and how the sources are temporally related.
+
+We first convert the raw numerical spatial information into linguistic descriptors. Static source posi-
+tions are quantized into directional expressions (e.g., above and front-right), while moving sources
+are described by their direction of motion and their start and end positions. The complete mapping
+from spatial attributes to natural-language descriptors is provided in Appendix A.1. Subsequently,
+we prompt an LLM (Gemma-4-31B Team et al. (2026) in this work) with the ground-truth spatial
+metadata and the original audio captions or speech transcriptions for all events in the scene. The
+LLM synthesizes these event-level descriptions into a coherent narrative of the entire scene. Further
+details are provided in Appendix A.2. Depending on the source corpus, we adopt two formulations
+for scene-level description generation: spatial audio captioning for general audio scenes, in which
+the output describes the semantics of each event along with its spatial and temporal attributes; and
+spatial speech transcription for speech scenes, in which the output preserves the spoken content
+while referring to each speaker using spatially grounded expressions. An example description of the
+scene shown in Figure 1 is provided below:
+
+
+   The scene begins with a doorbell ringing in front-left of the listener, overlapping with a dog barking
+    as it moves counter-clockwise from the listener’s front-right and below to directly in front and below.
+    Next, a woman statically positioned behind and to the listener’s right asks, “Who is at the door?”
+     Finally, a man moves from the back-left to the front-left of the listener and says, “I’ll take a look.”
+
+
+Rather than prompting an LLM to generate questions and validating them post hoc, we determin-
+istically construct multiple-choice spatial QA pairs from the spatial metadata, ensuring that every
+answer can be directly derived from the underlying scene facts. Specifically, an oracle module first
+extracts event-level spatial facts from the coordinates, timestamps, and semantic descriptions of each
+source. These facts are then used to instantiate a set of manually designed question templates, yield-
+ing QA pairs whose correct answers and distractors are both verified against the extracted facts. The
+resulting QA pairs cover three categories: source localization (localizing a given source or identify-
+ing the source in a given direction), motion trajectory perception, and group-level spatio-temporal
+relations. A fourth category, spatially grounded content understanding, requires joint reasoning over
+event semantics and spatial context, which lies beyond what fixed question templates can express.
+Therefore, we synthesize it with a different strategy. We render these scenes from dialogue corpora
+with speaker-identity annotations (e.g., AliMeeting Yu et al. (2022)), as multi-turn dialogues exhibit
+coherent semantic logic and rich inter-speaker dependencies. An LLM then generates QA pairs from
+the dialogue content, with each speaker mention deterministically remapped to a spatial-direction
+
+
+                                       4
+=== PDF PAGE 5 ===
+Technical Report
+
+
+
+
+
+Figure 2: The overall architecture of MiDashengLM-Spatial. The left part shows the details of the
+dual-branch audio encoder.
+
+
+referent derived from the metadata. Finally, an LLM rephrases all QA pairs to increase linguistic
+diversity while preserving their verified semantics. More details on the spatial QA pairs are provided
+in Appendix A.3.
+
+
+4  METHOD
+
+
+Figure 2 presents the overall architecture of MiDashengLM-Spatial.  Built upon MiDashengLM
+Dinkel et al. (2025), our model incorporates Spatial-Dasheng through a hierarchical semantic-to-
+spatial conditioning (HSSC) module. The 32-layer Dasheng Semantic Encoder, corresponding to
+MiDashengLM’s original audio encoder, processes monaural audio to extract semantic represen-
+tations, while the 12-layer Dasheng Spatial Encoder, instantiated as Spatial-Dasheng, processes
+multi-channel audio to capture spatial cues.
+
+
+4.1  SPATIAL-DASHENG
+
+The architecture of Spatial-Dasheng is illustrated by the Dasheng Spatial Encoder in Figure 2.
+Spatial-Dasheng is built upon Dasheng-Base Dinkel et al. (2024), a frame-level Vision Trans-
+former (ViT) Dosovitskiy et al. (2021) pre-trained on monaural audio using the Masked Autoencoder
+(MAE) objective He et al. (2022). To enable spatial audio processing, we introduce a lightweight
+CNN-based fusion module that aggregates multi-channel input features into single-channel features.
+The resulting downsampled features are compatible with the standard input to Dasheng-Base.
+
+To enable the localization and motion tracking of overlapping sources, we adopt a SELD-style pre-
+training paradigm with the multi-ACCDOA output format Shimada et al. (2022); Dong et al. (2025).
+The multi-ACCDOA output format comprises N tracks, with each detecting at most a single event
+with its corresponding location. The learning target for the n-th track at time frame t is formulated as
+Ont = [Pnt, dnt], where Pnt ∈R3 and dnt ∈(0, +∞) denote the Activity-coupled Cartesian Di-
+rection of Arrival (ACCDOA) vector and source distance, respectively. Specifically, Pnt = antRnt
+jointly encodes the source activity ant ∈{0, 1} and the DOA vector Rnt = (xnt, ynt, znt) on the
+unit sphere. When ant = 1, the corresponding sound event is active and ∥Rnt∥= 1.
+
+
+                                       5
+=== PDF PAGE 6 ===
+Technical Report
+
+
+
+
+
+However, track-wise approaches may suffer from misalignment between the target and the predic-
+tion. To address this issue, we adopt permutation-invariant training (PIT) Yu et al. (2017) during
+training. The PIT loss for the track-wise output format is defined as
+            LPIT = X  min  {λ · ℓACCDOA(t, α) + (1 −λ) · ℓDist(t, α)} ,             (1)
+                           α∈Perm(t)
+                                  t
+where α ∈Perm(t) denotes a possible permutation that yields the minimum loss, and λ is a weight-
+ing factor that balances the ACCDOA loss and the distance loss. In this work, we employ the mean
+squared error (MSE) as ℓACCDOA and the mean absolute percentage error (MAPE) as ℓDist.
+
+4.2  HSSC: HIERARCHICAL SEMANTIC-TO-SPATIAL CONDITIONING
+
+Spatial-Dasheng provides spatial perception by detecting sound-event activities and estimating the
+positions and motion trajectories of overlapping sources. In overlapping-source scenarios, extract-
+ing spatial cues alone is insufficient, as these cues must be associated with their corresponding
+semantic cues. To establish this semantic-spatial association and bridge source-level spatial per-
+ception with language-based spatial understanding, we introduce an HSSC module that integrates
+Spatial-Dasheng into MiDashengLM, as depicted in the left part of Figure 2. Specifically, HSSC
+uses intermediate representations from the Dasheng Semantic Encoder to condition spatial feature
+extraction at multiple depths of the Dasheng Spatial Encoder:
+               ESpa3k−1 ←ESpa3k−1 + Adapterk ESem8k−1  ,  k ∈{1, 2, 3, 4}.                 (2)
+Here, ESem8k−1 denotes the intermediate semantic representation extracted from the semantic branch.
+It is projected through a dedicated merge adapter and then injected into the corresponding spatial
+representation ESpa3k−1. By conditioning spatial representations on sound-event semantics throughout
+the audio encoder hierarchy, HSSC facilitates the association of spatial cues with their corresponding
+semantic cues, particularly when multiple sources overlap. The conditioned spatial representations
+are subsequently passed to the following layers of the spatial encoder for further processing.
+
+Each merge adapter primarily consists of an MLP projection. Since the dual-branch audio encoders
+have asymmetric architectures, semantic-to-spatial conditioning is performed every eight layers in
+the semantic branch and every three layers in the spatial branch, resulting in four hierarchical condi-
+tioning modules. This asymmetric design establishes a unidirectional conditioning pathway during
+the forward pass, whereby intermediate representations from the pretrained semantic branch are in-
+jected into the spatial branch, while the newly introduced and task-specific spatial representations
+are not injected back into the semantic feature hierarchy. In this way, the spatial branch can leverage
+semantic information for spatial analysis while the original forward computation pathway of the
+semantic branch remains structurally unchanged.
+After the final layers of the two branches, the semantic and spatial embeddings, i.e., ESem and ESpa,
+respectively, are aligned and fused into unified audio tokens EAudio through an additional adapter:
+                          EAudio = ESem + Adapter ESpa  ,                             (3)
+The resulting audio tokens are subsequently provided to the LLM for audio understanding.
+
+4.3  TRAINING CURRICULUM
+
+Training directly on complex spatial-understanding tasks requires the model to acquire spatial per-
+ception, grounding, and understanding capabilities. Accordingly, we train MiDashengLM-Spatial
+using a three-stage curriculum designed to develop these abilities progressively.
+
+In Stage I, Spatial-Dasheng is pre-trained on the synthetic SELD datasets described in Sec. 3.1. The
+model is trained to predict frame-level event activities, directions of arrival (DOAs), and source dis-
+tances, without modeling sound categories, thereby acquiring basic spatial perception capabilities.
+In Stage II, the Dasheng Spatial Encoder of MiDashengLM-Spatial is initialized from the pre-trained
+Spatial-Dasheng model and fine-tuned on the spatial audio-text paired datasets described in Sec. 3.2.
+These datasets include both event-level and scene-level data, facilitating the alignment of spatial at-
+tributes with natural language. In Stage III, MiDashengLM-Spatial is fine-tuned on the complete
+training set, which includes both monaural and binaural corpora, with an emphasis on spatial QA
+pairs. This final stage equips MiDashengLM-Spatial with comprehensive spatial-understanding ca-
+pabilities while preserving a balance between general audio understanding and spatial awareness.
+
+
+                                       6
+=== PDF PAGE 7 ===
+Technical Report
+
+
+
+
+5  EXPERIMENTS
+
+5.1  IMPLEMENTATION DETAILS
+
+Our spatialized audio corpora are collected from two sources: audio captioning and speech transcrip-
+tion datasets. The former includes captioned audio, speech, and music corpora, such as ACAVCaps
+Niu et al. (2026), LP-MusicCaps Doh et al. (2023), and AudioCaps Kim et al. (2019), whereas
+the latter focuses only on transcribed speech, as in LibriSpeech Panayotov et al. (2015). To con-
+struct the spatial acoustic scene dataset, following the criteria outlined in Hu et al. (2025a), we
+first identify samples containing only a single sound event using Qwen3-32B Yang et al. (2025)
+and Qwen3-Omni-30B-A3B-Instruct Xu et al. (2025b), based on the corresponding caption and the
+audio clip. Subsequently, we spatialize each sound event by convolving it with a simulated room
+impulse response (RIR) generated using Pyroomacoustics Scheibler et al. (2018) and a head-related
+transfer function (HRTF) selected from the ARI database2, thereby synthesizing binaural audio. The
+monaural audio corpora used in Stage III are consistent with those employed in Dinkel et al. (2025).
+
+In total, we synthesize 1 million audio clips and 6 million question-answer (QA) pairs, correspond-
+ing to approximately 13,000 hours of binaural audio. Each clip has a duration of 30-60 seconds and
+is accompanied by one generated scene-level spatial description, a set of event-level spatial descrip-
+tions corresponding to the number of sound events, and 6 spatial QA pairs. The maximum number
+of overlapping sources is 3.
+
+All audio clips are resampled to 16 kHz and truncated to a maximum duration of 60 seconds. For
+each binaural audio, we extract a two-channel, 64-bin log-mel spectrogram using a 512-point Hann
+window and a hop length of 160 points.  For non-binaural audio (i.e., from monaural corpora),
+we duplicate the first-channel spectrogram along the channel dimension to match the two-channel
+input format required by MiDashengLM-Spatial. All model configurations and training strategies
+otherwise follow those of MiDashengLM Dinkel et al. (2025).
+
+5.2  SPATIAL-DASHENG PERFORMANCE ON SELD TASKS
+
+We evaluate Spatial-Dasheng against PSELDNets Hu et al. (2025a) and Spatial-AST Zheng et al.
+(2024) on MRSSound Guo et al. (2026), EasyCom Donley et al. (2021), the stereo version of
+STARSS23 Shimada et al. (2023; 2025), and our synthetic binaural test set. PSELDNets achieves
+state-of-the-art (SOTA) performance on multiple SELD benchmarks through pre-training, while
+Spatial-AST serves as the spatial audio encoder for BAT Zheng et al. (2024). Since stereo record-
+ings provide limited cues for resolving up-down and front-back ambiguities, our evaluation on
+STARSS23 considers only left-right azimuth estimation.
+
+Following the official SELD metrics Shimada et al. (2025), we report the localization-dependent F-
+score (F45◦/1), computed using a 45◦DOA error threshold and a 100% relative distance error (RDE)
+threshold, and the classification-dependent DOA error (DOAECD) and RDE (RDECD), conditioned
+on correctly detected events.
+
+
+Table 1: Comparison of different models on SELD tasks. Higher values of F45◦/1 and lower values
+of DOAECD and RDECD indicate better performance.
+                        EasyCom                 STARSS23                MRSSound                  SynthBinaural-Test
+ Model
+                    F45◦/1  DOAECD  RDECD   F45◦/1  DOAECD  RDECD   F45◦/1  DOAECD  RDECD   F45◦/1  DOAECD  RDECD
+
+ Spatial-AST         6.9       84.8       99.7      48.6       23.3       72.5      16.5       61.7       79.3      50.9       42.1       59.4
+ PSELDNets         26.1       54.5       59.3      57.5       24.2       35.0      15.9       63.1       101.0     75.2       23.0       23.9
+ Spatial-Dasheng    31.6       42.5       44.3      54.1       24.9       34.6      26.4       53.8       78.4      72.2       24.3       24.7
+
+Table 1 compares the performance of the evaluated models across the SELD benchmarks. All train-
+ing datasets and SynthBinaural-Test are synthetically generated, whereas the other three benchmarks
+comprise recordings collected in real-world environments. Spatial-AST underperforms the other two
+models on most metrics, likely because its architecture is designed for clip-level prediction and is
+therefore less suited to fine-grained frame-level localization. In contrast, Spatial-Dasheng substan-
+tially outperforms both baselines on EasyCom and MRSSound, while achieving performance com-
+petitive with PSELDNets on STARSS23 and SynthBinaural-Test. Notably, despite being trained
+
+  2https://www.oeaw.ac.at/isf/outreach/software/hrtf-database
+
+
+                                       7
+=== PDF PAGE 8 ===
+Technical Report
+
+
+
+
+
+exclusively on binaural data, Spatial-Dasheng generalizes well to the stereo version of STARSS23.
+This result suggests that the model can effectively exploit interaural level differences (ILD) to lo-
+calize sound events. Overall, these results demonstrate the strong spatial perception capability and
+sim-to-real generalization of Spatial-Dasheng across diverse acoustic conditions.
+
+
+5.3  SPATIALLY GROUNDED EVALUATION
+
+We conduct detailed evaluations on synthetic test sets to assess whether MiDashengLM-Spatial
+grounds the semantic, spatial, and temporal attributes of the input audio in its textual outputs. We
+consider two complementary evaluation settings. For spatial audio–text alignment, we evaluate the
+model on spatial audio captioning and spatial speech transcription test sets (see Appendix B.1). We
+reverse-parse the generated descriptions into structured event-level attributes, match them to ref-
+erence events based on semantic content, and evaluate event recall, motion-state agreement, static
+localization, motion-trajectory prediction, and temporal-order consistency. For spatial QA (see Ap-
+pendix B.3), we assess the model’s spatio-temporal and semantic reasoning across question cate-
+gories involving source localization, motion-trajectory perception, and group-level spatio-temporal
+relations. We further analyze how integrating Spatial-Dasheng into MiDashengLM affects localiza-
+tion accuracy (see Appendix B.2). Together, these experiments provide a fine-grained assessment of
+the model’s spatial grounding capabilities, complementing the comparisons with existing systems
+on real-world benchmarks presented in the following section.
+
+Overall, MiDashengLM-Spatial performs well on coarse-grained spatial attributes and relatively
+simple scenes, but remains less effective at capturing fine-grained spatial details and reasoning over
+complex scenes with multiple overlapping sources. The spatial audio-text alignment results in Table
+5 support this observation: on the non-overlapping (OV1) subsets, the model achieves matched-
+event recall above 70%, motion-state accuracy above 88%, and temporal-order consistency above
+96%, while its exact-match accuracy for motion trajectories remains below 20%. A similar pattern
+emerges in spatial QA. As shown in Table 7, the model substantially exceeds the 28.8% random-
+guess baseline, achieving overall accuracies of 80.6% and 66.9% on OV1 and OV2, respectively,
+but performs the worst on Spatial Counting, which requires integrating spatial, temporal and se-
+mantic information across the entire scene. Finally, the localization comparison in Table 6 validates
+the effectiveness of integrating Spatial-Dasheng into MiDashengLM. The integration preserves the
+model’s underlying localization capability and improves the three-axis exact-match F-score from
+44.7% to 50.8%, suggesting that event-level language modeling may help aggregate frame-level
+localization cues into more accurate event-level predictions.
+
+
+5.4  EVALUATION ON SPATIAL AND GENERAL AUDIO UNDERSTANDING BENCHMARKS
+
+Table 2 reports results on two spatial-audio benchmarks: the spatial-audio subset of MMAU-Pro
+Kumar et al. (2026) and the Spatial Reasoning (SR) subset of STAR-Bench Liu et al. (2026). Both
+benchmarks consist of audio recorded in real-world environments. Although most of the evaluated
+multimodal LLMs, including both closed- and open-source models, achieve promising scores on the
+full MMAU-Pro benchmark, their performance on the two spatial-understanding subsets remains
+substantially below that of MiDashengLM-Spatial. BAT Zheng et al. (2024), the only existing open-
+source binaural spatial LALM, likewise offers no clear advantage on either benchmark. Its narrow-
+domain training data may limit its instruction-following ability, causing it to struggle with the diverse
+prompts in these benchmarks despite receiving binaural input. By contrast, the other evaluated mod-
+els discard multichannel information during audio feature extraction. The performance margin of
+MiDashengLM-Spatial over the random-guess baselines is notably larger on STAR-Bench than on
+MMAU-Pro. This difference reflects the distinct emphases of the two benchmarks: STAR-Bench
+directly targets spatial reasoning, whereas MMAU-Pro places greater demands on the semantic inter-
+pretation of acoustic scenes and spoken dialogue. On MMAU-Pro, strong general-purpose models
+may therefore exploit semantic priors to infer answers without fully grounding them in the spatial
+information provided by the audio. Consequently, standard benchmark accuracy alone is insufficient
+to establish whether a model’s predictions genuinely rely on binaural spatial cues.
+
+To further test whether model predictions are grounded in binaural cues, we conduct a channel-swap
+consistency evaluation. Specifically, we select QA items whose correct answers depend solely on
+whether a sound source is located to the listener’s left or right, and evaluate each item using both the
+
+
+                                       8
+=== PDF PAGE 9 ===
+Technical Report
+
+
+
+
+
+Table 2: Results on the spatial-audio subset of MMAU-Pro and the SR subset of STAR-Bench. In
+addition to each benchmark’s official metrics, we report channel-swap ACR to measure robustness
+to channel-order perturbations.
+                                            MMAU-Pro                STAR-Bench (SR)
+                                     Audio
+ Model                           Size
+                                      Format    Full-set   Spatial  Chan.-Swap   Spatial   Opt.-Swap  Chan.-Swap
+                                                  Score    Acc.     ACR       Acc.    ACR      ACR
+
+ Random Guess                           -          -        23.4     21.2        13.5        33.3        3.7          11.1
+ Human                                    -          -        77.9     88.2            -         73.7           -                -
+
+ Gemini-3.6-Flash                        -    Mono     70.4     48.3        12.8        47.0       23.1         10.5
+ MiMo-V2.5                              -    Mono     65.1     43.1        14.2        43.8       12.4         16.9
+ Qwen3-Omni-30B-A3B-Instruct  30B   Mono     60.6     36.6         0.0        44.7       17.3          0.0
+ Qwen2.5-Omni-7B            7B   Mono     52.2     41.2         0.0        37.3       12.0          0.0
+ MOSS-Audio-8B-Instruct       8B   Mono     57.5     26.8         0.0        41.7        8.2           0.0
+ Audio-Flamingo-Next-Instruct    8B   Mono     56.9     37.2         0.7        24.2        7.4           0.0
+ BAT                      7B   Binaural    24.8     23.7         7.4         0.0        0.0           0.0
+ MiDashengLM-7B-1021        8B   Mono     55.9     18.2         0.0        44.3       20.3          0.0
+ MiDashengLM-Spatial-7B      8B   Binaural    56.4     55.4        33.1        70.3       64.1         72.6
+
+original audio and a counterpart with the left and right channels swapped. Channel swapping, which
+is widely used for post-processing and data augmentation in SELD Nguyen et al. (2022); Mazzon
+et al. (2019), reverses the perceived left-right locations of sound sources in a listener-centered refer-
+ence. A spatially grounded model should therefore change its answer accordingly. Table 2 reports
+the channel-swap all-correct rate (ACR), defined as the proportion of items answered correctly under
+both the original and channel-swapped configurations. This metric is stricter than accuracy under
+a single configuration because it requires both correct reasoning and sensitivity to binaural spatial
+cues. The channel-swap ACRs of the closed-source models are close to the random-guess baseline,
+whereas those of the open-source models are nearly zero. This result is expected because most mod-
+els are designed for monaural audio and average the input waveforms across channels, making their
+representations invariant to channel order. Deterministic greedy decoding further contributes to the
+near-zero ACR of the open-source models: a channel-insensitive model produces identical answers
+for both inputs and therefore cannot be correct under both configurations once channel swapping
+reverses the target left-right relation. In contrast, MiDashengLM-Spatial substantially outperforms
+all baselines, indicating that its spatial inferences are grounded in binaural cues rather than language
+priors, monaural audio cues, or option-position biases.
+
+To assess whether incorporating binaural spatial modeling affects general audio understanding, we
+evaluate MiDashengLM-Spatial on monaural-audio benchmarks covering audio question answering,
+ASR, and audio captioning. We compare it with advanced 8B-scale LALMs, including Qwen2.5-
+Omni-7B Xu et al. (2025a), MOSS-Audio-8B-Instruct Yang et al. (2026), and Audio-Flamingo-
+Next-Instruct Ghosh et al. (2026a), as well as its monaural counterpart, MiDashengLM Dinkel et al.
+(2025). As shown in Table 3, MiDashengLM-Spatial performs comparably to MiDashengLM and
+is competitive with state-of-the-art systems of a similar scale across all three task categories.  It
+even outperforms its monaural counterpart on several benchmarks, including multilingual ASR on
+GigaSpeech2 and music captioning on MusicCaps.
+
+We further analyze two ablation variants reported in the last column of Table 3: (b) replacing the
+unidirectional HSSC with bidirectional connections in the audio encoder, i.e., adding an additional
+spatial-to-semantic injection pathway, and (c) training exclusively on binaural data, without monau-
+ral corpora. We observe that, compared with the bidirectional variant (b), our unidirectional HSSC
+better preserves general audio understanding, outperforming it on 13 of the 18 benchmark settings.
+Moreover, even when trained solely on spatial data, variant (c) retains most of the original capa-
+bility of MiDashengLM. This is particularly evident on AISHELL-2: although our spatial training
+corpora contain no Chinese speech transcription data, variant (c) remains close to the full model. To-
+gether, these results indicate that MiDashengLM-Spatial enables spatial perception to emerge while
+retaining the model’s fundamental audio understanding capability.
+
+
+6  CONCLUSION
+
+We present MiDashengLM-Spatial, the first open-source end-to-end unified audio-language model
+that supports both general audio understanding and spatial awareness within a single architecture. It
+
+
+                                       9
+=== PDF PAGE 10 ===
+Technical Report
+
+
+
+
+
+Table 3: General audio understanding results across audio question answering, ASR and audio
+captioning. In the last column, each cell reports our method and two ablation variants: (a) our full
+model, (b) ours with bidirectional connections in the audio encoder, and (c) ours without monaural
+corpora, arranged in the order a | b | c. The best and second-best results in each row are in bold and
+underlined, respectively.
+
+                               Qwen2.5-  MOSS-Audio   Audio-Flamingo  MiDashengLM   MiDashengLM
+ Benchmark             Metric
+                             Omni-7B    -8B-Instruct     -Next-Instruct      -7B-1021        -Spatial-7B
+
+                                          Audio Question Answering
+ MMAU-Pro        ACC        52.2          57.5             56.9              55.9        56.4 | 55.4 | 50.9
+ MMAU-v05.15.25    ACC        71.5          76.7             71.4              74.9        74.8 | 73.4 | 71.2
+ MuChoMusic       ACC        64.8          70.0             75.6              73.0        76.7 | 75.4 | 70.1
+ MusicQA           FENSE      60.6          59.3             57.2              61.6        56.8 | 56.9 | 53.7
+ AudioCaps-QA       FENSE      53.3          45.6             49.8              54.2        52.5 | 51.9 | 51.5
+
+                                          Automatic Speech Recognition
+ LibriSpeech (English)
+     - test-clean       WER        1.7            2.3               1.5                3.6           1.8 | 1.9 | 2.1
+     - test-other       WER        3.4            5.6               2.8                5.9           4.2 | 4.3 | 5.2
+ AISHELL-2 (Chinese)
+     - Mic           CER         2.5            2.9               8.7                3.2           3.1 | 3.2 | 3.9
+     - iOS           CER         2.6            3.0               8.3                2.9           2.9 | 3.0 | 3.6
+     - Android         CER         2.7            3.0               7.5                3.1           3.2 | 3.2 | 4.2
+ GigaSpeech2
+     - Indonesian      WER       21.2          51.0             36.4              22.3        20.9 | 20.1 | 34.3
+     - Thai          WER       53.8          66.0       > 100             38.4        37.4 | 36.9 | 62.8
+     - Vietnamese      WER       18.6          40.1             59.9              17.7        16.2 | 16.9 | 78.9
+
+                                              Audio Captioning
+ MusicCaps          FENSE      43.7          50.6             56.2              59.1        60.0 | 59.9 | 53.8
+  Songdescriber        FENSE      45.3          54.4             55.4              46.4        48.4 | 47.9 | 50.3
+ AudioCaps          FENSE      60.8          46.4             64.0              62.1        62.8 | 61.8 | 55.9
+ ClothoV2           FENSE      47.6          37.8             48.6              49.4        49.7 | 48.4 | 44.2
+ AutoACD          FENSE      55.9          43.8             53.2              67.1        66.0 | 66.2 | 58.2
+
+
+
+extends MiDashengLM with Spatial-Dasheng, a spatial audio encoder pre-trained with a SELD ob-
+jective for spatial perception, and integrates the two audio encoders through a hierarchical semantic-
+to-spatial conditioning (HSSC) module with minimal architectural modifications. We further de-
+velop a data synthesis pipeline that renders diverse spatial acoustic scenes along with scene-level
+descriptions and question-answer pairs to support training for spatial understanding. Experimental
+results show that Spatial-Dasheng exhibits strong spatial perception capability and generalizes well
+from simulated to real-world acoustic scenes.  Building upon Spatial-Dasheng, MiDashengLM-
+Spatial achieves superior performance across spatial audio understanding and reasoning bench-
+marks, without compromising general audio understanding: it remains on par with state-of-the-art
+8B-scale LALMs on monaural audio question answering, ASR, and audio captioning. These results
+show that general audio understanding and spatial awareness can coexist within a single model,
+marking a step toward human-like comprehensive auditory perception in audio-language models.
+
+REFERENCES
+
+Sharath Adavanne, Archontis Politis, Joonas Nikunen, and Tuomas Virtanen. Sound event localiza-
+   tion and detection of overlapping sources using convolutional recurrent neural networks. IEEE
+  Journal of Selected Topics in Signal Processing, 13(1):34–48, 2019.
+
+Jont B Allen and David A Berkley. Image method for efficiently simulating small-room acoustics.
+  The Journal of the Acoustical Society of America, 65(4):943–950, 1979.
+
+Peter Anderson, Basura Fernando, Mark Johnson, and Stephen Gould. SPICE: semantic propo-
+   sitional image caption evaluation.  In European Conference on Computer Vision (ECCV), pp.
+  382–398, 2016.
+
+Subrata Biswas, Mohammad Khan, and Bashima Islam. OWL: Geometry-aware spatial reason-
+  ing for audio large language models. In International Conference on Learning Representations
+  (ICLR), pp. 20685–20710, 2026.
+
+
+                                       10
+=== PDF PAGE 11 ===
+Technical Report
+
+
+
+
+
+Yin Cao, Turab Iqbal, Qiuqiang Kong, Fengyan An, Wenwu Wang, and Mark D Plumbley. An
+  improved event-independent network for polyphonic sound event localization and detection. In
+  IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP), pp. 885–
+  889, 2021.
+
+Yunfei Chu, Jin Xu, Xiaohuan Zhou, Qian Yang, Shiliang Zhang, Zhijie Yan, Chang Zhou, and
+  Jingren Zhou. Qwen-Audio: Advancing universal audio understanding via unified large-scale
+  audio-language models. arXiv preprint arxiv:2311.07919, 2023.
+
+Yunfei Chu, Jin Xu, Qian Yang, Haojie Wei, Xipin Wei, Zhifang Guo, Yichong Leng, Yuanjun Lv,
+  Jinzheng He, Junyang Lin, et al. Qwen2-Audio technical report. arXiv preprint arxiv:2407.10759,
+  2024.
+
+Artem Dementyev, Wazeer Zulfikar, Sinan Hersek, Pascal Getreuer, Anurag Kumar, and Vivek Ku-
+  mar.  PhaseCoder: Microphone geometry-agnostic spatial audio understanding for multimodal
+  LLMs. In International Conference on Machine Learning (ICML), 2026.
+
+Bhavika Devnani, Skyler Seto, Zakaria Aldeneh, Alessandro Toso, Elena Menyaylenko, Barry-John
+  Theobald, Jonathan Sheaffer, and Miguel Sarabia.  Learning spatially-aware language and au-
+  dio embeddings. In Advances in Neural Information Processing Systems (NeurIPS), pp. 33505–
+  33537, 2024.
+
+Heinrich Dinkel, Zhiyong Yan, Yongqing Wang, Junbo Zhang, Yujun Wang, and Bin Wang. Scaling
+  up masked audio encoder learning for general audio classification. In Interspeech, pp. 547–551,
+  2024.
+
+Heinrich Dinkel, Gang Li, Jizhong Liu, Jian Luan, Yadong Niu, Xingwei Sun, Tianzi Wang, Qiyang
+  Xiao, Junbo Zhang, and Jiahao Zhou. MiDashengLM: Efficient audio understanding with general
+  audio captions. arXiv preprint arxiv:2508.03983, 2025.
+
+SeungHeon Doh, Keunwoo Choi, Jongpil Lee, and Juhan Nam. LP-MusicCaps: LLM-based pseudo
+  music captioning. In International Society for Music Information Retrieval Conference (ISMIR),
+  pp. 409–416, 2023.
+
+Yuxuan Dong, Qing Wang, Hengyi Hong, Ya Jiang, and Shi Cheng. An experimental study on joint
+  modeling for sound event localization and detection with source distance estimation.  In IEEE
+  International Conference on Acoustics, Speech and Signal Processing (ICASSP), 2025.
+
+Jacob Donley, Vladimir Tourbabin, Jung-Suk Lee, Mark Broyles, Hao Jiang, Jie Shen, Maja Pantic,
+  Vamsi Krishna Ithapu, and Ravish Mehra. EasyCom: An augmented reality dataset to support
+  algorithms for easy communication in noisy environments.  arXiv preprint arXiv:2107.04174,
+  2021.
+
+Alexey Dosovitskiy, Lucas Beyer, Alexander Kolesnikov, Dirk Weissenborn, Xiaohua Zhai, Thomas
+  Unterthiner, Mostafa Dehghani, Matthias Minderer, Georg Heigold, Sylvain Gelly, Jakob Uszko-
+   reit, and Neil Houlsby. An image is worth 16x16 words: Transformers for image recognition at
+   scale. In International Conference on Learning Representations (ICLR), 2021.
+
+Jort F Gemmeke, Daniel PW Ellis, Dylan Freedman, Aren Jansen, Wade Lawrence, R Channing
+  Moore, Manoj Plakal, and Marvin Ritter. Audio Set: An ontology and human-labeled dataset
+   for audio events. In IEEE International Conference on Acoustics, Speech and Signal Processing
+  (ICASSP), pp. 776–780, 2017.
+
+Sreyan Ghosh, Arushi Goel, Kaousheik Jayakumar, Lasha Koroshinadze, Nishit Anand, Zhifeng
+  Kong, Siddharth Gururani, Sang-gil Lee, Jaehyeon Kim, Aya Aljafari, et al. Audio Flamingo
+  Next: Next-generation open audio-language models for speech, sound, and music. arXiv preprint
+  arxiv:2604.10905, 2026a.
+
+Sreyan Ghosh, Arushi Goel, Jaehyeon Kim, Sonal Kumar, Zhifeng Kong, Sang-gil Lee, Chao-Han
+  Yang, Ramani Duraiswami, Dinesh Manocha, Rafael Valle, et al. Audio Flamingo 3: Advancing
+  audio intelligence with fully open large audio language models. In Advances in Neural Informa-
+   tion Processing Systems (NeurIPS), volume 38, pp. 41819–41886, 2026b.
+
+
+                                       11
+=== PDF PAGE 12 ===
+Technical Report
+
+
+
+
+
+Wenxiang Guo, Changhao Pan, Zhiyuan Zhu, Xintong Hu, Yu Zhang, Li Tang, Rui Yang, Han
+  Wang, Zongbao Zhang, Yuhan Wang, et al. MRSAudio: A large-scale multimodal recorded
+   spatial audio dataset with refined annotations.  In Advances in Neural Information Processing
+  Systems (NeurIPS), 2026.
+
+Haorui He, Zengqiang Shang, Chaoren Wang, Xuyuan Li, Yicheng Gu, Hua Hua, Liwei Liu, Chen
+  Yang, Jiaqi Li, Peiyang Shi, et al. Emilia: An extensive, multilingual, and diverse speech dataset
+   for large-scale speech generation. In IEEE Spoken Language Technology Workshop (SLT), pp.
+  885–890, 2024.
+
+Kaiming He, Xinlei Chen, Saining Xie, Yanghao Li, Piotr Doll´ar, and Ross Girshick. Masked au-
+  toencoders are scalable vision learners. In IEEE/CVF conference on computer vision and pattern
+  recognition (CVPR), pp. 15979–15988, 2022.
+
+Jinbo Hu, Yin Cao, Ming Wu, Qiuqiang Kong, Feiran Yang, Mark D. Plumbley, and Jun Yang. A
+  track-wise ensemble event independent network for polyphonic sound event localization and de-
+   tection. In IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP),
+  pp. 9196–9200, 2022.
+
+Jinbo Hu, Yin Cao, Ming Wu, Fang Kang, Feiran Yang, Wenwu Wang, Mark D Plumbley, and Jun
+  Yang. PSELDNets: Pre-trained neural networks on a large-scale synthetic dataset for sound event
+   localization and detection. IEEE Transactions on Audio, Speech, and Language Processing, 33:
+  2845–2860, 2025a.
+
+Jinbo Hu, Yin Cao, Ming Wu, Zhenbo Luo, and Jun Yang. SALM: Spatial audio language model
+  with structured embeddings for understanding and editing.  arXiv preprint arXiv:2507.16724,
+  2025b.
+
+Oh Hyun-Bin, Kazuki Shimada, Yuhta Takida, Kim Sung-Bin, Toshimitsu Uesaka, Takashi Shibuya,
+  Kyeongyoon Lee, Tae-Hyun Oh, and Yuki Mitsufuji. Spatio-temporal audio language modeling
+   for dynamic sound sources. arXiv preprint arXiv:2606.14141, 2026.
+
+Chris Dongjoo Kim, Byeongchang Kim, Hyunmin Lee, and Gunhee Kim. AudioCaps: Generating
+  captions for audios in the wild. In the Conference of the North American Chapter of the Associa-
+   tion for Computational Linguistics: Human Language Technologies (NAACL-HLT), pp. 119–132,
+  2019.
+
+Sonal Kumar, ˇSimon Sedl´aˇcek, Vaibhavi Lokegaonkar, Fernando L´opez, Wenyi Yu, Nishit Anand,
+  Hyeonggon Ryu, Lichang Chen, Maxim Pliˇcka, Miroslav Hlav´aˇcek, et al. MMAU-Pro: A chal-
+  lenging and comprehensive benchmark for holistic evaluation of audio general intelligence. In
+  AAAI Conference on Artificial Intelligence, pp. 22688–22697, 2026.
+
+LAION.  LAION-Audio-300M.  huggingface, 2025.  URL https://huggingface.co/
+  datasets/laion/LAION-Audio-300M.
+
+Zihan Liu, Zhikang Niu, Qiuyang Xiao, Zhisheng Zheng, Ruoqi Yuan, Yuhang Zang, Yuhang Cao,
+  Xiaoyi Dong, Jianze Liang, Xie Chen, et al. STAR-Bench: Probing deep spatio-temporal reason-
+  ing as audio 4D intelligence. In International Conference on Learning Representations (ICLR),
+  pp. 134703–134731, 2026.
+
+Luca Mazzon, Yuma Koizumi, Masahiro Yasuda, and Noboru Harada. First order ambisonics do-
+  main spatial augmentation for DNN-based direction of arrival estimation. In Detection and Clas-
+   sification of Acoustic Scenes and Events (DCASE) Workshop, pp. 154–158, 2019.
+
+Thi Ngoc Tho Nguyen, Karn N Watcharasupat, Ngoc Khanh Nguyen, Douglas L Jones, and Woon-
+  Seng Gan. SALSA: Spatial cue-augmented log-spectrogram features for polyphonic sound event
+   localization and detection. IEEE/ACM Transactions on Audio, Speech, and Language Processing,
+  30:1749–1762, 2022.
+
+Yadong Niu, Tianzi Wang, Heinrich Dinkel, Xingwei Sun, Jiahao Zhou, Gang Li, Jizhong Liu,
+  Junbo Zhang, and Jian Luan. ACAVCaps: Enabling large-scale training for fine-grained and
+  diverse audio understanding. In IEEE International Conference on Acoustics, Speech and Signal
+  Processing (ICASSP), pp. 15347–15351, 2026.
+
+
+                                       12
+=== PDF PAGE 13 ===
+Technical Report
+
+
+
+
+
+Vassil Panayotov, Guoguo Chen, Daniel Povey, and Sanjeev Khudanpur.  LibriSpeech: an ASR
+  corpus based on public domain audio books.  In IEEE International Conference on Acoustics,
+  Speech and Signal Processing (ICASSP), pp. 5206–5210, 2015.
+
+Archontis Politis, Annamaria Mesaros, Sharath Adavanne, Toni Heittola, and Tuomas Virtanen.
+  Overview and evaluation of sound event localization and detection in DCASE 2019. IEEE/ACM
+  Transactions on Audio, Speech, and Language Processing, 29:684–698, 2021.
+
+Peiwei Ren, Jinbo Hu, Fang Kang, Shan Liang, and Yin Cao. CoSTALA: Compositional spatio-
+  temporal audio-language alignment via multi-grain hierarchical contrastive learning.  In Inter-
+  speech, 2026.
+
+S Sakshi, Vaibhavi Lokegaonkar,  Neil Zhang, Ramani Duraiswami, Sreyan Ghosh, Dinesh
+  Manocha, and Lie Lu. SPUR: A plug-and-play framework for integrating spatial audio under-
+  standing and reasoning into large audio-language models. arXiv preprint arxiv:2511.06606, 2025.
+
+Robin Scheibler, Eric Bezzam, and Ivan Dokmani´c. Pyroomacoustics: A Python package for audio
+  room simulation and array processing algorithms. In IEEE International Conference on Acoustics,
+  Speech and Signal Processing (ICASSP), pp. 351–355, 2018.
+
+Kentaro Seki, Yuki Okamoto, Kouei Yamaoka, Yuki Saito, Shinnosuke Takamichi, and Hiroshi
+  Saruwatari.  Spatial-CLAP: Learning spatially-aware audio–text embeddings for multi-source
+  conditions.  In IEEE International Conference on Acoustics, Speech and Signal Processing
+  (ICASSP), pp. 14742–14746, 2026.
+
+Kazuki Shimada, Yuichiro Koyama, Naoya Takahashi, Shusuke Takahashi, and Yuki Mitsufuji. AC-
+  CDOA: Activity-coupled cartesian direction of arrival representation for sound event localization
+  and detection.  In IEEE International Conference on Acoustics, Speech and Signal Processing
+  (ICASSP), pp. 915–919, 2021.
+
+Kazuki Shimada, Yuichiro Koyama, Shusuke Takahashi, Naoya Takahashi, Emiru Tsunoo, and Yuki
+   Mitsufuji. Multi-ACCDOA: Localizing and detecting overlapping sounds from the same class
+  with auxiliary duplicating permutation invariant training. In IEEE International Conference on
+  Acoustics, Speech and Signal Processing (ICASSP), pp. 316–320, 2022.
+
+Kazuki Shimada, Archontis Politis, Parthasaarathy Sudarsanam, Daniel Krause, Kengo Uchida,
+  Sharath Adavanne, Aapo Hakala, Yuichiro Koyama, Naoya Takahashi, Shusuke Takahashi, Tuo-
+  mas Virtanen, and Yuki Mitsufuji. STARSS23: An audio-visual dataset of spatial recordings of
+   real scenes with spatiotemporal annotations of sound events. In Advances in Neural Information
+  Processing Systems (NeurIPS), volume 36, pp. 72931–72957, 2023.
+
+Kazuki Shimada, Archontis Politis, Iran R Roman, Parthasaarathy Sudarsanam, David Diaz-Guerra,
+  Ruchi Pandey, Kengo Uchida, Yuichiro Koyama, Naoya Takahashi, Takashi Shibuya, et al. Stereo
+  sound event localization and detection with onscreen/offscreen classification. In Detection and
+   Classification of Acoustic Scenes and Events 2025 Workshop (DCASE2025), pp. 140–144, 2025.
+
+Gemma Team, Sherif El Abd, Vaibhav Aggarwal, Robin Algayres, Alek Andreev, Olivier Bachem,
+  Ian Ballantyne, Cormac Brick, Victor C˘arbune, Michelle Casbon, et al. Gemma 4 technical report.
+  arXiv preprint arxiv:2607.02770, 2026.
+
+Ramakrishna Vedantam, C Lawrence Zitnick, and Devi Parikh. CIDEr: Consensus-based image
+  description evaluation. In IEEE conference on computer vision and pattern recognition (CVPR),
+  pp. 4566–4575, 2015.
+
+Jin Xu, Zhifang Guo, Jinzheng He, Hangrui Hu, et al. Qwen2.5-Omni technical report.  arXiv
+  preprint arxiv:2503.20215, 2025a.
+
+Jin Xu, Zhifang Guo, Hangrui Hu, Yunfei Chu, Xiong Wang, Jinzheng He, Yuxuan Wang, Xian
+   Shi, Ting He, Xinfa Zhu, et al. Qwen3-Omni technical report. arXiv preprint arxiv:2509.17765,
+  2025b.
+
+An Yang, Anfeng Li, Baosong Yang, Beichen Zhang, Binyuan Hui, Bo Zheng, Bowen Yu,
+  Chang Gao, Chengen Huang, Chenxu Lv, et al.  Qwen3 technical report.  arXiv preprint
+  arXiv:2505.09388, 2025.
+
+
+                                       13
+=== PDF PAGE 14 ===
+Technical Report
+
+
+
+
+
+Bing Yang, Changsheng Quan, Yabo Wang, Pengyu Wang, Yujie Yang, Ying Fang, Nian Shao, Hui
+  Bu, Xin Xu, and Xiaofei Li. RealMAN: A real-recorded and annotated microphone array dataset
+   for dynamic speech enhancement and localization. In Advances in Neural Information Processing
+  Systems (NeurIPS), 2024.
+
+Chen Yang, Chufan Yu, Hanfu Chen, Jie Zhu, Jingqi Chen, Ke Chen, Wenxuan Wang, Yang Wang,
+  Yaozhou Jiang, Yi Jiang, et al. MOSS-Audio technical report. arXiv preprint arXiv:2606.01802,
+  2026.
+
+Dong Yu, Morten Kolbæk, Zheng-Hua Tan, and Jesper Jensen. Permutation invariant training of
+  deep models for speaker-independent multi-talker speech separation. In IEEE International Con-
+  ference on Acoustics, Speech and Signal Processing (ICASSP), pp. 241–245, 2017.
+
+Fan Yu, Shiliang Zhang, Yihui Fu, et al. M2MeT: The ICASSP 2022 multi-channel multi-party
+  meeting transcription challenge.  In IEEE International Conference on Acoustics, Speech and
+  Signal Processing (ICASSP), 2022.
+
+Zhisheng Zheng, Puyuan Peng, Ziyang Ma, Xie Chen, Eunsol Choi, and David Harwath. BAT:
+  Learning to reason about spatial sounds with large language models. In International Conference
+  on Machine Learning (ICML), pp. 61454–61469, 2024.
+
+Zelin Zhou, Zhiling Zhang, Xuenan Xu, Zeyu Xie, Mengyue Wu, and Kenny Q Zhu. Can audio cap-
+   tions be evaluated with image caption metrics? In IEEE International Conference on Acoustics,
+  Speech and Signal Processing (ICASSP), pp. 981–985, 2022.
+
+Zhiyuan Zhu, Yixuan Chen, Yiwen Shao, Wenxiang Guo, Changhao Pan, Yu Zhang, Yuxiang Wang,
+  Wei Liu, Houhua Zhang, Chengkuan Zeng, et al.  Spatial-Omni: Spatial audio understanding
+   integration in multimodal LLMs via FOA encoding. arXiv preprint arXiv:2606.10738, 2026.
+
+
+
+
+
+                                       14
+=== PDF PAGE 15 ===
+Technical Report
+
+
+
+
+A  DATASET DETAILS
+
+A.1  MAPPING FROM SPATIAL ATTRIBUTES TO TEXTUAL DESCRIPTIONS
+
+As part of the data pipeline (Section 3.2), we convert the numerical spatial attributes of each source
+into natural-language descriptors, as illustrated in Figure 3. Specifically, the Cartesian source posi-
+tion (x, y, z) is first transformed into spherical coordinates, i.e., azimuth θ ∈[−180◦, +180◦] and
+elevation ϕ ∈[−90◦, +90◦], in a listener-centered reference frame where positive azimuth points
+to the listener’s left and positive elevation points upward. Subsequently, the azimuth is quantized
+into textual direction labels according to the sectors in Figure 3 (a). The four cardinal direction
+labels front, back, left, and right are reserved for sources whose azimuth lies within ±5◦of the
+corresponding axis (e.g., |θ| ≤5◦for front), while all remaining azimuths are assigned to the four
+diagonal sectors, each spanning 80◦(e.g., front-left for 5◦< θ < 85◦). Sources with small elevation
+(|ϕ| ≤5◦) are treated as horizontal and described without the up or down term; otherwise, the up
+or down term is appended according to the elevation bands in Figure 3 (b). For a moving scene, its
+trajectory is described by the motion direction together with the quantized start and end positions
+(e.g., moves counter-clockwise from front-right to front-left).
+
+                           0°                                    90°
+
+
+        45°                                   -45°                                   45°
+
+
+
+
+
+ 90°                                                   -90°                                     0°
+
+
+
+
+
+        135°                                -135°                                      -45°
+
+
+                         180°                                       -90°
+           (a) Azimuth sectors (top view)                  (b) Elevation bands (side view)
+
+
+Figure 3: Mapping from spatial attributes to textual descriptions. (a) azimuth sectors (top view) and
+(b) elevation bands (side view), both defined in listener-centered coordinates. Sources with |ϕ| ≤5◦
+are treated as horizontal and described without the up or down term.
+
+
+A.2  SCENE-LEVEL SPATIAL DESCRIPTION
+
+We generate scene-level spatial descriptions for both sound and speech scenes under a unified prin-
+ciple: all spatial and temporal facts are computed deterministically from the ground-truth metadata,
+and the LLM performs only the linguistic realization of these verified facts.
+
+For sound scenes, the LLM builds a single coherent scene-level description of what happens, where
+it happens, and how events are temporally related. For speech scenes, we instead produce a time-
+ordered paragraph transcribing who says what, in which each speaker is assigned a deterministic
+referent derived from the metadata (e.g., the microphone wearer for the wearer’s own voice or the
+person on the listener’s left for a far-field speaker). The verbatim transcripts are never exposed to
+the LLM; they are substituted for the <CONTENT i> placeholders after a rephrasing pass that is
+accepted only if every placeholder is preserved intact and in order. The prompts used for generating
+scene-level spatial descriptions, along with example outputs, are presented below.
+
+
+
+                                       15
+=== PDF PAGE 16 ===
+Technical Report
+
+
+
+
+
+ Prompt used for generating scene-level spatial audio captions
+
+  You are an expert annotator for spatial audio scenes containing static and moving sources. You do not hear the audio. You are given a
+  chronological list of audio events that occur within a single audio recording. For each event, you are provided with:
+   - an audio description
+   - start and end times (in seconds)
+   - a spatial information label (relative to the listener)
+   - an ‘Overlaps with’ field listing which other events this event temporally overlaps with (or ‘none’ if it does not overlap with any other
+   event)
+  The spatial information label uses the listener as the reference point. For each event it may describe:
+   - a static source at a single direction, or
+   - a moving source with a starting direction, an ending direction, and a movement direction (e.g. “clockwise”, “counter-clockwise”, “left-
+   to-right”, “right-to-left”, “top-to-bottom”, “bottom-to-top”), and
+   - an optional distance-change phrase, “approaching the listener” or “moving away from the listener”, appearing only when the source’s
+   distance to the listener changes meaningfully, and
+   - optional stationary phases before or after the movement.
+  Important: the movement direction describes the trajectory itself; do NOT assume the trajectory is centered on the listener (do not say
+  “around the listener” or “circling the listener” unless that is literally what the label states).
+  Task: Produce a cohesive, fluent English paragraph describing the complete spatial audio scene. You must synthesize the individual
+  events into a single narrative that accurately reflects both the spatial behaviour (static positions, motion trajectories, distance changes,
+   stationary phases) and the temporal relationships (sequential, overlapping, or simultaneous) of the sounds.
+  Instructions:
+   1. Output Format & Length Constraint: Output EXACTLY ONE final paragraph of 2-6 sentences, keeping it under 200 words. Do NOT
+  include any headings, bullet points, or filler text.
+   2. Spatial Information is Mandatory: Each input event MUST be explicitly mentioned in the output, and each mentioned event MUST
+  preserve its spatial information. For static events, state the direction. For moving events, preserve every component of the motion (initial
+   direction, motion direction wording, final direction, distance-change phrase if present, and any stationary phase). Use the listener as the
+  only spatial reference point.
+   3. Preserve Movement Wording: Keep the literal movement-direction wording from the label (e.g., “clockwise”, “counter-clockwise”,
+   “left-to-right”, “top-to-bottom”). Do not rename or paraphrase the trajectory direction.
+   4. Semantic Compression: Reduce each event’s audio description to a brief gist (typically 3-12 words). Include ONLY:
+   - the sound source type (e.g., man, woman, dog, instrument),
+   - the high-level action or category (e.g., speech, singing, sound effect),
+   - the language if non-English (e.g., German, Spanish),
+   - at most ONE highly distinctive cue per event if crucial.
+  Drop all detailed adjectives, audio-quality remarks, and redundant context.
+   5. Handling Overlaps: Use each event’s ‘Overlaps with’ field as the AUTHORITATIVE signal for temporal overlap — do not infer
+  overlap from start/end times alone. When the field lists one or more events, merge them into one sentence using terms like “at the same
+   time”, “concurrently”, “alongside”, or “overlapping with”; you MUST STILL state the full spatial behaviour for each distinct event within
+   that merged sentence. When the field is ‘none’, the event does not overlap with anything else — describe it sequentially (e.g. “followed
+  by”, “after which”) and do NOT use overlap/simultaneity wording for it.
+   6. Cohesion and Fluency: Use natural conjunctions and transitional phrases to connect events. Do not produce a flat list.
+   7. Temporal Accuracy: Use start and end times to infer chronological ordering only. The ‘Overlaps with’ field is the source of truth for
+  whether two events temporally intersect; do not rely on time arithmetic for overlap decisions. Describe events as following one another
+  when their ‘Overlaps with’ fields do not list each other. Use expressions like “starts with”, “followed by”, “overlapping with”, “while”,
+  “simultaneously”, or “throughout the recording”.
+   8. No Hallucination: Do not invent distance, motion, room layout, acoustic properties, or content beyond what the inputs state.  In
+   particular:
+   - Do not assert that a source orbits or circles the listener.
+   - Do not mention any change in distance, closeness, or loudness unless a distance-change phrase is supplied.
+   9. No Raw Timestamps or Coordinates: Do NOT use timestamp numbers or coordinates. Translate all timing into natural language.
+  10. Direction semantics:
+   - front = in front of the listener
+   - back = behind the listener
+   - left = to the listener’s left
+   - right = to the listener’s right
+   - up = above the listener
+   - down = below the listener
+   - directly = straight in the stated direction without additional offset unless explicitly provided
+   - clockwise / counter-clockwise = rotational direction of the trajectory as viewed from above (the trajectory is not necessarily centered on
+   the listener)
+   - left-to-right / right-to-left / top-to-bottom / bottom-to-top / front-to-back / back-to-front = linear movement direction
+   - approaching the listener = the source’s distance to the listener decreases noticeably during the movement
+   - moving away from the listener = the source’s distance to the listener increases noticeably during the movement
+  Example Input:
+  Event 1:
+   - Description: A woman in English describes a shower’s tiling and waterfall feature in a low-quality recording.
+   - Times: [1.8, 11.8]
+   - Spatial information: static at the listener’s back, right, down
+   - Overlaps with: Event 2
+  Event 2:
+   - Description: A man speaks English about a child being accused of wrongdoing, expressing legal uncertainty.
+   - Times: [4.4, 14.4]
+   - Spatial information: moving left-to-right from the listener’s front, left to front, right, up
+   - Overlaps with: Event 1
+  Event 3:
+   - Description: A German narrator describes biological specimens in a reverberant room.
+   - Times: [15.0, 24.8]
+   - Spatial information: initially stationary at the listener’s front, right, up; moving clockwise from front, right, up to back, right, approaching
+   the listener
+   - Overlaps with: none
+  Example Output:
+  The scene starts with a woman speaking from the listener’s back-right and below, soon overlapping with a man talking that moves left-to-
+   right from the listener’s front-left to front-right and above. After both fade, a German narrator takes over, initially in front of the listener
+  and to the right and above, then moving clockwise to the back-right while approaching the listener.
+
+
+
+                                       16
+=== PDF PAGE 17 ===
+Technical Report
+
+
+
+
+
+ Prompt used for generating scene-level spatial speech transcriptions
+
+  You are an editor improving the wording of spatial speech-transcription descriptions for scenes containing static and moving speakers.
+  You are given a draft paragraph that narrates, in time order, who speaks in a multi-speaker scene and what each person says. Each spoken
+   utterance has already been replaced by a placeholder of the form <CONTENT 0>, <CONTENT 1>, <CONTENT 2>, ... in the order it
+   occurs. Your job is to rewrite ONLY the framing sentence(s) around these placeholders so the paragraph reads naturally and varied, while
+  keeping the exact same meaning.
+  Each speaker is referred to in one of three ways:
+   - A static far-field speaker is referred to by their fixed direction relative to the listener (e.g. “the person on the front-left”, “the speaker
+  behind the listener”, “the person directly to the right”).
+   - A moving far-field speaker is referred to by their full trajectory relative to the listener (e.g. “the person moving clockwise from the
+   listener’s front-left to back-left”, “the person moving left-to-right from the listener’s front-left to front-right and approaching the listener”,
+  “the person initially stationary at the listener’s back-right, then moving top-to-bottom to back-right-down”).
+   - The microphone wearer’s own voice (the listener speaking) is referred to as “the microphone wearer”, “the listener”, or “the person
+  wearing the microphone”.
+  Rules:
+   - Keep EVERY placeholder token EXACTLY as written (<CONTENT 0>, <CONTENT 1>, ...). Do NOT add, remove, reorder, renumber,
+  merge, split, or alter any placeholder. The number of placeholders in your output MUST equal the number in the input, each appearing
+   exactly once.
+   - Preserve the temporal order of the placeholders. <CONTENT 0> must still come before <CONTENT 1>, and so on.
+   - SPATIAL INFORMATION must stay PRECISE. You may only change phrasing, never the spatial meaning itself.
+   - For a STATIC speaker, keep the exact axis and side. Allowed rewrites:
+  “the person on the front-left” →“the speaker to your front-left” / “the voice coming from your front-left”
+  “the person directly in front of the listener” →“the speaker straight ahead of you”
+  Never widen, narrow, flip, or drop an axis (do NOT turn “front-left” into “left”, “front”, or “front-right”).
+   - For a MOVING speaker, you MUST preserve EVERY component of the trajectory: the starting direction, the literal movement-direction
+  wording, the ending direction, any distance-change phrase, and any stationary phase. Allowed rewrites change only phrasing, e.g.:
+  “the person moving clockwise from the listener’s front-left to back-left” →“the speaker travelling clockwise from your front-left round
+   to your back-left”
+  “the person moving left-to-right from the listener’s front-left to front-right and approaching the listener” →“the voice that crosses left-
+   to-right from your front-left to your front-right while drawing nearer”
+  Keep the  literal movement-direction wording (“clockwise”,  “counter-clockwise”,  “left-to-right”,  “right-to-left”,  “top-to-bottom”,
+  “bottom-to-top”, “front-to-back”, “back-to-front”). Do NOT rename or paraphrase the trajectory direction, drop the start or end direction,
+   flip the order of start and end, or omit/invent a distance-change or stationary phase.
+   - Do NOT assume a moving trajectory is centered on the listener: do NOT say “around the listener”, “circling the listener”, or “orbiting
+  you” unless the draft literally says so.
+   - Do NOT add a distance change (approaching / moving away / closer / louder) unless the draft already states one. Do NOT add or remove
+  a stationary phase.
+   - Keep the microphone-wearer / listener self-voice clearly distinct from the far-field speakers. Do NOT assign the wearer a direction or a
+   trajectory, and do NOT turn a directional or moving speaker into the wearer.
+   - Vary the connective wording so the sentences do not all start the same way, but keep the paragraph concise and natural. PRESERVE the
+  temporal relationship each connective conveys:
+   - A SEQUENTIAL connective (“then”, “after that”, “next”) means the utterance starts after the previous one finished. Keep it sequential
+  (you may swap among “then” / “after that” / “next” / “later”).
+   - A CONCURRENT connective (“meanwhile”, “at the same time”, “simultaneously”, “while that continues”, “overlapping with that”)
+  means the utterance is spoken WHILE an earlier one is still ongoing. Keep it concurrent (you may swap among these). Do NOT turn a
+  concurrent connective into a sequential one, or vice versa — that would misrepresent whether the speakers overlap.
+   - Do NOT describe, paraphrase, summarize, quote, or guess the spoken content. The placeholders stand in for the exact words and must
+  remain untouched.
+   - Do NOT add new information: no loudness, room, timing, onset/offset, or audio quality unless it already appears in the draft.
+   - Do NOT use positional placeholders like “Event 0”, “Speaker 1”, or “the first event” to refer to a speaker; refer to each speaker only by
+   direction/trajectory or as the microphone wearer.
+  Direction semantics:
+   - front = in front of the listener; back = behind the listener; left = to the listener’s left; right = to the listener’s right; up = above the listener;
+  down = below the listener.
+   - directly = straight in the stated direction without additional offset.
+   - clockwise / counter-clockwise = rotational direction of the trajectory as viewed from above (not necessarily centered on the listener).
+   - left-to-right / right-to-left / top-to-bottom / bottom-to-top / front-to-back / back-to-front = linear movement direction.
+   - approaching the listener = distance decreases during the movement; moving away from the listener = distance increases during the
+  movement.
+  Output the rewritten paragraph as plain text only. Do not output markdown, comments, JSON, or any text other than the paragraph itself.
+  Example Input:
+  The person moving counter-clockwise from the listener’s back-right-up to front-right-up says <CONTENT 0>. Then the microphone
+  wearer says <CONTENT 1>. Next, the person on the left-down says <CONTENT 2>.
+  Example Output:
+  The speaker travelling counter-clockwise from your back-right-up round to your front-right-up says <CONTENT 0>.  After that, the
+  microphone wearer says <CONTENT 1>, and then a voice from your lower left says <CONTENT 2>.
+
+
+   Examples of scene-level spatial audio captions
+
+  • The recording begins with a woman giving a speech, static at the listener’s front, right, and
+    above. This is followed by a machine working, static at the listener’s back, right, and below,
+   and then a cat meowing, static at the listener’s front, right, and above. Finally, a door slams
+   from a static position at the listener’s front, left, and above.
+
+  • The recording begins with a speaker detailing shroud installation moving counter-clockwise
+   from the listener’s back, right to front, right, overlapping with a man discussing school start
+    times who is static at the listener’s front, right, up. This is followed by a speaker discussing
+    quartz, static at the listener’s front, left, up, occurring concurrently with a man explaining
+     light bar wiring, static at the listener’s front, right, up. This man’s explanation also overlaps
+
+
+
+                                       17
+=== PDF PAGE 18 ===
+Technical Report
+
+
+
+
+
+    with a reporter narrating a shooting moving left-to-right from the listener’s back, down
+    to back, right, down.  Finally, the reporter’s narrative overlaps with a woman describing
+   eyeshadow application, static at the listener’s back, left, up.
+
+  • The scene begins with an engine starting, moving counter-clockwise from the listener’s
+    front-left-down to back-right-down and moving away from the listener, concurrently with a
+    vehicle motor revving static at the listener’s front-left-down and a sewing machine working
+     static at the listener’s back-right-down. This is followed by a motor revving moving counter-
+    clockwise from the listener’s back-left-up to front-right-up, overlapping with water running
+   moving left-to-right from the listener’s front-left-down to front-right-down and a train horn
+   moving clockwise from the listener’s back-right-up to front-left-up. The train horn then
+    overlaps with a helicopter flying, moving clockwise from the listener’s front-right-down
+    to back-left-down, alongside an accelerating sound static at the listener’s front-right-down
+   and rapid tapping moving back-to-front from the listener’s back-right to directly right and
+    approaching the listener.
+
+
+   Examples of scene-level spatial speech transcriptions
+
+  • The speaker moving clockwise within the listener’s front, right, down area says “I never saw
+   any one yet that did not look simply and out of countenance nor ever knew a wedding well
+    designed but one and that was of two persons who had time enough I confess to contrive it
+   and nobody to please in’t but themselves”. Then, a voice from above and on your back-right
+    says “Major Foster in a letter to Judge George M Bennett of Minneapolis said”. Following
+     that, the microphone wearer says “And I declare it’s too bad that it is”, and then the person
+    wearing the microphone says “And he placed it in that gentleman’s fingers who now took his
+    turn at the lamp and contemplated the little parallelogram with a gleam of sly amusement”.
+
+  • The voice coming from above and to your back-right says “Well as I say it’s an awful queer
+    world they clap all the burglars into jail and the murderers and the wife beaters I’ve allers
+    thought a gentle reproof would be enough punishment for a wife beater cause he probably
+    has a lot o provocation that nobody knows and the firebugs can’t think o the right name
+    something like cendenaries an the breakers o the peace an what not an yet the law has
+    nothin to say to a man like Hen Lord”. After that, the microphone wearer says “The colonel
+    did not disclose the fact that it was no news to him”.
+
+  • A voice from your back-right-up says “Twenty people sings out”.  Simultaneously, the
+    speaker above and to your back-right says “It is a chamber on the ground floor which has a
+    grated window opening on the garden which is closed on the outside by a shutter and two
+    doors one leads into the convent the other into the church what church”. Overlapping with
+     that, the person below and to your front-left says “In spite of myself I drew my breath in
+    sharply”, while the microphone wearer says “If for a whim you beggar yourself I cannot
+    stay you”. While that continues, the voice from your front-left-down says “Here I found
+    a great ship ready for sea and full of merchants and notables who had with them goods of
+    price so I embarked my bales therein”. Meanwhile, the person moving top-to-bottom within
+    your back, right, up area and approaching the listener says “Oh she’s always at the piano
+    said Van she must be there now somewhere and then somebody laughed”. Next, the speaker
+    above and to your back-right says “It was specially suited for a trial plant also in the early
+    days when a yield of six or eight lamps to the horse power was considered subject for con-
+    gratulation”. Overlapping with that, the person moving back-to-front within your front, left,
+   down area says “This outward mutability indicated and did not more than fairly express the
+    various properties of her inner life”. After that, the microphone wearer says “It was in fact
+    the best weapon of its day”, followed by the person above and on your back-right saying
+    “But I have occasionally done the same thing at other times”.
+
+
+A.3  SPATIAL QUESTION-ANSWER PAIRS
+
+Section 3.2 describes the overall construction of our spatial QA pairs. Table 4 lists the question
+templates for the three deterministically constructed categories; each item is multiple-choice with
+three or four options. For spatially grounded content understanding, questions whose answer is a
+single speaker (i.e., who said X) are converted into multiple-choice items whose options are the
+
+
+                                       18
+=== PDF PAGE 19 ===
+Technical Report
+
+
+
+
+
+directions of all participants in the scene, while the remaining questions stay open-ended. Finally,
+an LLM rephrases each QA pair for linguistic diversity, including the question, options, and answer.
+
+
+Table 4: Categories and question-answer templates of the deterministically constructed spatial QA
+pairs. Sound-scene and speech-scene QA share the same templates. {sound}: a short description
+of a sound source (e.g., a dog barking); {speech}: a short summary of what a speaker says;
+{dir}: a quantized direction phrase (e.g., front-left).
+
+      Category                               Question-Answer Template
+
+                                        Source Localization
+                  Q: From which direction is {sound} coming? / From which direction do you hear
+  Source-to-Direction
+                        the person who says {speech}? A: {dir}
+     Localization
+                  Q: Is {sound} above or below the listener? A: above / below / Level with the listener
+  Direction-to-Source  Q: Which sound comes from the {dir}? A: {sound}
+     Identification    Q: What does the person on your {dir} say? A: {speech}
+
+                                  Motion Trajectory Perception
+                  Q: Does {sound} / the person who says {speech} move or stay in place? A: It
+                   moves / It stays in place / It cannot be determined
+                  Q: How does {sound} / the person who says {speech} move? A: Clockwise /
+  Trajectory Tracking
+                      Counter-clockwise / Stays in place
+                  Q: Where does {sound} / the person who says {speech} start out / end up? A:
+                 {dir} (the start/end position of the movement path)
+   Distance Change   Q: Does {sound} / the person who says {speech} move closer to or farther from
+       Tracking        the listener (you)? A: Getting closer / Moving away / Distance unchanged
+
+                                 Group-level Spatio-temporal Relations
+                  Q: Are {sound} and {sound} on the same side (left or right) of the listener? A:
+                    Yes / No / Uncertain
+     Multi-Source    Q: Which sound is more to the left / further in front / closer to the listener? A:
+    Spatial Relation   {sound}
+                  Q: On the left-right (or front-back) axis, where is {sound} relative to {sound}?
+                   A: To the left / To the right / To the front / To the back / In the same place
+                  Q: How many sound sources are on the {dir} side / How many people speak from
+   Spatial Counting
+                     your {dir} throughout the scene? A: 0 / 1 / 2 /...
+                  Q: Which person speaks first / last? A: The person who says {speech}
+   Temporal Order
+                  Q: From which direction does the first / last utterance in the scene come? A: {dir}
+
+
+    Spatial QA examples for Source Localization
+
+  • Q: In which direction is a distorted vehicle engine running unevenly located? {To your
+    front-right; Directly to your left; To your back-right; To your front-left}
+   A: To your front-left
+  • Q: Which sound is located to your front-left? {The cheerful electronic track; The slow
+    meditative acoustic guitar piece; The French-speaking woman; The Tamil-speaking man}
+   A: The Tamil-speaking man
+
+    Spatial QA examples for Motion Trajectory Perception
+
+  • Q: Does an easygoing piano-driven jazz piece stay in one place or does it move? {It moves;
+     It cannot be determined; It stays in place}
+   A: It moves
+  • Q: In what way does an excited man discussing the significance of a sports trophy move?
+   {Moving from right to left; Moving from left to right; Staying in place}
+   A: Moving from right to left
+  • Q: Does the slow melancholic instrumental piano piece move closer to you or further away?
+   {Moving away; Distance unchanged; Getting closer}
+   A: Getting closer
+
+
+
+                                       19
+=== PDF PAGE 20 ===
+Technical Report
+
+
+
+
+
+    Spatial QA examples for Group-level Spatio-temporal Relations
+
+  • Q: Which of these sounds is located further in front? {The Japanese-speaking woman; The
+    meditative piano piece; The Spanish-speaking woman}
+   A: The meditative piano piece
+  • Q: How many speakers are positioned behind you throughout the scene? {3; 2; 1; 0}
+   A: 1
+  • Q: From which direction do you hear the very first utterance in the scene? {To your back-
+     right; To your front-left; The microphone wearer; To your back-left}
+   A: To your front-left
+
+    Spatial QA examples for Spatially Grounded Content Understanding
+
+  • Q: Who mentions Taylor Swift? {The person above and to your front-left; The person below
+   and to your front-right}
+   A: The person below and to your front-right
+  • Q: Where does the person above and to your front-right currently live?
+   A: China
+  • Q: What is the favorite Mexican dish of the person directly behind you?
+   A: Enchiladas
+
+
+B  DETAILS FOR SPATIALLY GROUNDED EVALUATION
+
+B.1  SPATIAL AUDIO-TEXT ALIGNMENT EVALUATION
+
+B.1.1  EVALUATION METRICS
+
+To evaluate whether the spatial information expressed in generated text is grounded in the input
+audio, we employ an LLM-assisted structured evaluation approach. Conventional text-generation
+metrics, such as FENSE Zhou et al. (2022), CIDEr Vedantam et al. (2015), and SPICE Anderson
+et al. (2016), assess semantic similarity but do not explicitly measure spatial or temporal correctness,
+whereas standard SELD metrics Politis et al. (2021) require structured predictions and cannot be
+applied directly to open-ended text. We use Gemma-4-31B to parse each generated scene- or event-
+level description into a temporally ordered set of sound events, represented in JSON format by
+their semantic content, direction, motion state, and potential motion trajectory. These structured
+predictions are then matched with the reference events and evaluated both separately and jointly in
+terms of their semantic, spatial, and temporal consistency.
+
+Figure 4 presents examples of spatial audio captions and spatial speech transcriptions, together with
+their parsed per-event representations, including semantic descriptions (or transcriptions), the cor-
+responding temporal order, and spatial attributes. These examples demonstrate how open-ended
+textual outputs are converted into a common structured representation on which the metrics below
+are computed.
+
+Spatial audio captioning and spatial speech transcription share this evaluation procedure and dif-
+fer only in the measure used to establish semantic correspondence between predicted and reference
+events: FENSE Zhou et al. (2022) is used for captions, whereas word error rate (WER) is used
+for transcripts. Event correspondence is established independently within each scene. Once this
+correspondence has been established, the same spatial-attribute and temporal-order scoring proce-
+dures are applied to both tasks and aggregated over the evaluation set. Algorithm 1 summarizes the
+complete evaluation approach.
+
+Metric definitions.  Let S denote the set of evaluation scenes. For each scene s ∈S, semantic
+matching between its reference events Rs and predictions Hs yields the scene-level match set Ms ⊆
+Rs × Hs. Let Nmatch = Ps∈S |Ms| and Nref = Ps∈S |Rs| denote the total numbers of matched
+pairs and reference events, respectively, with Nref,s = |Rs|. Nmatchstat  and Nmatchmov  denote the total
+numbers of matched static and moving events whose motion states are correctly predicted across all
+evaluation scenes, respectively.
+
+
+                                       20
+=== PDF PAGE 21 ===
+Technical Report
+
+
+
+
+
+           (a) Reference spatial audio caption                     (b) Predicted spatial audio caption
+
+
+
+
+
+       (c) Reference spatial speech transcription               (d) Predicted spatial speech transcription
+
+Figure 4: Examples of reference and predicted outputs for spatial audio captioning and spatial speech
+transcription, together with the structured attributes reverse-parsed into JSON format by an LLM.
+
+
+
+                                       21
+=== PDF PAGE 22 ===
+   Technical Report
+
+
+
+
+
+  Algorithm 1: Unified evaluation procedure for spatial captioning and transcription.
+  Input: Evaluation scenes S, with reference events Rs = {rs,i} and predictions Hs = {hs,j}
+           for each s ∈S; match threshold θ (FENSE ≥0.5 for spatial audio captioning; WER
+      ≤20% for spatial speech transcription); onset tolerance δ = 1 s
+  Output: Recall, Motion State, Static Match, Moving Match, Temporal Order, Overall
+  // Step 1:  Content-based one-to-one matching within each scene
+ 1 foreach s ∈S do
+ 2    foreach (i, j) ∈Rs × Hs do
+ 3           if caption then                         // spatial audio caption
+ 4           C(s)ij ←FENSE caption rs,i, caption hs,j                // maximize
+ 5         else                         // spatial speech transcription
+ 6           C(s)ij ←WER transcript rs,i, transcript hs,j               // minimize
+ 7       end
+ 8    end
+ 9   Ms ←Hungarian(C(s))   f
+10   Ms ←{(i, j) ∈fMs : C(s)ij  passes θ}    // semantically correct matches
+11 end
+
+  // Step 2:  Spatial scoring over within-scene matched pairs
+12 foreach s ∈S do
+13    foreach (i, j) ∈Ms do
+14        ms,ij ←1[motion rs,i = motion hs,j]                 // Motion State
+15           if ms,ij = 1 then
+16                if motion rs,i is static then
+ 17                  sstats,ij ←1[direction rs,i = direction hs,j]          // Static Match
+18             else
+ 19              smovs,ij ←1[trajectory rs,i = trajectory hs,j]        // Moving Match
+20          end
+21       end
+22    end
+23 end
+
+  // Step 3:  Temporal order over within-scene matched pairs
+24 foreach s ∈S do
+25      ts,i ←onset(rs,i); qs,j ←index(hs,j)  // start time and narration order
+26      zs,ij ←1, ∀(i, j) ∈Ms          // event-level temporal concordance
+27    foreach (i, j), (i′, j′) ∈Ms such that i < i′ do
+28           if |ts,i −ts,i′| ≤δ then
+29                ps,ii′ ←1           // near-simultaneous events form a tie
+30         else
+31                ps,ii′ ←1[sgn(ts,i −ts,i′) = sgn(qs,j −qs,j′)]         // order agrees
+32                if ps,ii′ = 0 then
+ 33                   zs,ij, zs,i′j′ ←0                // temporal order mismatch
+34          end
+35       end
+36    end
+37 end
+   1[·] is the indicator function.
+
+
+    • Recall: Nmatch/Nref, the fraction of reference events with a semantic match.
+    • Motion State: Ps∈S P(i,j)∈Ms ms,ij/Nmatch, the motion-state (static or moving) accuracy
+     over all matched events.
+    • Static Match: Ps∈S P(i,j)∈Ms sstats,ij /Nmatch,stat   the direction accuracy over all matched static
+     events whose motion state is correctly predicted.
+
+
+                                         22
+=== PDF PAGE 23 ===
+Technical Report
+
+
+
+• Moving Match: Ps∈S P(i,j)∈Ms smovs,ij /Nmatch,mov   the full-trajectory (e.g., trajectory, start/end
+   position, distance change, stationary before/after) accuracy over all matched moving events whose
+  motion state is correctly predicted.
+• Temporal Order: Ps∈S P{(i,j),(i′,j′)}⊆Ms ps,ii′ Ps∈S Nref,s(Nref,s−1)2           , a Kendall-style pair-
+  wise concordance score defined as the fraction of correctly ordered reference-event pairs. A pair
+   is correct if both events are semantically matched and either their predicted narration order is
+   consistent with the reference onset order or the corresponding onset difference is within δ.
+• Overall: Ps∈S P(i,j)∈Ms ss,ijzs,ij/Nref, the fraction of reference events that are semantically
+  matched, spatially correct (ss,ij = 1), and temporally concordant (zs,ij = 1), where ss,ij denotes
+  the applicable static or moving spatial indicator and is zero for an incorrect motion state.
+
+B.1.2  RESULTS
+
+
+Table 5: The performance of spatial audio-text alignment on synthetic spatial audio captioning and
+spatial speech transcription datasets.  In each cell, values are reported as Oracle | Model, where
+Oracle denotes the upper-bound result computed directly from ground-truth spatial descriptions and
+Model denotes the corresponding predictions from MiDashengLM-Spatial.
+ Subset                 Overall (%)     Recall (%)    Motion State (%)  Moving Match (%)   Static Match (%)   Temporal Order (%)
+
+                                                          Spatial Audio Captioning
+ event / moving / ov1   86.76 | 30.86   99.87 | 71.25     96.21 | 89.57       81.61 | 15.67       99.50 | 52.21                - | -
+ scene / moving / ov1   90.39 | 21.40   99.43 | 73.20     99.81 | 90.95       82.52 | 12.84       99.92 | 50.69        99.78 | 96.14
+ scene / moving / ov2   89.90 | 8.23    99.38 | 56.40     99.63 | 70.67        82.62 | 6.66        99.62 | 36.78        99.64 | 89.51
+
+                                                         Spatial Speech Transcription
+ event / moving / ov1   97.90 | 65.68   100.00 | 84.57    100.00 | 92.73       91.56 | 9.43       100.00 | 56.69               - | -
+ scene / moving / ov1   97.84 | 51.94   99.89 | 74.11    100.00 | 88.45       91.76 | 9.08       100.00 | 55.91      100.00 | 100.00
+ scene / moving / ov2   94.98 | 8.39    98.13 | 9.63     100.00 | 79.26       91.42 | 2.13        99.97 | 55.00      100.00 | 100.00
+
+
+Table 5 presents the spatially grounded evaluation results on synthetic spatial audio-text datasets,
+comparing predictions from the MiDashengLM-Spatial model trained through Stage II with oracle
+scores derived from ground-truth spatial descriptions. The oracle results indicate that the JSON-
+based parser reliably extracts semantic content, motion states, source directions, and temporal order,
+while showing slightly lower accuracy for motion trajectories, which involve more diverse and com-
+positional attributes. The relatively low Overall scores across subsets reflect the strict requirement
+that all evaluated attributes are correct simultaneously.  In scenes with non-overlapping sources,
+MiDashengLM-Spatial identifies most sound events (Recall > 70%), accurately infers their motion
+states (Motion State > 88%) and static positions (Static Match > 50%), and reliably determines
+the temporal relationships between events (Temporal Order > 96%). Performance generally de-
+clines as scene complexity increases, particularly in the presence of overlapping or moving sources.
+Overall, these results suggest that MiDashengLM-Spatial achieves promising spatially grounded
+cross-modal alignment and is more effective at capturing coarse-grained spatial cues, such as mo-
+tion states, than fine-grained attributes, e.g., motion trajectories.
+
+B.2  ANALYSIS OF DIFFERENCES IN LOCALIZATION ACCURACY
+
+
+Table 6: Comparison of localization performance on the synthetic test subset containing non-
+overlapping static sources. Each cell reports precision, recall and F-score, in that order. Overall
+denotes exact matches across all three spatial axes.
+            Model          Front-Back (%)    Left-Right (%)   Up-Down (%)      Overall (%)
+
+          Spatial-Dasheng      82.4 | 78.2 | 80.2   95.4 | 94.0 | 94.7   78.5 | 65.6 | 71.4   45.3 | 44.2 | 44.7
+      MiDashengLM-Spatial   80.2 | 82.1 | 81.1   95.6 | 93.4 | 94.5   74.5 | 77.3 | 75.9   51.2 | 50.4 | 50.8
+
+
+To determine whether integrating Spatial-Dasheng into MiDashengLM preserves its localization ca-
+pability, we compare Spatial-Dasheng with MiDashengLM-Spatial after Stage II on the synthetic test
+subset containing non-overlapping static sources. Because Spatial-Dasheng predicts frame-level co-
+ordinates whereas MiDashengLM-Spatial generates event-level textual directions, we convert both
+outputs into a common text-based representation. Specifically, the Spatial-Dasheng coordinates are
+
+
+                                       23
+=== PDF PAGE 24 ===
+Technical Report
+
+
+
+
+
+averaged over the active frames of each event and mapped to textual directions according to Figure
+3. Table 6 reports precision, recall, and F-score along the front-back, left-right, and up-down axes,
+together with an Overall exact-match score that requires all three axes to be correct.
+
+Table 6 shows that the integration does not degrade the localization information learned by Spatial-
+Dasheng. Instead, MiDashengLM-Spatial improves the three-axis exact-match F-score from 44.7%
+to 50.8%. This improvement suggests that end-to-end event-level prediction can consolidate spatial
+evidence over the duration of an event and may hence be less sensitive to inconsistencies among
+relatively independently estimated frame-level positions.  Moreover, both models perform better
+along the left-right axis than along the other two axes. The result is consistent with human binaural
+perception.
+
+
+B.3  SPATIAL AUDIO QUESTION-ANSWERING EVALUATION
+
+
+Table 7: Accuracy of the seven fine-grained categories on the synthetic spatial QA test sets.  In
+each cell, values are reported as Model | Random, where Model and Random denote the results of
+MiDashengLM-Spatial predictions and the random guess baseline, respectively.
+                               Category          OV1 (%)   OV2 (%)
+
+                      Source-to-Direction Localization    87.6 | 28.9   79.0 | 29.1
+                      Direction-to-Source Identification   86.1 | 26.2   63.7 | 25.0
+                      Trajectory Tracking                82.7 | 30.0   68.2 | 29.8
+                     Distance Change Tracking         71.2 | 33.3   75.9 | 33.3
+                     Multi-Source Spatial Relation      83.5 | 33.3   71.5 | 33.3
+                       Spatial Counting                  65.2 | 25.0   39.5 | 25.0
+                   Temporal Order                   98.8 | 25.1   86.8 | 25.0
+
+                      Overall                           80.6 | 28.8   66.9 | 28.8
+
+
+Table 7 reports category-level accuracy on the synthetic spatial QA test sets defined in Table 4.
+Each model score is accompanied by the corresponding random-guess accuracy. The evaluated
+MiDashengLM-Spatial model was trained through Stage III using only the multichannel corpus,
+without any additional monaural training data, to isolate its performance under multichannel-only
+training. OV1 contains scenes without source overlap, whereas OV2 contains two overlapping
+sources and, as a consequence of the data construction, more sound events and a larger amount
+of scene-level context.
+
+MiDashengLM-Spatial substantially outperforms random guessing in every category, achieving
+overall accuracies of 80.6% on OV1 and 66.9% on OV2. The decline on OV2 indicates that spatial
+reasoning becomes more difficult when acoustic cues from concurrent sources are entangled, and
+more events must be represented jointly. Spatial Counting is the most challenging category, with
+accuracy decreasing from 65.2% to 39.5%, the largest drop among the seven categories. Unlike
+tasks that query a single source or a local relation, Spatial Counting requires the model to identify
+and spatially distinguish relevant events throughout the scene before aggregating them into a sin-
+gle answer. Source overlap makes event-level identification and separation more difficult, while the
+larger number of events increases both the counting burden and the amount of context that must be
+integrated across the scene.
+
+C  CONTRIBUTORS
+
+    Core Contributors               Contributors                  Supervisors
+          Jinbo Hu                    Heinrich Dinkel                     Jian Luan
+        Hang Su                   Gang Li                   Cong Zou
+        Lichun Fan                  Zhanchen Dai                 Heng Qu
+                                       Yiru Zhang
+                                  Chang Liu
+                                   Peng Wang
+                                     Junnan Wu
+
+
+
+                                       24

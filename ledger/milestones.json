@@ -1,0 +1,3458 @@
+{
+  "version": "typed-milestones-v1",
+  "nodes": [
+    {
+      "id": "start",
+      "kind": "entry",
+      "rect": [
+        16,
+        247,
+        157,
+        162
+      ],
+      "badge": "起点 · 权重从哪来",
+      "title": "初始化",
+      "lines": [
+        "从零：随机初始化*",
+        "或：载入已训权重",
+        "选择音频和监督信号",
+        "不是所有路线都重训"
+      ],
+      "note": "* 随机初始化是展示“从零造一个同类 encoder”的逻辑起点，不是对所有发布权重日志的断言。Whisper large-v3 公告明确了 v2 生成伪标签和训练轮数，没有说明 v3 的全部初始权重来自何处。若复用已发布塔，应从中间的检查点开始计新增成本。",
+      "stage_links": [
+        "wh-1",
+        "af3-1",
+        "fire-1"
+      ],
+      "refs": [
+        {
+          "key": "whisper",
+          "url": "https://arxiv.org/pdf/2212.04356#page=3",
+          "label": "S22·p3",
+          "title": "Whisper：Robust Speech Recognition via Large-Scale Weak Supervision"
+        },
+        {
+          "key": "wh3release",
+          "url": "https://github.com/openai/whisper/discussions/1762",
+          "label": "S92",
+          "title": "Whisper large-v3 发布公告（OpenAI / jongwook）"
+        },
+        {
+          "key": "wh3_card",
+          "url": "https://huggingface.co/openai/whisper-large-v3/raw/main/README.md",
+          "label": "S23",
+          "title": "OpenAI Whisper large-v3 模型卡"
+        },
+        {
+          "key": "fire2",
+          "url": "https://arxiv.org/pdf/2603.10420#page=4",
+          "label": "S01·p4",
+          "title": "FireRedASR2S 技术报告（FireRedASR2 模块）"
+        }
+      ]
+    },
+    {
+      "id": "wh-aed",
+      "kind": "front",
+      "rect": [
+        212,
+        132,
+        250,
+        117
+      ],
+      "badge": "前半段 W · 监督 AED",
+      "title": "Whisper 转写 / 翻译",
+      "lines": [
+        "声学 Transformer＋文本解码器",
+        "v3：100 万 h 弱标＋400 万 h 伪标",
+        "2 轮；卡数 / 耗时未披露"
+      ],
+      "note": "从零复现时随机初始化 encoder 和注意力 decoder，送入 log-Mel 声学帧；用语言/任务提示、参考转写或译文，按目标 token 交叉熵训练两端。初代/v2 的 68 万 h 不是 v3 的配方，v2 为 v3 生成伪标签也不等于继承 v2 权重。v3 用 128 维 Mel。学好后取 encoder 的逐帧隐状态，而不把原转写 decoder 带给 AF3。",
+      "stage_links": [
+        "af3-1",
+        "wh-1"
+      ],
+      "refs": [
+        {
+          "key": "whisper",
+          "url": "https://arxiv.org/pdf/2212.04356#page=3",
+          "label": "S22·p3",
+          "title": "Whisper：Robust Speech Recognition via Large-Scale Weak Supervision"
+        },
+        {
+          "key": "whisper",
+          "url": "https://arxiv.org/pdf/2212.04356#page=4",
+          "label": "S22·p4",
+          "title": "Whisper：Robust Speech Recognition via Large-Scale Weak Supervision"
+        },
+        {
+          "key": "wh3_card",
+          "url": "https://huggingface.co/openai/whisper-large-v3/raw/main/README.md",
+          "label": "S23",
+          "title": "OpenAI Whisper large-v3 模型卡"
+        },
+        {
+          "key": "wh3release",
+          "url": "https://github.com/openai/whisper/discussions/1762",
+          "label": "S92",
+          "title": "Whisper large-v3 发布公告（OpenAI / jongwook）"
+        }
+      ]
+    },
+    {
+      "id": "fire-aed",
+      "kind": "front",
+      "rect": [
+        212,
+        272,
+        250,
+        117
+      ],
+      "badge": "前半段 F · 监督 AED",
+      "title": "FireRedASR2-AED",
+      "lines": [
+        "Conformer＋注意力文本解码器",
+        "约 20 万 h：中英、方言、混说等",
+        "按转写训练；卡数 / 耗时未报"
+      ],
+      "note": "80 维 FBank 经卷积降采样和 Conformer 编码，Transformer decoder 用交叉熵预测转写 token。报告描述沿用初代架构与训练策略，二代 AED 的初始化细节未单列。训成识别器后可单独取其 encoder。20 万 h 是上游 ASR 库，并非自研新能力阶段的标注量。",
+      "stage_links": [
+        "fire-1"
+      ],
+      "refs": [
+        {
+          "key": "fire2",
+          "url": "https://arxiv.org/pdf/2603.10420#page=4",
+          "label": "S01·p4",
+          "title": "FireRedASR2S 技术报告（FireRedASR2 模块）"
+        },
+        {
+          "key": "fire1",
+          "url": "https://arxiv.org/pdf/2501.14350#page=4",
+          "label": "S02·p4",
+          "title": "FireRedASR 初代技术报告（继承的配方）"
+        }
+      ]
+    },
+    {
+      "id": "other-asr",
+      "kind": "front",
+      "rect": [
+        212,
+        413,
+        250,
+        124
+      ],
+      "badge": "前半段 · 其他监督方法",
+      "title": "CTC、CTC＋AED 或多任务 AED",
+      "lines": [
+        "Granite：字符 CTC；约 6.05 万 h¹",
+        "Schmitt：CTC＋AED，960 / 2.5 万 h",
+        "AuT、OWSM：有监督识别与多任务"
+      ],
+      "note": "三种可替代的前半段，不是三个串行步骤。纯 CTC 可学单调声文对齐；联合 CTC+AED 两个损失都更新同一塔；AuT 同时见过 ASR 和声音理解。¹Granite 为首发论文非星号语料的名义小计，非去重小时。OWSM medium 是 18 万 h、64×A100，作者估计 24,600 卡时；不能填给 Whisper。",
+      "stage_links": [
+        "gran-1",
+        "freeze-1",
+        "rw-1",
+        "q3-1",
+        "q3-3",
+        "wh-2"
+      ],
+      "refs": [
+        {
+          "key": "granite",
+          "url": "https://arxiv.org/pdf/2505.08699#page=2",
+          "label": "S51·p2",
+          "title": "Granite-speech 首发技术报告"
+        },
+        {
+          "key": "rwthpdf",
+          "url": "https://arxiv.org/pdf/2603.15045#page=3",
+          "label": "S09·p3",
+          "title": "Schmitt 等：原排版 PDF"
+        },
+        {
+          "key": "freeze",
+          "url": "https://arxiv.org/pdf/2411.00774#page=4",
+          "label": "S53·p4",
+          "title": "Freeze-Omni：冻结文本 LLM 的双工系统"
+        },
+        {
+          "key": "qwen",
+          "url": "https://arxiv.org/html/2509.17765",
+          "label": "S18",
+          "title": "Qwen3-Omni 技术报告"
+        },
+        {
+          "key": "q3asr",
+          "url": "https://arxiv.org/pdf/2601.21337#page=3",
+          "label": "S19·p3",
+          "title": "Qwen3-ASR 技术报告"
+        },
+        {
+          "key": "owsm",
+          "url": "https://arxiv.org/pdf/2401.16658#page=2",
+          "label": "S24·p2",
+          "title": "OWSM v3.1：开放 E-Branchformer 训练对照"
+        }
+      ]
+    },
+    {
+      "id": "ssl",
+      "kind": "front",
+      "rect": [
+        212,
+        577,
+        250,
+        120
+      ],
+      "badge": "前半段 · 无须逐字稿",
+      "title": "自监督预训练（SSL）",
+      "lines": [
+        "HuBERT / WavLM / LUISE / MERT",
+        "遮帧预测聚类码、去噪或做对比",
+        "例：Seed CN 770 万 h 无转写语音"
+      ],
+      "note": "SSL 的直接产物是连续表征，不许把“会表示语音”当成“已经有 ASR 监督”。wav2vec 2.0 BASE 用 960 h、64×V100 约 1.6 天；HuBERT XL 用 6 万 h；WavLM Base 与 Large 的数据不同；MERT-330M 用 16 万 h 音乐、64×A100。新 Qwen-Audio-3.0-ASR 的 BEST-RQ 可从兼容的文本层权重出发。",
+      "stage_links": [
+        "seed-1",
+        "roots-1",
+        "roots-4",
+        "roots-5",
+        "music-1",
+        "q30-1"
+      ],
+      "refs": [
+        {
+          "key": "seed",
+          "url": "https://arxiv.org/pdf/2407.04675#page=4",
+          "label": "S07·p4",
+          "title": "Seed-ASR：LUISE、上下文与序列风险训练"
+        },
+        {
+          "key": "wav2vec",
+          "url": "https://arxiv.org/pdf/2006.11477#page=4",
+          "label": "S25·p4",
+          "title": "wav2vec 2.0：对比式自监督语音预训练"
+        },
+        {
+          "key": "hubert",
+          "url": "https://arxiv.org/pdf/2106.07447#page=4",
+          "label": "S26·p4",
+          "title": "HuBERT：Self-Supervised Speech Representation Learning by Masked Prediction of Hidden Units"
+        },
+        {
+          "key": "wavlm",
+          "url": "https://arxiv.org/pdf/2110.13900#page=11",
+          "label": "S27·p11",
+          "title": "WavLM：Full Stack Speech Processing"
+        },
+        {
+          "key": "mert",
+          "url": "https://arxiv.org/pdf/2306.00107#page=6",
+          "label": "S54·p6",
+          "title": "MERT：面向音乐理解的自监督训练"
+        },
+        {
+          "key": "newq",
+          "url": "https://arxiv.org/pdf/2609.07549#page=4",
+          "label": "S21·p4",
+          "title": "Qwen-Audio-3.0-ASR 技术报告"
+        }
+      ]
+    },
+    {
+      "id": "contrast",
+      "kind": "front",
+      "rect": [
+        212,
+        734,
+        250,
+        115
+      ],
+      "badge": "前半段 · 音频与描述配对",
+      "title": "音文对比预训练",
+      "lines": [
+        "AF-CLAP：>800 万个 10 s 音文对",
+        "8×A100，12 轮；墙钟未报",
+        "普通 CLAP 也可仅作蒸馏教师"
+      ],
+      "note": "将匹配音文对拉近、错配对拉远，取音频塔的稠密特征。AF2 的 AF-CLAP 与 CARD 的 CLAP 教师只共享范式，不标成相同权重。",
+      "stage_links": [
+        "af2-1",
+        "card-1"
+      ],
+      "refs": [
+        {
+          "key": "af2final",
+          "url": "https://raw.githubusercontent.com/mlresearch/v267/main/assets/ghosh25b/ghosh25b.pdf#page=15",
+          "label": "S35·p15",
+          "title": "Audio Flamingo 2（ICML 2025 / PMLR 正式版）"
+        },
+        {
+          "key": "clap",
+          "url": "https://arxiv.org/pdf/2211.06687",
+          "label": "S90",
+          "title": "LAION-CLAP：音频—文本对比学习"
+        },
+        {
+          "key": "cardv",
+          "url": "https://arxiv.org/html/2607.04619v2",
+          "label": "S67",
+          "title": "CARD：跨组件蒸馏的无塔声音描述"
+        }
+      ]
+    },
+    {
+      "id": "existing",
+      "kind": "front",
+      "rect": [
+        212,
+        880,
+        250,
+        117
+      ],
+      "badge": "前半段 · 已有 / 多任务塔",
+      "title": "复用或训练专用声学塔",
+      "lines": [
+        "Step-Audio 2：转写＋属性＋事件",
+        "Gemma E2B/E4B：USM 系有塔",
+        "未单列的造塔语料不跨模型填入"
+      ],
+      "note": "若有公开的多任务监督，但不能识别一个先于 LLM 的纯 ASR 造塔阶段，按已具备的专用连续表征归类。Gemma 小型号采用 305M USM 系结构，不等于拿过论文中的 USM-2B 同一检查点。",
+      "stage_links": [
+        "step-1",
+        "usm-2"
+      ],
+      "refs": [
+        {
+          "key": "step2",
+          "url": "https://arxiv.org/pdf/2507.16632#page=6",
+          "label": "S61·p6",
+          "title": "Step-Audio 2 技术报告"
+        },
+        {
+          "key": "gemtrv",
+          "url": "https://arxiv.org/html/2607.02770v2",
+          "label": "S71",
+          "title": "Gemma 4 技术报告 v2"
+        }
+      ]
+    },
+    {
+      "id": "codec",
+      "kind": "front",
+      "rect": [
+        212,
+        1022,
+        250,
+        117
+      ],
+      "badge": "前半段 · 重建与语义蒸馏",
+      "title": "训练流式神经 codec",
+      "lines": [
+        "Mimi：音频自身＋WavLM 教师",
+        "4M 步，128×12 s 窗 / 批",
+        "唯一录音小时与阶段卡时未核实"
+      ],
+      "note": "Mimi 在声学和语义目标下学习码本，输出 12.5 个时间步/s 的多码本，而非每秒总共 12.5 个 ID。模型上线仍有独立的 Mimi encoder。",
+      "stage_links": [
+        "moshi-1"
+      ],
+      "refs": [
+        {
+          "key": "moshi",
+          "url": "https://arxiv.org/pdf/2410.00037#page=11",
+          "label": "S63·p11",
+          "title": "Moshi：实时语音—文本基础模型"
+        },
+        {
+          "key": "moshi",
+          "url": "https://arxiv.org/pdf/2410.00037#page=12",
+          "label": "S63·p12",
+          "title": "Moshi：实时语音—文本基础模型"
+        },
+        {
+          "key": "mimi",
+          "url": "https://huggingface.co/kyutai/mimi/raw/main/README.md",
+          "label": "S64",
+          "title": "Kyutai Mimi 官方模型卡"
+        }
+      ]
+    },
+    {
+      "id": "shallow-fit",
+      "kind": "front",
+      "rect": [
+        212,
+        1171,
+        250,
+        112
+      ],
+      "badge": "另一种起点 · 不造独立深塔",
+      "title": "切帧、固定 dMel 或浅卷积",
+      "lines": [
+        "波形块 / Mel → 轻量投影",
+        "与共享主干一同学听觉",
+        "不是先训 ASR encoder 再删除"
+      ],
+      "note": "按部署路径分类；这一项是输入接口设计，而非一笔额外的独立深塔预训练。CARD 训练时另外借助教师。DOTA/NTT 的从零识别与 Mel-LLM 继承语言主干不是同一初始化。",
+      "stage_links": [
+        "direct-1",
+        "direct-2",
+        "direct-3",
+        "native-1",
+        "native-2",
+        "mel-1"
+      ],
+      "refs": [
+        {
+          "key": "ntt",
+          "url": "https://arxiv.org/html/2602.12546v1",
+          "label": "S70",
+          "title": "NTT：带模态专家的 decoder-only Conformer"
+        },
+        {
+          "key": "dota_v",
+          "url": "https://arxiv.org/html/2402.00235v1",
+          "label": "S68",
+          "title": "IBM DOTA：Decoder-only Transformer ASR"
+        },
+        {
+          "key": "dmelv",
+          "url": "https://arxiv.org/html/2407.15835v3",
+          "label": "S69",
+          "title": "Apple dMel / RichASR：离散化 log-Mel"
+        },
+        {
+          "key": "gemtrv",
+          "url": "https://arxiv.org/html/2607.02770v2",
+          "label": "S71",
+          "title": "Gemma 4 技术报告 v2"
+        },
+        {
+          "key": "melv",
+          "url": "https://arxiv.org/html/2606.10231v4",
+          "label": "S65",
+          "title": "Mel-LLM v4：去塔与随机塔/预训练塔的消融"
+        }
+      ]
+    },
+    {
+      "id": "asr",
+      "kind": "state",
+      "rect": [
+        517,
+        184,
+        241,
+        191
+      ],
+      "badge": "共同中间点 A · 不是新训练",
+      "title": "已获得 ASR encoder",
+      "lines": [
+        "已通过转写目标训练的声音前端",
+        "W：Whisper large-v3 encoder",
+        "F：FireRedASR2-AED encoder",
+        "也可选 CTC、联合塔或 SSL→ASR 塔",
+        "同一能力类型，不合并权重"
+      ],
+      "note": "从能配合原头转写的 ASR 模型取出 encoder。W 与 F 在这里达到同类能力，绝不是拼接、平均或继续训练同一个检查点。下游按路线选择一个特定版本；该中间点本身不引入训练量或卡时。Whisper 自身、OWSM 等可以到此为止（执行转写仍需原来的解码头）。",
+      "stage_links": [
+        "af3-1",
+        "fire-1",
+        "rw-1",
+        "gran-1",
+        "slam-1"
+      ],
+      "refs": [
+        {
+          "key": "wh3_card",
+          "url": "https://huggingface.co/openai/whisper-large-v3/raw/main/README.md",
+          "label": "S23",
+          "title": "OpenAI Whisper large-v3 模型卡"
+        },
+        {
+          "key": "fire2",
+          "url": "https://arxiv.org/pdf/2603.10420#page=4",
+          "label": "S01·p4",
+          "title": "FireRedASR2S 技术报告（FireRedASR2 模块）"
+        },
+        {
+          "key": "fire2",
+          "url": "https://arxiv.org/pdf/2603.10420#page=5",
+          "label": "S01·p5",
+          "title": "FireRedASR2S 技术报告（FireRedASR2 模块）"
+        },
+        {
+          "key": "rwthpdf",
+          "url": "https://arxiv.org/pdf/2603.15045#page=3",
+          "label": "S09·p3",
+          "title": "Schmitt 等：原排版 PDF"
+        },
+        {
+          "key": "slam",
+          "url": "https://arxiv.org/pdf/2402.08846#page=6",
+          "label": "S30·p6",
+          "title": "SLAM-ASR：An Embarrassingly Simple Approach for LLM with Strong ASR Capacity"
+        }
+      ]
+    },
+    {
+      "id": "asr-ft",
+      "kind": "middle",
+      "rect": [
+        517,
+        431,
+        241,
+        105
+      ],
+      "badge": "从 SSL 转入 ASR 分支",
+      "title": "另外加转写监督",
+      "lines": [
+        "HuBERT XL：LS-960 微调",
+        "BEST-RQ 后可再接 AED",
+        "这时才汇入 ASR encoder"
+      ],
+      "note": "也可加 CTC、LAS 等识别头。图中实线代表确实完成过转写适配的那个分支；日语 HuBERT 的直降采样分支不强制预调 CTC，Seed-ASR 的 CTC 探针仅用于选层。",
+      "stage_links": [
+        "slam-1",
+        "roots-3",
+        "usm-2",
+        "jphubert-1",
+        "q30-1"
+      ],
+      "refs": [
+        {
+          "key": "slam",
+          "url": "https://arxiv.org/pdf/2402.08846#page=6",
+          "label": "S30·p6",
+          "title": "SLAM-ASR：An Embarrassingly Simple Approach for LLM with Strong ASR Capacity"
+        },
+        {
+          "key": "newq",
+          "url": "https://arxiv.org/pdf/2609.07549#page=5",
+          "label": "S21·p5",
+          "title": "Qwen-Audio-3.0-ASR 技术报告"
+        },
+        {
+          "key": "integrate",
+          "url": "https://arxiv.org/pdf/2312.03668#page=5",
+          "label": "S12·p5",
+          "title": "日语实验：An Integration of Pre-Trained Speech and Language Models for End-to-End Speech Recognition"
+        },
+        {
+          "key": "usm",
+          "url": "https://arxiv.org/pdf/2303.01037#page=10",
+          "label": "S29·p10",
+          "title": "Google USM：Universal Speech Model"
+        }
+      ]
+    },
+    {
+      "id": "continuous",
+      "kind": "state",
+      "rect": [
+        517,
+        650,
+        241,
+        141
+      ],
+      "badge": "共同中间点 B · 可直接使用",
+      "title": "连续声学 / 音乐表征",
+      "lines": [
+        "SSL 特征、音文对比特征或专用塔",
+        "例：LUISE、WavLM、MERT、AF-CLAP",
+        "既可再学 ASR，也可直接接语言模型"
+      ],
+      "note": "不要求在此时已有独立转写头。Seed-ASR CN 持 LUISE 继续训塔和桥，冻结 LLM；AF2 使用 AF-CLAP；MU-LLaMA 用的是 MERT。BEATs 是 SALMONN 的声音塔，不是其语音转写塔。",
+      "stage_links": [
+        "seed-1",
+        "roots-5",
+        "af2-1",
+        "music-1",
+        "salmonn-1"
+      ],
+      "refs": [
+        {
+          "key": "seed",
+          "url": "https://arxiv.org/pdf/2407.04675#page=5",
+          "label": "S07·p5",
+          "title": "Seed-ASR：LUISE、上下文与序列风险训练"
+        },
+        {
+          "key": "af2",
+          "url": "https://arxiv.org/pdf/2503.03983#page=15",
+          "label": "S34·p15",
+          "title": "Audio Flamingo 2（arXiv，附训练成本）"
+        },
+        {
+          "key": "mert",
+          "url": "https://arxiv.org/pdf/2306.00107#page=6",
+          "label": "S54·p6",
+          "title": "MERT：面向音乐理解的自监督训练"
+        },
+        {
+          "key": "salmonn",
+          "url": "https://arxiv.org/pdf/2310.13289#page=5",
+          "label": "S33·p5",
+          "title": "SALMONN：听语音、声音与音乐（ICLR 配置）"
+        }
+      ]
+    },
+    {
+      "id": "units",
+      "kind": "state",
+      "rect": [
+        517,
+        1007,
+        241,
+        123
+      ],
+      "badge": "共同中间点 C · 接口相同",
+      "title": "离散的音频单位",
+      "lines": [
+        "mHuBERT 聚类 → 语义 unit",
+        "Mimi 量化 → 可重建的多码本",
+        "同为离散接口，码本并不通用"
+      ],
+      "note": "SpeechGPT 使用聚类语义单位；Moshi 使用保留音色、节奏和语义的 codec 单位。两者的编码器、目标及字典不相同。",
+      "stage_links": [
+        "speechgpt-1",
+        "moshi-1"
+      ],
+      "refs": [
+        {
+          "key": "speechgpt",
+          "url": "https://arxiv.org/pdf/2305.11000#page=4",
+          "label": "S62·p4",
+          "title": "SpeechGPT：离散语音指令课程"
+        },
+        {
+          "key": "moshi",
+          "url": "https://arxiv.org/pdf/2410.00037#page=11",
+          "label": "S63·p11",
+          "title": "Moshi：实时语音—文本基础模型"
+        }
+      ]
+    },
+    {
+      "id": "shallow-state",
+      "kind": "state",
+      "rect": [
+        517,
+        1169,
+        241,
+        125
+      ],
+      "badge": "共同中间点 D · 绕过 A",
+      "title": "没有独立深层输入塔",
+      "lines": [
+        "只有浅前端＋共享主干",
+        "可从零，也可继承语言侧权重",
+        "不用给不存在的 ASR 塔计算成本"
+      ],
+      "note": "该共同点是部署条件而非共享权重。推理不串联深 encoder；这并不排除训练用教师、语言主干的多模态历史或主干内部专用专家。",
+      "stage_links": [
+        "native-1",
+        "native-2",
+        "direct-1",
+        "mel-1",
+        "card-1"
+      ],
+      "refs": [
+        {
+          "key": "gemtrv",
+          "url": "https://arxiv.org/html/2607.02770v2",
+          "label": "S71",
+          "title": "Gemma 4 技术报告 v2"
+        },
+        {
+          "key": "inkr",
+          "url": "https://thinkingmachines.ai/news/inkling-small/",
+          "label": "S75",
+          "title": "Inkling-Small 初代正式发布"
+        },
+        {
+          "key": "melv",
+          "url": "https://arxiv.org/html/2606.10231v4",
+          "label": "S65",
+          "title": "Mel-LLM v4：去塔与随机塔/预训练塔的消融"
+        },
+        {
+          "key": "cardv",
+          "url": "https://arxiv.org/html/2607.04619v2",
+          "label": "S67",
+          "title": "CARD：跨组件蒸馏的无塔声音描述"
+        }
+      ]
+    },
+    {
+      "id": "describe",
+      "kind": "w",
+      "rect": [
+        828,
+        116,
+        259,
+        136
+      ],
+      "badge": "W · 选 Whisper large-v3",
+      "title": "描述式 AED → AF-Whisper",
+      "lines": [
+        "附临时文本 decoder，学语音/声响/音乐",
+        "13,246,961 对音频—描述，5 轮",
+        "512×A100 80GB；墙钟未披露"
+      ],
+      "note": "这是用户所说长路线的后半段，得到扩展听觉表征的 encoder，而非一台已经接入通用 LLM 的 AF3。训练后丢弃临时描述 decoder。NeurIPS 正式版附 A.1 报 512 卡；arXiv 同段曾写 128；后续 AF3 的 128 卡是另外的作业。",
+      "stage_links": [
+        "af3-2"
+      ],
+      "refs": [
+        {
+          "key": "af3final",
+          "url": "https://proceedings.neurips.cc/paper_files/paper/2025/file/3babb6b453cb59d87cb58a1219ef914b-Paper-Conference.pdf#page=3",
+          "label": "S38·p3",
+          "title": "Audio Flamingo 3（NeurIPS 2025 正式记录）"
+        },
+        {
+          "key": "af3final",
+          "url": "https://proceedings.neurips.cc/paper_files/paper/2025/file/3babb6b453cb59d87cb58a1219ef914b-Paper-Conference.pdf#page=26",
+          "label": "S38·p26",
+          "title": "Audio Flamingo 3（NeurIPS 2025 正式记录）"
+        },
+        {
+          "key": "af3",
+          "url": "https://arxiv.org/pdf/2507.08128#page=19",
+          "label": "S36·p19",
+          "title": "Audio Flamingo 3（arXiv PDF，带逐数据集附表）"
+        }
+      ]
+    },
+    {
+      "id": "ours-connect",
+      "kind": "private",
+      "rect": [
+        828,
+        270,
+        259,
+        140
+      ],
+      "badge": "F · 选 FireRedASR2-AED",
+      "title": "自研：直接接 LLM 联训",
+      "lines": [
+        "从 F 的 encoder 开始；加非 ASR 监督",
+        "不要求先造 AF-Whisper 式描述 AED",
+        "新数据、解冻策略、卡数及耗时待填"
+      ],
+      "note": "用户给定方向：以 FireRedASR2 encoder 起步，在语言模型联训中引入转写以外的能力。没有给出内部训练日志、实际任务清单、语言模型型号或冻结/解冻范围。声音描述、声音事件问答、语气/情绪等仅作为可选任务示例，不能写成已实现成果。本分支不继承官方 LLM 版的转写配方。",
+      "stage_links": [],
+      "refs": []
+    },
+    {
+      "id": "stamp",
+      "kind": "side",
+      "rect": [
+        828,
+        428,
+        259,
+        91
+      ],
+      "badge": "F · 仅官方 AED 时间戳支路",
+      "title": "冻结塔，后补线性 CTC 头",
+      "lines": [
+        "仅做强制对齐；此处停止，不接 LLM",
+        "该头的数据量与独立卡时未披露"
+      ],
+      "note": "先训完 AED，再固定 encoder 和 decoder，只更新 CTC 投影头；推理用其后验对齐 AED 转写以输出时间戳。这不是 CTC＋AED 双损失共同造塔，也不是自研或官方 LLM 的必经步骤。",
+      "stage_links": [
+        "fire-2"
+      ],
+      "refs": [
+        {
+          "key": "fire2",
+          "url": "https://arxiv.org/pdf/2603.10420#page=4",
+          "label": "S01·p4",
+          "title": "FireRedASR2S 技术报告（FireRedASR2 模块）"
+        },
+        {
+          "key": "faed_card",
+          "url": "https://huggingface.co/FireRedTeam/FireRedASR2-AED/raw/main/README.md",
+          "label": "S03",
+          "title": "FireRedASR2-AED 官方权重卡"
+        }
+      ]
+    },
+    {
+      "id": "direct",
+      "kind": "link",
+      "rect": [
+        828,
+        544,
+        259,
+        143
+      ],
+      "badge": "按路线选连续塔 · 无二次描述 AED",
+      "title": "直接桥接 / 适配",
+      "lines": [
+        "ASR 塔：Qwen2-Audio、Granite、SLAM",
+        "SSL/专用塔：Seed-ASR、AF2、MERT",
+        "同为接塔，不默认解冻 LLM"
+      ],
+      "note": "FireRedASR2-LLM 官方转写路线也是从 AED encoder 直接接 Qwen2。Qwen2-Audio 取 Whisper-v3，约 52 万 h 音频预训练；Seed-ASR CN 用 LUISE＋约 56.2 万 h 转写、固定 LLM；日语 HuBERT＋GPT 可调两端。请选模型看各自的梯度及数据，本节点自身不是独立公共作业。",
+      "stage_links": [
+        "fire-3",
+        "q12-2",
+        "gran-2",
+        "slam-1",
+        "seed-2",
+        "jphubert-2",
+        "af2-2",
+        "music-2"
+      ],
+      "refs": [
+        {
+          "key": "fire2",
+          "url": "https://arxiv.org/pdf/2603.10420#page=5",
+          "label": "S01·p5",
+          "title": "FireRedASR2S 技术报告（FireRedASR2 模块）"
+        },
+        {
+          "key": "qwen2",
+          "url": "https://arxiv.org/pdf/2407.10759#page=4",
+          "label": "S17·p4",
+          "title": "Qwen2-Audio 技术报告"
+        },
+        {
+          "key": "granite",
+          "url": "https://arxiv.org/pdf/2505.08699#page=3",
+          "label": "S51·p3",
+          "title": "Granite-speech 首发技术报告"
+        },
+        {
+          "key": "slam",
+          "url": "https://arxiv.org/pdf/2402.08846#page=4",
+          "label": "S30·p4",
+          "title": "SLAM-ASR：An Embarrassingly Simple Approach for LLM with Strong ASR Capacity"
+        },
+        {
+          "key": "seed",
+          "url": "https://arxiv.org/pdf/2407.04675#page=5",
+          "label": "S07·p5",
+          "title": "Seed-ASR：LUISE、上下文与序列风险训练"
+        },
+        {
+          "key": "integrate",
+          "url": "https://arxiv.org/pdf/2312.03668#page=5",
+          "label": "S12·p5",
+          "title": "日语实验：An Integration of Pre-Trained Speech and Language Models for End-to-End Speech Recognition"
+        }
+      ]
+    },
+    {
+      "id": "dual",
+      "kind": "link",
+      "rect": [
+        828,
+        716,
+        259,
+        125
+      ],
+      "badge": "AND · 两个输入都要，非串行",
+      "title": "双塔同时接入",
+      "lines": [
+        "SALMONN：Whisper-v2 ＋ BEATs",
+        "WavLLM：Whisper-v2 ＋ WavLM Base",
+        "前者 S2 ≈4,400 h / 230 万例"
+      ],
+      "note": "只有这里的两条入线表示必须同时提供两种表征。其他“汇到能力类型”的节点不是多塔融合。SpeechVerse 的 WavLM 与 BEST-RQ 是二选一的两个版本，不走这个 AND 节点。",
+      "stage_links": [
+        "salmonn-2",
+        "salmonn-3",
+        "wavllm-1"
+      ],
+      "refs": [
+        {
+          "key": "salmonn",
+          "url": "https://arxiv.org/pdf/2310.13289#page=5",
+          "label": "S33·p5",
+          "title": "SALMONN：听语音、声音与音乐（ICLR 配置）"
+        },
+        {
+          "key": "salmonn",
+          "url": "https://arxiv.org/pdf/2310.13289#page=6",
+          "label": "S33·p6",
+          "title": "SALMONN：听语音、声音与音乐（ICLR 配置）"
+        },
+        {
+          "key": "wavllm",
+          "url": "https://arxiv.org/pdf/2404.00656#page=20",
+          "label": "S31·p20",
+          "title": "WavLLM：双语音编码器与提示感知适配"
+        }
+      ]
+    },
+    {
+      "id": "unit-use",
+      "kind": "link",
+      "rect": [
+        828,
+        969,
+        259,
+        123
+      ],
+      "badge": "离散接口 · 预测 unit 或多码本",
+      "title": "语音单位接语言模型",
+      "lines": [
+        "SpeechGPT：先用 6 万 h 学 unit",
+        "Moshi：700 万 h 单流预训再学双流",
+        "不等于无 encoder"
+      ],
+      "note": "SpeechGPT 将离散 unit 纳入词表；Moshi 使用时间与深度 Transformer 预测流式码。二者都会运行学习好的音频提取器。",
+      "stage_links": [
+        "speechgpt-1",
+        "speechgpt-2",
+        "moshi-2",
+        "moshi-3"
+      ],
+      "refs": [
+        {
+          "key": "speechgpt",
+          "url": "https://arxiv.org/pdf/2305.11000#page=6",
+          "label": "S62·p6",
+          "title": "SpeechGPT：离散语音指令课程"
+        },
+        {
+          "key": "moshi",
+          "url": "https://arxiv.org/pdf/2410.00037#page=18",
+          "label": "S63·p18",
+          "title": "Moshi：实时语音—文本基础模型"
+        },
+        {
+          "key": "moshi",
+          "url": "https://arxiv.org/pdf/2410.00037#page=20",
+          "label": "S63·p20",
+          "title": "Moshi：实时语音—文本基础模型"
+        }
+      ]
+    },
+    {
+      "id": "distil",
+      "kind": "side",
+      "rect": [
+        828,
+        1114,
+        259,
+        105
+      ],
+      "badge": "AND · 教师仅在训练时出现",
+      "title": "可选：蒸馏给无塔学生",
+      "lines": [
+        "CARD：约 27.6 万条音频样本",
+        "2×A6000；两阶段各 1 轮"
+      ],
+      "note": "一边是 CLAP 的教师信号，另一边是浅前端学生。后段不用教师再做描述微调；部署只保留投影与语言主干。不能把 CLAP 教师误作上线输入塔。",
+      "stage_links": [
+        "card-1",
+        "card-2"
+      ],
+      "refs": [
+        {
+          "key": "cardv",
+          "url": "https://arxiv.org/html/2607.04619v2",
+          "label": "S67",
+          "title": "CARD：跨组件蒸馏的无塔声音描述"
+        }
+      ]
+    },
+    {
+      "id": "llm",
+      "kind": "state",
+      "rect": [
+        1148,
+        264,
+        190,
+        211
+      ],
+      "badge": "共同工序 E · 按例选主干",
+      "title": "接入语言主干训练",
+      "lines": [
+        "接力使用各自的输入表示",
+        "有的只训连接器 P",
+        "有的开 encoder 或语言 LoRA",
+        "有的全量更新",
+        "并非一台共享的 LLM"
+      ],
+      "note": "“LLM 联训”在此表示利用音频条件下的语言损失训练整套系统；是否更新 LLM 自身必须看各阶段。AF3 接 Qwen2.5-7B，S1 仅 P，S2 E+P，S3 全调，S3.5 仅语言 LoRA。自研选择 F，具体更新参数和 LLM 未提供。此节点是算法步骤的归并，不可把 128 张 A100 分摊给其他模型。",
+      "stage_links": [
+        "af3-3",
+        "af3-4",
+        "af3-5",
+        "af3-6",
+        "fire-3",
+        "seed-2"
+      ],
+      "refs": [
+        {
+          "key": "af3final",
+          "url": "https://proceedings.neurips.cc/paper_files/paper/2025/file/3babb6b453cb59d87cb58a1219ef914b-Paper-Conference.pdf#page=7",
+          "label": "S38·p7",
+          "title": "Audio Flamingo 3（NeurIPS 2025 正式记录）"
+        },
+        {
+          "key": "af3final",
+          "url": "https://proceedings.neurips.cc/paper_files/paper/2025/file/3babb6b453cb59d87cb58a1219ef914b-Paper-Conference.pdf#page=41",
+          "label": "S38·p41",
+          "title": "Audio Flamingo 3（NeurIPS 2025 正式记录）"
+        },
+        {
+          "key": "fire2",
+          "url": "https://arxiv.org/pdf/2603.10420#page=5",
+          "label": "S01·p5",
+          "title": "FireRedASR2S 技术报告（FireRedASR2 模块）"
+        },
+        {
+          "key": "seed",
+          "url": "https://arxiv.org/pdf/2407.04675#page=5",
+          "label": "S07·p5",
+          "title": "Seed-ASR：LUISE、上下文与序列风险训练"
+        }
+      ]
+    },
+    {
+      "id": "native",
+      "kind": "link",
+      "rect": [
+        1148,
+        1160,
+        190,
+        137
+      ],
+      "badge": "无独立输入塔 · 不必接外部 LLM",
+      "title": "主干内学听觉",
+      "lines": [
+        "直接投影，或接蒸馏学生",
+        "ASR 小模型可从零训练",
+        "无塔不等于无训练成本"
+      ],
+      "note": "有的模型训练共享解码器，有的复用 LLM 冻结主权重、调投影和 LoRA。DOTA / RichASR / NTT 并未据此证明通用听觉问答；对 CARD，CLAP 离开部署图。",
+      "stage_links": [
+        "direct-1",
+        "direct-2",
+        "direct-3",
+        "mel-1",
+        "native-1",
+        "card-2"
+      ],
+      "refs": [
+        {
+          "key": "dota_v",
+          "url": "https://arxiv.org/html/2402.00235v1",
+          "label": "S68",
+          "title": "IBM DOTA：Decoder-only Transformer ASR"
+        },
+        {
+          "key": "dmelv",
+          "url": "https://arxiv.org/html/2407.15835v3",
+          "label": "S69",
+          "title": "Apple dMel / RichASR：离散化 log-Mel"
+        },
+        {
+          "key": "ntt",
+          "url": "https://arxiv.org/html/2602.12546v1",
+          "label": "S70",
+          "title": "NTT：带模态专家的 decoder-only Conformer"
+        },
+        {
+          "key": "melv",
+          "url": "https://arxiv.org/html/2606.10231v4",
+          "label": "S65",
+          "title": "Mel-LLM v4：去塔与随机塔/预训练塔的消融"
+        },
+        {
+          "key": "gemtrv",
+          "url": "https://arxiv.org/html/2607.02770v2",
+          "label": "S71",
+          "title": "Gemma 4 技术报告 v2"
+        },
+        {
+          "key": "cardv",
+          "url": "https://arxiv.org/html/2607.04619v2",
+          "label": "S67",
+          "title": "CARD：跨组件蒸馏的无塔声音描述"
+        }
+      ]
+    },
+    {
+      "id": "af3-product",
+      "kind": "w",
+      "rect": [
+        1397,
+        115,
+        235,
+        112
+      ],
+      "badge": "W · 公开整机 · S3.5 停止点",
+      "title": "Audio Flamingo 3",
+      "lines": [
+        "识别、声音/音乐问答、长音频推理",
+        "S1–S3.5：128×A100 80GB",
+        "逐段耗时未披露"
+      ],
+      "note": "这段不是又做一次独立描述 AED。S1/S2 以识别数据为主，S3 用技能 QA 全调，S3.5 延长上下文。先取上游 AF-Whisper，再接 Qwen2.5-7B。点击下方记录查各阶段数据量、轮数和权重。",
+      "stage_links": [
+        "af3-3",
+        "af3-4",
+        "af3-5",
+        "af3-6"
+      ],
+      "refs": [
+        {
+          "key": "af3final",
+          "url": "https://proceedings.neurips.cc/paper_files/paper/2025/file/3babb6b453cb59d87cb58a1219ef914b-Paper-Conference.pdf#page=7",
+          "label": "S38·p7",
+          "title": "Audio Flamingo 3（NeurIPS 2025 正式记录）"
+        },
+        {
+          "key": "af3final",
+          "url": "https://proceedings.neurips.cc/paper_files/paper/2025/file/3babb6b453cb59d87cb58a1219ef914b-Paper-Conference.pdf#page=40",
+          "label": "S38·p40",
+          "title": "Audio Flamingo 3（NeurIPS 2025 正式记录）"
+        },
+        {
+          "key": "af3final",
+          "url": "https://proceedings.neurips.cc/paper_files/paper/2025/file/3babb6b453cb59d87cb58a1219ef914b-Paper-Conference.pdf#page=41",
+          "label": "S38·p41",
+          "title": "Audio Flamingo 3（NeurIPS 2025 正式记录）"
+        }
+      ]
+    },
+    {
+      "id": "afchat-product",
+      "kind": "post",
+      "rect": [
+        1397,
+        248,
+        235,
+        72
+      ],
+      "badge": "W · 可选 S4",
+      "title": "AF3-Chat",
+      "lines": [
+        "约 7.5 万多轮对话，另混助手样本"
+      ],
+      "note": "只在这条后续发布路线恢复全调。表 11 另列 VoiceAssistant400K 约 47 万对；128×A100 是并行度，不在 S3.5 上再加一份卡数。",
+      "stage_links": [
+        "af3-7"
+      ],
+      "refs": [
+        {
+          "key": "af3final",
+          "url": "https://proceedings.neurips.cc/paper_files/paper/2025/file/3babb6b453cb59d87cb58a1219ef914b-Paper-Conference.pdf#page=7",
+          "label": "S38·p7",
+          "title": "Audio Flamingo 3（NeurIPS 2025 正式记录）"
+        },
+        {
+          "key": "af3final",
+          "url": "https://proceedings.neurips.cc/paper_files/paper/2025/file/3babb6b453cb59d87cb58a1219ef914b-Paper-Conference.pdf#page=40",
+          "label": "S38·p40",
+          "title": "Audio Flamingo 3（NeurIPS 2025 正式记录）"
+        },
+        {
+          "key": "af3final",
+          "url": "https://proceedings.neurips.cc/paper_files/paper/2025/file/3babb6b453cb59d87cb58a1219ef914b-Paper-Conference.pdf#page=41",
+          "label": "S38·p41",
+          "title": "Audio Flamingo 3（NeurIPS 2025 正式记录）"
+        },
+        {
+          "key": "afchat",
+          "url": "https://huggingface.co/datasets/nvidia/AF-Chat/raw/main/README.md",
+          "label": "S50",
+          "title": "AF-Chat 发布数据卡"
+        }
+      ]
+    },
+    {
+      "id": "ours-product",
+      "kind": "private",
+      "rect": [
+        1397,
+        347,
+        235,
+        111
+      ],
+      "badge": "F · 自研目标，未提供内部实绩",
+      "title": "非 ASR 音频能力",
+      "lines": [
+        "候选：声音事件问答、描述、语气",
+        "任务与标注量须按内部定义",
+        "设备、墙钟、结果：未提供"
+      ],
+      "note": "用户给定的是能力扩展方向；图中候选不是自研已具备的能力，也不是公开 FireRedASR2-LLM 的能力声明。复用上游 20 万 h 成本与本项目需要新增的数据和训练资源分账。",
+      "stage_links": [],
+      "refs": []
+    },
+    {
+      "id": "asr-product",
+      "kind": "output",
+      "rect": [
+        1397,
+        505,
+        235,
+        136
+      ],
+      "badge": "公开整机 · 识别 / 翻译",
+      "title": "语言模型做转写",
+      "lines": [
+        "FireRedASR2-LLM：仍是 ASR",
+        "Seed-ASR、SLAM-ASR、Granite",
+        "Qwen3-ASR 等；各自数据单列"
+      ],
+      "note": "这里合并的是输出任务，不是模型权重。公开 FireRedASR2-LLM 用与 AED 相同的约 20 万 h 转写并适配语言 LoRA；不能替自研非 ASR 阶段填数。Granite 还做语音翻译；Seed-ASR CN 可再做上下文 SFT、序列风险优化。",
+      "stage_links": [
+        "fire-3",
+        "seed-2",
+        "slam-1",
+        "gran-2",
+        "q3-4",
+        "q30-3"
+      ],
+      "refs": [
+        {
+          "key": "fire2",
+          "url": "https://arxiv.org/pdf/2603.10420#page=5",
+          "label": "S01·p5",
+          "title": "FireRedASR2S 技术报告（FireRedASR2 模块）"
+        },
+        {
+          "key": "seed",
+          "url": "https://arxiv.org/pdf/2407.04675#page=5",
+          "label": "S07·p5",
+          "title": "Seed-ASR：LUISE、上下文与序列风险训练"
+        },
+        {
+          "key": "slam",
+          "url": "https://arxiv.org/pdf/2402.08846#page=6",
+          "label": "S30·p6",
+          "title": "SLAM-ASR：An Embarrassingly Simple Approach for LLM with Strong ASR Capacity"
+        },
+        {
+          "key": "granite",
+          "url": "https://arxiv.org/pdf/2505.08699#page=3",
+          "label": "S51·p3",
+          "title": "Granite-speech 首发技术报告"
+        },
+        {
+          "key": "q3asr",
+          "url": "https://arxiv.org/pdf/2601.21337#page=3",
+          "label": "S19·p3",
+          "title": "Qwen3-ASR 技术报告"
+        },
+        {
+          "key": "newq",
+          "url": "https://arxiv.org/pdf/2609.07549#page=8",
+          "label": "S21·p8",
+          "title": "Qwen-Audio-3.0-ASR 技术报告"
+        }
+      ]
+    },
+    {
+      "id": "qa-product",
+      "kind": "output",
+      "rect": [
+        1397,
+        692,
+        235,
+        155
+      ],
+      "badge": "公开整机 · 理解 / 音频问答",
+      "title": "通用或专域音频理解",
+      "lines": [
+        "Qwen-Audio / 2-Audio、Qwen3-Omni",
+        "SALMONN、WavLLM、SpeechVerse",
+        "AF2、MU-LLaMA、Gemma 小型号",
+        "例如 AF2 的 3B 版三段共 228 h"
+      ],
+      "note": "模型覆盖不同任务，不能互借指标。AF2 三段约 29,184 A100 卡时，不含 AF-CLAP；WavLLM 两段 32 V100；MU-LLaMA 复用 MERT。Qwen3-Omni 另有 Talker 语音输出；此图将其归入音频理解代表。",
+      "stage_links": [
+        "q12-2",
+        "q3-2",
+        "salmonn-3",
+        "wavllm-1",
+        "speechverse-3",
+        "af2-4",
+        "music-2",
+        "usm-2"
+      ],
+      "refs": [
+        {
+          "key": "qwen2",
+          "url": "https://arxiv.org/pdf/2407.10759#page=4",
+          "label": "S17·p4",
+          "title": "Qwen2-Audio 技术报告"
+        },
+        {
+          "key": "qwen",
+          "url": "https://arxiv.org/html/2509.17765",
+          "label": "S18",
+          "title": "Qwen3-Omni 技术报告"
+        },
+        {
+          "key": "salmonn",
+          "url": "https://arxiv.org/pdf/2310.13289#page=6",
+          "label": "S33·p6",
+          "title": "SALMONN：听语音、声音与音乐（ICLR 配置）"
+        },
+        {
+          "key": "wavllm",
+          "url": "https://arxiv.org/pdf/2404.00656#page=20",
+          "label": "S31·p20",
+          "title": "WavLLM：双语音编码器与提示感知适配"
+        },
+        {
+          "key": "af2final",
+          "url": "https://raw.githubusercontent.com/mlresearch/v267/main/assets/ghosh25b/ghosh25b.pdf#page=21",
+          "label": "S35·p21",
+          "title": "Audio Flamingo 2（ICML 2025 / PMLR 正式版）"
+        },
+        {
+          "key": "murepo",
+          "url": "https://raw.githubusercontent.com/shansongliu/MU-LLaMA/main/README.md",
+          "label": "S57",
+          "title": "MU-LLaMA 官方训练与制标说明"
+        },
+        {
+          "key": "gemtrv",
+          "url": "https://arxiv.org/html/2607.02770v2",
+          "label": "S71",
+          "title": "Gemma 4 技术报告 v2"
+        }
+      ]
+    },
+    {
+      "id": "talk-product",
+      "kind": "output",
+      "rect": [
+        1397,
+        903,
+        235,
+        133
+      ],
+      "badge": "公开整机 · 交互 / 说听",
+      "title": "语音对话与生成",
+      "lines": [
+        "LLaMA-Omni、Freeze-Omni、Step-Audio 2",
+        "SpeechGPT、Moshi（可全双工）",
+        "输出头的 CTC 不等于输入塔的 CTC"
+      ],
+      "note": "语言侧和输出头可分别训练；LLaMA-Omni 两段共约 4×L40 × 65 h；Freeze-Omni 全程冻 LLM；Step 四段混合预训共 21 天但卡数未列。这里不把输出 codec 算成输入 ASR 塔。",
+      "stage_links": [
+        "llama-1",
+        "freeze-2",
+        "step-2",
+        "speechgpt-3",
+        "moshi-3"
+      ],
+      "refs": [
+        {
+          "key": "llamaomni",
+          "url": "https://arxiv.org/pdf/2409.06666#page=6",
+          "label": "S60·p6",
+          "title": "LLaMA-Omni：输入与输出两阶段"
+        },
+        {
+          "key": "freeze",
+          "url": "https://arxiv.org/pdf/2411.00774#page=7",
+          "label": "S53·p7",
+          "title": "Freeze-Omni：冻结文本 LLM 的双工系统"
+        },
+        {
+          "key": "step2",
+          "url": "https://arxiv.org/pdf/2507.16632#page=7",
+          "label": "S61·p7",
+          "title": "Step-Audio 2 技术报告"
+        },
+        {
+          "key": "speechgpt",
+          "url": "https://arxiv.org/pdf/2305.11000#page=6",
+          "label": "S62·p6",
+          "title": "SpeechGPT：离散语音指令课程"
+        },
+        {
+          "key": "moshi",
+          "url": "https://arxiv.org/pdf/2410.00037#page=21",
+          "label": "S63·p21",
+          "title": "Moshi：实时语音—文本基础模型"
+        }
+      ]
+    },
+    {
+      "id": "bare-product",
+      "kind": "output",
+      "rect": [
+        1397,
+        1160,
+        235,
+        139
+      ],
+      "badge": "部署时无独立深层 encoder",
+      "title": "无塔识别 / 理解模型",
+      "lines": [
+        "DOTA、RichASR、NTT：识别",
+        "Mel-LLM、MSP、CARD：专任务",
+        "Gemma 4 12B、Inkling-Small：多模态"
+      ],
+      "note": "模型可以到这个部署形态，不必硬经过 ASR encoder 或“外置声学塔＋LLM”的里程碑。与 Gemma 4 E2B/E4B 的有塔版区分。",
+      "stage_links": [
+        "direct-1",
+        "mel-1",
+        "mel-2",
+        "card-2",
+        "native-1",
+        "native-2"
+      ],
+      "refs": [
+        {
+          "key": "dota_v",
+          "url": "https://arxiv.org/html/2402.00235v1",
+          "label": "S68",
+          "title": "IBM DOTA：Decoder-only Transformer ASR"
+        },
+        {
+          "key": "dmelv",
+          "url": "https://arxiv.org/html/2407.15835v3",
+          "label": "S69",
+          "title": "Apple dMel / RichASR：离散化 log-Mel"
+        },
+        {
+          "key": "ntt",
+          "url": "https://arxiv.org/html/2602.12546v1",
+          "label": "S70",
+          "title": "NTT：带模态专家的 decoder-only Conformer"
+        },
+        {
+          "key": "melv",
+          "url": "https://arxiv.org/html/2606.10231v4",
+          "label": "S65",
+          "title": "Mel-LLM v4：去塔与随机塔/预训练塔的消融"
+        },
+        {
+          "key": "mspv",
+          "url": "https://arxiv.org/html/2610.01695v1",
+          "label": "S66",
+          "title": "Teaching LLMs to Hear Who Spoke What：MSP"
+        },
+        {
+          "key": "cardv",
+          "url": "https://arxiv.org/html/2607.04619v2",
+          "label": "S67",
+          "title": "CARD：跨组件蒸馏的无塔声音描述"
+        },
+        {
+          "key": "gemtrv",
+          "url": "https://arxiv.org/html/2607.02770v2",
+          "label": "S71",
+          "title": "Gemma 4 技术报告 v2"
+        },
+        {
+          "key": "inkr",
+          "url": "https://thinkingmachines.ai/news/inkling-small/",
+          "label": "S75",
+          "title": "Inkling-Small 初代正式发布"
+        }
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "id": "whisper",
+      "name": "Whisper large-v3（只看上游）",
+      "groups": [
+        "wh",
+        "af3"
+      ],
+      "family": "D",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "asr": "Whisper large-v3 encoder"
+      },
+      "chains": [
+        [
+          "start",
+          "wh-aed",
+          "asr"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "w3"
+        ]
+      ]
+    },
+    {
+      "id": "af-whisper",
+      "name": "AF-Whisper（止于二次 AED）",
+      "groups": [
+        "af3"
+      ],
+      "family": "D",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "asr": "Whisper large-v3 encoder"
+      },
+      "chains": [
+        [
+          "start",
+          "wh-aed",
+          "asr",
+          "describe"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "w3",
+          "afw"
+        ]
+      ]
+    },
+    {
+      "id": "af3",
+      "name": "Audio Flamingo 3（到 S3.5）",
+      "groups": [
+        "af3"
+      ],
+      "family": "D",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "asr": "Whisper large-v3 encoder",
+        "llm": "AF-Whisper＋Qwen2.5-7B"
+      },
+      "chains": [
+        [
+          "start",
+          "wh-aed",
+          "asr",
+          "describe",
+          "llm",
+          "af3-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "w3",
+          "afw",
+          "af3base"
+        ]
+      ]
+    },
+    {
+      "id": "af3-chat",
+      "name": "AF3-Chat（含可选 S4）",
+      "groups": [
+        "af3"
+      ],
+      "family": "D",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "asr": "Whisper large-v3 encoder",
+        "llm": "AF-Whisper＋Qwen2.5-7B"
+      },
+      "chains": [
+        [
+          "start",
+          "wh-aed",
+          "asr",
+          "describe",
+          "llm",
+          "af3-product",
+          "afchat-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "w3",
+          "afw",
+          "af3base",
+          "afchat"
+        ]
+      ]
+    },
+    {
+      "id": "ours",
+      "name": "自研：FireRedASR2 encoder → LLM 联训扩能",
+      "groups": [
+        "fire"
+      ],
+      "family": "项目",
+      "source": "user",
+      "merge": "single",
+      "selection": {
+        "asr": "FireRedASR2-AED encoder",
+        "llm": "自研接入的 LLM；型号、更新范围未提供"
+      },
+      "chains": [
+        [
+          "start",
+          "fire-aed",
+          "asr",
+          "ours-connect",
+          "llm",
+          "ours-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "fr-aed",
+          "project-llm"
+        ]
+      ],
+      "private_budget": {
+        "data": null,
+        "labels": null,
+        "device": null,
+        "n": null,
+        "wall": null,
+        "training_completed": null
+      }
+    },
+    {
+      "id": "q2",
+      "name": "Qwen2-Audio / Instruct（直接接 v3）",
+      "groups": [
+        "q12"
+      ],
+      "family": "E",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "asr": "Whisper large-v3 encoder",
+        "llm": "Qwen-7B 系"
+      },
+      "chains": [
+        [
+          "start",
+          "wh-aed",
+          "asr",
+          "direct",
+          "llm",
+          "qa-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "w3",
+          "q2audio",
+          "q2post"
+        ]
+      ]
+    },
+    {
+      "id": "llama",
+      "name": "LLaMA-Omni",
+      "groups": [
+        "llama"
+      ],
+      "family": "E",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "asr": "Whisper large-v3 encoder",
+        "llm": "Llama-3.1-8B-Instruct"
+      },
+      "chains": [
+        [
+          "start",
+          "wh-aed",
+          "asr",
+          "direct",
+          "llm",
+          "talk-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "w3",
+          "llamain",
+          "llamaout"
+        ]
+      ]
+    },
+    {
+      "id": "q1",
+      "name": "Qwen-Audio / Chat（初代，v2）",
+      "groups": [
+        "q12",
+        "wh"
+      ],
+      "family": "E",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "asr": "Whisper large-v2 encoder",
+        "llm": "Qwen-7B"
+      },
+      "chains": [
+        [
+          "start",
+          "wh-aed",
+          "asr",
+          "direct",
+          "llm",
+          "qa-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "whv2",
+          "q1audio"
+        ]
+      ]
+    },
+    {
+      "id": "sal",
+      "name": "SALMONN（两塔合流）",
+      "groups": [
+        "salmonn",
+        "wh"
+      ],
+      "family": "F",
+      "source": "public",
+      "merge": "AND",
+      "selection": {
+        "asr": "Whisper large-v2 encoder",
+        "continuous": "BEATs（fine-tuned 声音塔）",
+        "llm": "Vicuna-13B"
+      },
+      "chains": [
+        [
+          "start",
+          "wh-aed",
+          "asr",
+          "dual",
+          "llm",
+          "qa-product"
+        ],
+        [
+          "start",
+          "ssl",
+          "continuous",
+          "dual",
+          "llm",
+          "qa-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "whv2",
+          "salmonn"
+        ],
+        [
+          "audio",
+          "beats",
+          "salmonn"
+        ]
+      ]
+    },
+    {
+      "id": "wavllm",
+      "name": "WavLLM（两塔合流）",
+      "groups": [
+        "wavllm",
+        "roots",
+        "wh"
+      ],
+      "family": "F",
+      "source": "public",
+      "merge": "AND",
+      "selection": {
+        "asr": "Whisper large-v2 encoder",
+        "continuous": "WavLM-Base",
+        "llm": "Llama-2-Chat-7B"
+      },
+      "chains": [
+        [
+          "start",
+          "wh-aed",
+          "asr",
+          "dual",
+          "llm",
+          "qa-product"
+        ],
+        [
+          "start",
+          "ssl",
+          "continuous",
+          "dual",
+          "llm",
+          "qa-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "whv2",
+          "wavllm"
+        ],
+        [
+          "audio",
+          "wavlm-base",
+          "wavllm"
+        ]
+      ]
+    },
+    {
+      "id": "seed",
+      "name": "Seed-ASR CN",
+      "groups": [
+        "seed"
+      ],
+      "family": "A",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "continuous": "LUISE，CN 版本",
+        "llm": "固定语言模型，训练塔和连接器"
+      },
+      "chains": [
+        [
+          "start",
+          "ssl",
+          "continuous",
+          "direct",
+          "llm",
+          "asr-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "luise",
+          "seed-llm",
+          "seed-ctx"
+        ]
+      ]
+    },
+    {
+      "id": "seedml",
+      "name": "Seed-ASR ML",
+      "groups": [
+        "seed"
+      ],
+      "family": "A",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "continuous": "LUISE，ML 版本",
+        "llm": "固定语言模型，训练塔和连接器"
+      },
+      "chains": [
+        [
+          "start",
+          "ssl",
+          "continuous",
+          "direct",
+          "llm",
+          "asr-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "luise-ml",
+          "seed-ml"
+        ]
+      ]
+    },
+    {
+      "id": "rw",
+      "name": "共享 CTC＋AED → Qwen2（Schmitt 等）",
+      "groups": [
+        "rw"
+      ],
+      "family": "B",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "asr": "经联合 CTC＋AED 训练的 406M Conformer",
+        "llm": "Qwen2（多个规模）"
+      },
+      "chains": [
+        [
+          "start",
+          "other-asr",
+          "asr",
+          "direct",
+          "llm",
+          "asr-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "hybrid",
+          "rw-llm"
+        ]
+      ]
+    },
+    {
+      "id": "firered",
+      "name": "FireRedASR2 两条支路",
+      "groups": [
+        "fire"
+      ],
+      "family": "C",
+      "source": "public",
+      "merge": "OR",
+      "selection": {
+        "asr": "FireRedASR2-AED encoder",
+        "llm": "Qwen2-7B-Instruct（仅 LLM 版）"
+      },
+      "chains": [
+        [
+          "start",
+          "fire-aed",
+          "asr",
+          "direct",
+          "llm",
+          "asr-product"
+        ],
+        [
+          "start",
+          "fire-aed",
+          "asr",
+          "stamp"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "fr-aed",
+          "fr-llm"
+        ],
+        [
+          "audio",
+          "fr-aed",
+          "fr-ts"
+        ]
+      ]
+    },
+    {
+      "id": "firered-llm",
+      "name": "FireRedASR2-LLM（不经过对齐头）",
+      "groups": [
+        "fire"
+      ],
+      "family": "C",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "asr": "FireRedASR2-AED encoder",
+        "llm": "官方 Qwen2-7B-Instruct 转写方案"
+      },
+      "chains": [
+        [
+          "start",
+          "fire-aed",
+          "asr",
+          "direct",
+          "llm",
+          "asr-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "fr-aed",
+          "fr-llm"
+        ]
+      ]
+    },
+    {
+      "id": "firered-time",
+      "name": "FireRedASR2-AED 时间戳",
+      "groups": [
+        "fire"
+      ],
+      "family": "C",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "asr": "FireRedASR2-AED encoder"
+      },
+      "chains": [
+        [
+          "start",
+          "fire-aed",
+          "asr",
+          "stamp"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "fr-aed",
+          "fr-ts"
+        ]
+      ]
+    },
+    {
+      "id": "wav2-base",
+      "name": "wav2vec 2.0 BASE → CTC",
+      "groups": [
+        "roots"
+      ],
+      "family": "A",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "continuous": "wav2vec 2.0 BASE（SSL）",
+        "asr": "wav2vec 2.0 BASE 经转写 CTC 微调的塔"
+      },
+      "chains": [
+        [
+          "start",
+          "ssl",
+          "continuous",
+          "asr-ft",
+          "asr"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "w2b",
+          "w2bl"
+        ]
+      ]
+    },
+    {
+      "id": "wav2-large",
+      "name": "wav2vec 2.0 LARGE（两组 SSL 作业）",
+      "groups": [
+        "roots"
+      ],
+      "family": "A",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "continuous": "wav2vec 2.0 LARGE；LS、LV 两种 SSL 实验"
+      },
+      "chains": [
+        [
+          "start",
+          "ssl",
+          "continuous"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "w2l"
+        ]
+      ]
+    },
+    {
+      "id": "slam",
+      "name": "HuBERT XL → SLAM-ASR",
+      "groups": [
+        "slam",
+        "roots"
+      ],
+      "family": "A",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "continuous": "HuBERT XL（60k h SSL）",
+        "asr": "HuBERT XL（LS-960 ASR FT）",
+        "llm": "Vicuna-7B-v1.5，两端冻结"
+      },
+      "chains": [
+        [
+          "start",
+          "ssl",
+          "continuous",
+          "asr-ft",
+          "asr",
+          "direct",
+          "llm",
+          "asr-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "hux",
+          "slctc",
+          "slam-llm"
+        ]
+      ]
+    },
+    {
+      "id": "jphu",
+      "name": "日语 HuBERT → GPT-NeoX",
+      "groups": [
+        "jphubert"
+      ],
+      "family": "A",
+      "source": "public",
+      "merge": "OR",
+      "selection": {
+        "continuous": "japanese-hubert-base",
+        "asr": "日语 HuBERT-CTC（仅先做 CTC 的实验分支）",
+        "llm": "日语 GPT-NeoX-3.6B"
+      },
+      "chains": [
+        [
+          "start",
+          "ssl",
+          "continuous",
+          "direct",
+          "llm",
+          "asr-product"
+        ],
+        [
+          "start",
+          "ssl",
+          "continuous",
+          "asr-ft",
+          "asr",
+          "direct",
+          "llm",
+          "asr-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "jphu",
+          "jpgpt"
+        ]
+      ]
+    },
+    {
+      "id": "sv-wav",
+      "name": "SpeechVerse（WavLM 版）",
+      "groups": [
+        "speechverse",
+        "roots"
+      ],
+      "family": "A",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "continuous": "WavLM Large",
+        "llm": "Flan-T5-XL"
+      },
+      "chains": [
+        [
+          "start",
+          "ssl",
+          "continuous",
+          "direct",
+          "llm",
+          "qa-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "wavlm-l",
+          "sv-wlm"
+        ]
+      ]
+    },
+    {
+      "id": "sv-rq",
+      "name": "SpeechVerse（BEST-RQ 版）",
+      "groups": [
+        "speechverse"
+      ],
+      "family": "A",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "continuous": "SpeechVerse 内部 BEST-RQ",
+        "llm": "Flan-T5-XL"
+      },
+      "chains": [
+        [
+          "start",
+          "ssl",
+          "continuous",
+          "direct",
+          "llm",
+          "qa-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "svbrq",
+          "sv-rq"
+        ]
+      ]
+    },
+    {
+      "id": "usm",
+      "name": "Google USM（非通用 LLM）",
+      "groups": [
+        "usm"
+      ],
+      "family": "A",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "continuous": "USM-2B / BEST-RQ（可选 MOST）",
+        "asr": "ASR 适配后的 USM（如 CTC / LAS）"
+      },
+      "chains": [
+        [
+          "start",
+          "ssl",
+          "continuous",
+          "asr-ft",
+          "asr"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "usmssl",
+          "usmft"
+        ]
+      ]
+    },
+    {
+      "id": "gem-small",
+      "name": "Gemma 4 E2B / E4B（有塔）",
+      "groups": [
+        "usm"
+      ],
+      "family": "A",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "continuous": "Gemma E2B / E4B 的 305M USM 系 encoder；不推定同一 USM-2B 权重",
+        "llm": "Gemma E2B / E4B"
+      },
+      "chains": [
+        [
+          "start",
+          "existing",
+          "continuous",
+          "direct",
+          "llm",
+          "qa-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "gemma-small"
+        ]
+      ]
+    },
+    {
+      "id": "granite",
+      "name": "Granite Speech 3.3（纯 CTC 起点）",
+      "groups": [
+        "gran"
+      ],
+      "family": "E",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "asr": "Granite 首发 10 层字符 CTC 塔",
+        "llm": "Granite-3.3 Instruct＋Q/V LoRA"
+      },
+      "chains": [
+        [
+          "start",
+          "other-asr",
+          "asr",
+          "direct",
+          "llm",
+          "asr-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "gran-ctc",
+          "gran-llm"
+        ]
+      ]
+    },
+    {
+      "id": "freeze",
+      "name": "Freeze-Omni",
+      "groups": [
+        "freeze"
+      ],
+      "family": "E",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "asr": "Freeze-Omni 的 CTC encoder",
+        "llm": "固定 Qwen2-7B-Instruct"
+      },
+      "chains": [
+        [
+          "start",
+          "other-asr",
+          "asr",
+          "direct",
+          "llm",
+          "talk-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "freeze-ctc",
+          "freeze-j",
+          "freeze-p"
+        ]
+      ]
+    },
+    {
+      "id": "owsm",
+      "name": "OWSM v3.1 medium（独立 ASR）",
+      "groups": [
+        "wh"
+      ],
+      "family": "D",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "asr": "OWSM v3.1 medium 的 E-Branchformer"
+      },
+      "chains": [
+        [
+          "start",
+          "other-asr",
+          "asr"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "owsm"
+        ]
+      ]
+    },
+    {
+      "id": "qwen-omni",
+      "name": "Qwen3-Omni",
+      "groups": [
+        "q3"
+      ],
+      "family": "E",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "asr": "Qwen3-Omni AuT（ASR＋声音理解共同监督）",
+        "llm": "Qwen3-Omni Thinker"
+      },
+      "chains": [
+        [
+          "start",
+          "other-asr",
+          "asr",
+          "direct",
+          "llm",
+          "qa-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "q3tower",
+          "q3omni"
+        ]
+      ]
+    },
+    {
+      "id": "qwen-asr",
+      "name": "Qwen3-ASR",
+      "groups": [
+        "q3"
+      ],
+      "family": "E",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "asr": "Qwen3-ASR 对应的 300M / 180M AuT",
+        "llm": "相应小尺寸音文主干"
+      },
+      "chains": [
+        [
+          "start",
+          "other-asr",
+          "asr",
+          "direct",
+          "llm",
+          "asr-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "q3asr-t",
+          "q3asr"
+        ]
+      ]
+    },
+    {
+      "id": "qwen30",
+      "name": "Qwen-Audio-3.0-ASR（SSL 再 AED）",
+      "groups": [
+        "q30"
+      ],
+      "family": "E",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "continuous": "Qwen3 层初始化后做 BEST-RQ 的声学塔",
+        "asr": "再经监督 AED 的 SenseVoice 系 encoder",
+        "llm": "Audio LLM 的 MoE 解码器"
+      },
+      "chains": [
+        [
+          "start",
+          "ssl",
+          "continuous",
+          "asr-ft",
+          "asr",
+          "direct",
+          "llm",
+          "asr-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "q30ssl",
+          "q30aed",
+          "q30join",
+          "q30rl"
+        ]
+      ]
+    },
+    {
+      "id": "step",
+      "name": "Step-Audio 2",
+      "groups": [
+        "step"
+      ],
+      "family": "E",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "continuous": "Step-Audio 2 的多任务监督塔（ASR、属性、事件）",
+        "llm": "Step-Audio 2 语言主干"
+      },
+      "chains": [
+        [
+          "start",
+          "existing",
+          "continuous",
+          "direct",
+          "llm",
+          "talk-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "stepenc",
+          "stepjoin",
+          "stepsft"
+        ]
+      ]
+    },
+    {
+      "id": "af2",
+      "name": "Audio Flamingo 2（AF-CLAP）",
+      "groups": [
+        "af2"
+      ],
+      "family": "F",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "continuous": "AF-CLAP 的 HTS-AT；不是 AF-Whisper",
+        "llm": "AF2 的 3B 语言主干（冻结）"
+      },
+      "chains": [
+        [
+          "start",
+          "contrast",
+          "continuous",
+          "direct",
+          "llm",
+          "qa-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "clap",
+          "af2j"
+        ]
+      ]
+    },
+    {
+      "id": "music",
+      "name": "MERT → MU-LLaMA",
+      "groups": [
+        "music"
+      ],
+      "family": "F",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "continuous": "MERT 音乐表征",
+        "llm": "Llama-2-7B（固定主权重）"
+      },
+      "chains": [
+        [
+          "start",
+          "ssl",
+          "continuous",
+          "direct",
+          "llm",
+          "qa-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "mert",
+          "mu"
+        ]
+      ]
+    },
+    {
+      "id": "sgpt",
+      "name": "SpeechGPT（离散语义单位）",
+      "groups": [
+        "speechgpt"
+      ],
+      "family": "G",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "continuous": "mHuBERT",
+        "units": "mHuBERT＋k-means，去相邻重复",
+        "llm": "LLaMA-13B"
+      },
+      "chains": [
+        [
+          "start",
+          "ssl",
+          "continuous",
+          "units",
+          "unit-use",
+          "llm",
+          "talk-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "mhubert",
+          "sgpt",
+          "sgpt3"
+        ]
+      ]
+    },
+    {
+      "id": "moshi",
+      "name": "Mimi → Moshi（神经 codec）",
+      "groups": [
+        "moshi"
+      ],
+      "family": "G",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "units": "Mimi 多码本（流式）",
+        "llm": "Helium 初始化的时间主干＋深度 Transformer"
+      },
+      "chains": [
+        [
+          "start",
+          "codec",
+          "units",
+          "unit-use",
+          "llm",
+          "talk-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "mimi",
+          "moshi",
+          "moshi-post"
+        ]
+      ]
+    },
+    {
+      "id": "mel",
+      "name": "Mel-LLM（浅前端）",
+      "groups": [
+        "mel"
+      ],
+      "family": "H",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "shallow-state": "浅卷积 Mel＋Phi-4-MM LoRA，无深塔"
+      },
+      "chains": [
+        [
+          "start",
+          "shallow-fit",
+          "shallow-state",
+          "native",
+          "bare-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "shallow",
+          "mel"
+        ]
+      ]
+    },
+    {
+      "id": "msp",
+      "name": "MSP（无独立深塔）",
+      "groups": [
+        "mel"
+      ],
+      "family": "H",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "shallow-state": "MSP 浅 Mel 前端，元数据监督"
+      },
+      "chains": [
+        [
+          "start",
+          "shallow-fit",
+          "shallow-state",
+          "native",
+          "bare-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "shallow",
+          "msp",
+          "msp-post"
+        ]
+      ]
+    },
+    {
+      "id": "dota",
+      "name": "DOTA-634M",
+      "groups": [
+        "direct"
+      ],
+      "family": "H",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "shallow-state": "DOTA 帧堆叠＋线性投影，从零训练识别器"
+      },
+      "chains": [
+        [
+          "start",
+          "shallow-fit",
+          "shallow-state",
+          "native",
+          "bare-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "shallow",
+          "dota"
+        ]
+      ]
+    },
+    {
+      "id": "rich",
+      "name": "RichASR",
+      "groups": [
+        "direct"
+      ],
+      "family": "H",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "shallow-state": "固定 dMel 强度量化，RichASR"
+      },
+      "chains": [
+        [
+          "start",
+          "shallow-fit",
+          "shallow-state",
+          "native",
+          "bare-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "shallow",
+          "rich"
+        ]
+      ]
+    },
+    {
+      "id": "ntt",
+      "name": "NTT decoder-only Conformer",
+      "groups": [
+        "direct"
+      ],
+      "family": "H",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "shallow-state": "NTT 4× 卷积＋共享 Conformer，主干内专家"
+      },
+      "chains": [
+        [
+          "start",
+          "shallow-fit",
+          "shallow-state",
+          "native",
+          "bare-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "shallow",
+          "ntt"
+        ]
+      ]
+    },
+    {
+      "id": "gem12",
+      "name": "Gemma 4 12B Unified",
+      "groups": [
+        "native"
+      ],
+      "family": "H",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "shallow-state": "Gemma 4 12B Unified，40 ms 原波形块直投"
+      },
+      "chains": [
+        [
+          "start",
+          "shallow-fit",
+          "shallow-state",
+          "native",
+          "bare-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "shallow",
+          "g12"
+        ]
+      ]
+    },
+    {
+      "id": "ink",
+      "name": "Inkling-Small（初代）",
+      "groups": [
+        "native"
+      ],
+      "family": "H",
+      "source": "public",
+      "merge": "single",
+      "selection": {
+        "shallow-state": "Inkling-Small 正式版，固定 dMel 嵌入"
+      },
+      "chains": [
+        [
+          "start",
+          "shallow-fit",
+          "shallow-state",
+          "native",
+          "bare-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "shallow",
+          "ink"
+        ]
+      ]
+    },
+    {
+      "id": "card",
+      "name": "CARD（训练用教师、推理去塔）",
+      "groups": [
+        "card"
+      ],
+      "family": "H",
+      "source": "public",
+      "merge": "AND",
+      "selection": {
+        "shallow-state": "CARD 学生浅投影",
+        "continuous": "冻结的 CLAP 教师，仅产学习目标；不在部署图中"
+      },
+      "chains": [
+        [
+          "start",
+          "shallow-fit",
+          "shallow-state",
+          "distil",
+          "native",
+          "bare-product"
+        ],
+        [
+          "start",
+          "contrast",
+          "continuous",
+          "distil",
+          "native",
+          "bare-product"
+        ]
+      ],
+      "detail_chains": [
+        [
+          "audio",
+          "shallow",
+          "card-tr",
+          "card-ft"
+        ],
+        [
+          "audio",
+          "clap-t",
+          "card-tr",
+          "card-ft"
+        ]
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "a": "start",
+      "b": "wh-aed",
+      "routes": [
+        "whisper",
+        "af-whisper",
+        "af3",
+        "af3-chat",
+        "q2",
+        "llama",
+        "q1",
+        "sal",
+        "wavllm"
+      ],
+      "tag": "w",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "wh-aed",
+      "b": "asr",
+      "routes": [
+        "whisper",
+        "af-whisper",
+        "af3",
+        "af3-chat",
+        "q2",
+        "llama",
+        "q1",
+        "sal",
+        "wavllm"
+      ],
+      "tag": "w",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "asr",
+      "b": "describe",
+      "routes": [
+        "af-whisper",
+        "af3",
+        "af3-chat"
+      ],
+      "tag": "w",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "describe",
+      "b": "llm",
+      "routes": [
+        "af3",
+        "af3-chat"
+      ],
+      "tag": "w",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "llm",
+      "b": "af3-product",
+      "routes": [
+        "af3",
+        "af3-chat"
+      ],
+      "tag": "w",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "af3-product",
+      "b": "afchat-product",
+      "routes": [
+        "af3-chat"
+      ],
+      "tag": "w",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "asr",
+      "b": "ours-connect",
+      "routes": [
+        "ours"
+      ],
+      "tag": "private",
+      "meaning": "用户给定的自研路线，不冒充公开实训"
+    },
+    {
+      "a": "fire-aed",
+      "b": "asr",
+      "routes": [
+        "ours",
+        "firered",
+        "firered-llm",
+        "firered-time"
+      ],
+      "tag": "f",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "llm",
+      "b": "ours-product",
+      "routes": [
+        "ours"
+      ],
+      "tag": "private",
+      "meaning": "用户给定的自研路线，不冒充公开实训"
+    },
+    {
+      "a": "ours-connect",
+      "b": "llm",
+      "routes": [
+        "ours"
+      ],
+      "tag": "private",
+      "meaning": "用户给定的自研路线，不冒充公开实训"
+    },
+    {
+      "a": "start",
+      "b": "fire-aed",
+      "routes": [
+        "ours",
+        "firered",
+        "firered-llm",
+        "firered-time"
+      ],
+      "tag": "f",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "asr",
+      "b": "direct",
+      "routes": [
+        "q2",
+        "llama",
+        "q1",
+        "rw",
+        "firered",
+        "firered-llm",
+        "slam",
+        "jphu",
+        "granite",
+        "freeze",
+        "qwen-omni",
+        "qwen-asr",
+        "qwen30"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "direct",
+      "b": "llm",
+      "routes": [
+        "q2",
+        "llama",
+        "q1",
+        "seed",
+        "seedml",
+        "rw",
+        "firered",
+        "firered-llm",
+        "slam",
+        "jphu",
+        "sv-wav",
+        "sv-rq",
+        "gem-small",
+        "granite",
+        "freeze",
+        "qwen-omni",
+        "qwen-asr",
+        "qwen30",
+        "step",
+        "af2",
+        "music"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "llm",
+      "b": "qa-product",
+      "routes": [
+        "q2",
+        "q1",
+        "sal",
+        "wavllm",
+        "sv-wav",
+        "sv-rq",
+        "gem-small",
+        "qwen-omni",
+        "af2",
+        "music"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "llm",
+      "b": "talk-product",
+      "routes": [
+        "llama",
+        "freeze",
+        "step",
+        "sgpt",
+        "moshi"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "asr",
+      "b": "dual",
+      "routes": [
+        "sal",
+        "wavllm"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "continuous",
+      "b": "dual",
+      "routes": [
+        "sal",
+        "wavllm"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "dual",
+      "b": "llm",
+      "routes": [
+        "sal",
+        "wavllm"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "ssl",
+      "b": "continuous",
+      "routes": [
+        "sal",
+        "wavllm",
+        "seed",
+        "seedml",
+        "wav2-base",
+        "wav2-large",
+        "slam",
+        "jphu",
+        "sv-wav",
+        "sv-rq",
+        "usm",
+        "qwen30",
+        "music",
+        "sgpt"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "start",
+      "b": "ssl",
+      "routes": [
+        "sal",
+        "wavllm",
+        "seed",
+        "seedml",
+        "wav2-base",
+        "wav2-large",
+        "slam",
+        "jphu",
+        "sv-wav",
+        "sv-rq",
+        "usm",
+        "qwen30",
+        "music",
+        "sgpt"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "continuous",
+      "b": "direct",
+      "routes": [
+        "seed",
+        "seedml",
+        "jphu",
+        "sv-wav",
+        "sv-rq",
+        "gem-small",
+        "step",
+        "af2",
+        "music"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "llm",
+      "b": "asr-product",
+      "routes": [
+        "seed",
+        "seedml",
+        "rw",
+        "firered",
+        "firered-llm",
+        "slam",
+        "jphu",
+        "granite",
+        "qwen-asr",
+        "qwen30"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "other-asr",
+      "b": "asr",
+      "routes": [
+        "rw",
+        "granite",
+        "freeze",
+        "owsm",
+        "qwen-omni",
+        "qwen-asr"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "start",
+      "b": "other-asr",
+      "routes": [
+        "rw",
+        "granite",
+        "freeze",
+        "owsm",
+        "qwen-omni",
+        "qwen-asr"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "asr",
+      "b": "stamp",
+      "routes": [
+        "firered",
+        "firered-time"
+      ],
+      "tag": "side",
+      "meaning": "官方时间戳终点"
+    },
+    {
+      "a": "asr-ft",
+      "b": "asr",
+      "routes": [
+        "wav2-base",
+        "slam",
+        "jphu",
+        "usm",
+        "qwen30"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "continuous",
+      "b": "asr-ft",
+      "routes": [
+        "wav2-base",
+        "slam",
+        "jphu",
+        "usm",
+        "qwen30"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "existing",
+      "b": "continuous",
+      "routes": [
+        "gem-small",
+        "step"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "start",
+      "b": "existing",
+      "routes": [
+        "gem-small",
+        "step"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "contrast",
+      "b": "continuous",
+      "routes": [
+        "af2",
+        "card"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "start",
+      "b": "contrast",
+      "routes": [
+        "af2",
+        "card"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "continuous",
+      "b": "units",
+      "routes": [
+        "sgpt"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "unit-use",
+      "b": "llm",
+      "routes": [
+        "sgpt",
+        "moshi"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "units",
+      "b": "unit-use",
+      "routes": [
+        "sgpt",
+        "moshi"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "codec",
+      "b": "units",
+      "routes": [
+        "moshi"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "start",
+      "b": "codec",
+      "routes": [
+        "moshi"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "native",
+      "b": "bare-product",
+      "routes": [
+        "mel",
+        "msp",
+        "dota",
+        "rich",
+        "ntt",
+        "gem12",
+        "ink",
+        "card"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "shallow-fit",
+      "b": "shallow-state",
+      "routes": [
+        "mel",
+        "msp",
+        "dota",
+        "rich",
+        "ntt",
+        "gem12",
+        "ink",
+        "card"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "shallow-state",
+      "b": "native",
+      "routes": [
+        "mel",
+        "msp",
+        "dota",
+        "rich",
+        "ntt",
+        "gem12",
+        "ink"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "start",
+      "b": "shallow-fit",
+      "routes": [
+        "mel",
+        "msp",
+        "dota",
+        "rich",
+        "ntt",
+        "gem12",
+        "ink",
+        "card"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "continuous",
+      "b": "distil",
+      "routes": [
+        "card"
+      ],
+      "tag": "side",
+      "meaning": "训练专用教师信号"
+    },
+    {
+      "a": "distil",
+      "b": "native",
+      "routes": [
+        "card"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    },
+    {
+      "a": "shallow-state",
+      "b": "distil",
+      "routes": [
+        "card"
+      ],
+      "tag": "other",
+      "meaning": "选定检查点下的训练、复用或能力阶段归类"
+    }
+  ],
+  "dimensions": [
+    1652,
+    1386
+  ],
+  "legend": "W=Whisper→AF-Whisper→AF3；F=FireRedASR2-AED→自研LLM扩能。相同节点是同类能力/训练操作，不是同一权重。仅按登记路线解释边。",
+  "init_scope": "随机初始化表示从零复现的设计起点；不推断 large-v3 或 FireRedASR2-AED 已发布权重的未披露初始化历史。",
+  "scope_model_ids": [
+    "seed",
+    "jphubert",
+    "roots",
+    "slam",
+    "speechverse",
+    "rw",
+    "fire",
+    "af3",
+    "gran",
+    "freeze",
+    "wh",
+    "q12",
+    "q3",
+    "q30",
+    "af2",
+    "salmonn",
+    "wavllm",
+    "music",
+    "usm",
+    "llama",
+    "step",
+    "speechgpt",
+    "moshi",
+    "mel",
+    "direct",
+    "card",
+    "native"
+  ]
+}

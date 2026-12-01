@@ -1,0 +1,281 @@
+=== PDF PAGE 1 ===
+                         MUSIC UNDERSTANDING LLAMA:
+                     ADVANCING TEXT-TO-MUSIC GENERATION
+                  WITH QUESTION ANSWERING AND CAPTIONING
+
+                      Shansong Liu1∗, Atin Sakkeer Hussain2∗, Chenshuo Sun2, Ying Shan1
+
+                                                       1 ARC Lab, Tencent PCG
+                                                  2 National University of Singapore
+
+
+                     ABSTRACT                         Song Describer1 is one of the few dedicated efforts to col-2023
+                                                                                     lect text-music pairs by crowd-sourcing for creating a pub-
+          Text-to-music generation (T2M-Gen) faces a major obstacle     lic dataset. The authors built an online platform to recruit
+         due to the scarcity of large-scale publicly available music    volunteers to annotate their provided music.  Nonetheless,Aug    datasets with natural language captions. To address this, we     this approach is time-consuming and uncontrollable, and not
+22    proposecapable oftheansweringMusic Understandingmusic-related questionsLLaMA (MU-LLaMA),and generating    suitableresearch.forAsobtainingan alternative,large quantitieswe proposeof utilizingdata for T2M-Genlarge lan-
+          captions for music files.  Our model utilizes audio repre-    guage model (LLM) to automatically generate captions for
+           sentations from a pretrained MERT model to extract music    vast amounts of music files from public resources.
+            features.  However, obtaining a suitable dataset for train-                                                                            Several models have been proposed for generating cap-
+          ing the MU-LLaMA model remains challenging, as existing                                                                               tions for music, including MusCaps [5], audio captioning
+           publicly accessible audio question answering datasets lack                                                                        transformer [6], audio captioning with audio-text retrieval[cs.SD]    the necessary depth for open-ended music question answer-                                                                             pretraining [7], Whisper tiny audio captioning 2, and LP-
+           ing. To fill this gap, we present a methodology for gener-                                                             MusicCaps [8]. Among these, MusCaps and LP-MusicCaps
+           ating question-answer pairs from existing audio captioning                                                                           are currently the few specialized models dedicated explic-
+           datasets and introduce the MusicQA Dataset designed for                                                                                            itly to music captioning. The MusCaps model uses a hybrid
+          answering open-ended music-related questions. The exper-                                                                              architecture with a convolutional network for music under-
+          iments demonstrate that the proposed MU-LLaMA model,                                                                        standing and recurrent neural network for captioning. The
+           trained on our designed MusicQA dataset, achieves outstand-                                                             LP-MusicCaps model uses a cross-modal encoder-decoder
+          ing performance in both music question answering and music                                                                              architecture to understand and caption music. An alternative
+          caption generation across various metrics, outperforming cur-                                                                   approach for annotating music files involves employing audio
+           rent state-of-the-art (SOTA) models in both fields and offering                                                                        question answering models to generate music captions.
+          a promising advancement in the T2M-Gen research field.
+                                                                             Recently, several multi-model and LLM based models
+            Index Terms— MU-LLaMA, MusicQA dataset, music    capable of audio understanding and question answering have
+          question answering, text-to-music generation                 emerged such as LLaMA Adapter [9], UniVAL [10] and
+                                                 LTU [11]. LLaMA-adapter is a training scheme for finetun-arXiv:2308.11276v1                                                                 ing LLMs.  It offers multi-modal understanding capabilities                                1. INTRODUCTION
+                                                                   based on ImageBind [12]. However, its ability to understand
+          For the task of music generation, the acquisition of substan-    music is limited as it has not been trained on any music-text
+              tial music data accompanied by captions is essential. How-     dataset. UniVAL was designed as a universal model for im-
+            ever, most of the music datasets with accompanied captions    age, video, audio and language tasks. However, UniVAL also
+           are closed source data due to license restrictions [1, 2, 3].    lacks pretraining with music-text data. The LTU model ex-
+           Presently, the largest publicly available dataset catering to this     hibits impressive performance and generalization abilities in
+         need is MusicCaps[4], comprising approximately 28.52 hours    audio question answering. However, it should be noted that
+          of music accompanied by captions. In comparison to other    the authors have not yet released the code and trained model
+           datasets available for tasks like audio classification or audio    or their constructed OpenAQA-5M dataset. Moreover, most
+           tagging, MusicCaps is relatively small.  Therefore, there is    of the training data are regular audio files rather than music,
+         an urgent requirement for developing a methodology that can    so it is still not an appropriate method for music question
+          generate text-music pairs on a large scale for public use.
+                                                                               1Song Describer
+               ∗Equal contribution. Shansong Liu is the corresponding author.              2Whisper tiny audio captioning
+=== PDF PAGE 2 ===
+answering and music captioning.                            Table 1: Comparison of audio representation models. (1)
+    In this paper, we present an innovative approach for   MTTAUC: Accuracy of the predicted tags; (2) MTTAP :
+generating text-music pairs to advance the field of text-to-    Average precision of the predicted tags. The MERT model
+music generation.  To achieve this, we proposed a Music   shows the bestperformance based on these metrics.
+Understanding LLM built upon the Meta’s LLaMA [13, 14]
+model (MU-LLaMA) for music question answering.  The              Model   MTTAUC  MTTAP
+proposed MU-LLaMA model3 is capable of generating cap-            ImageBind    88.55%    40.19%
+tions through answering music-related questions for the given                                                             JukeBox     91.5%     41.4%
+music. In order to train MU-LLaMA, we designed and con-
+                                                         OpenL3     89.35%    42.88%
+structed a MusicQA dataset from two publicly available
+                                                  CLAP      70.04%    27.95%
+datesets, namely MusicCaps [4] and MagnaTagATune [15].
+                                                       Wav2CLIP    90.15%    49.12%
+   This paper contributes significantly to both the domains
+                                             MERT     93.91%    59.57%of music question answering and text-to-music generation
+in the following noteworthy ways:    1) We introduce the
+MU-LLaMA model, an exceptional advancement capable of
+performing music question answering and captioning tasks,    tasks such as music information retrieval and music tagging.
+demonstrating superior performance across various metrics    3) OpenL3 [18] is a framework for learning deep audio em-
+over SOTA models;  2) We propose a systematic approach    beddings through unsupervised audio-visual correspondence,
+for creating the music question answering dataset, crucial   which can be used for various downstream tasks such as au-
+for training the MU-LLaMA model; 3) We demonstrate the    dio classification and analysis.  4) CLAP [19] leverages the
+use of the MU-LLaMA model to generate music captions in    publicly available LAION-Audio-630K dataset [19] for con-
+various formats required for developing T2M-Gen models.       trastive language-audio pretraining, facilitating cross-modal
+                                                                 audio-text retrieval.   5) Wav2CLIP [20] is constructed by   This paper is organized as follows. In Section 2, we con-
+                                                                          distilling the CLIP [21] model, allowing audio to be pro-duct a comprehensive comparison of different music repre-
+                                                                  jected into a shared embedding space together with imagessentation methods to identify the most suitable music encoder
+                                                      and text.  6) MERT [22], an acoustic music representationfor our proposed MU-LLaMA model. Section 3 outlines the
+                                                         model, achieves state-of-the-art performance on music under-methodology for creating the MusicQA dataset, crucial for
+                                                              standing tasks through large-scale self-supervised training. Ittraining the MU-LLaMA model with the support of Mo-
+                                                                        utilizes teacher models, including an acoustic teacher basedsaicML’s MPT model [16].  Section 4 presents a detailed
+                                                    on the RVQ-VAE model [23] and a musical teacher based onexposition of the MU-LLaMA model’s structure and capa-
+                                                                the constant-Q transform (CQT) [24] feature.bilities for music question answering and music captioning
+tasks. Experiments and evaluation of the MU-LLaMA model      From Table 1, MERT shows the best performance on the
+are done in Section 5.  Finally, the conclusion summarizes    downstream task of music tagging on the MagnaTagATune
+key findings and contemplates potential future expansions.     (MTT) [15] dataset and hence we choose the MERT model to
+                                                              generate music representation for our MU-LLaMA model.
+
+       2. MUSIC FEATURE REPRESENTATION
+                                                                               3. MUSICQA DATASET GENERATION
+In order to equip our MU-LLaMA model with music under-
+                                                               In order to equip our proposed MU-LLaMA model withstanding capabilities, we employ pretrained audio represen-
+                                                       music question answering capabilities, we require musictation models. These models can transform raw audio sig-
+                                                            question-answer pairs for training the model. Existing pub-nals into meaningful representations that capture essential au-
+                                                                          licly available music datasets typically consist of descrip-dio features, allowing machines to comprehend and interpret
+                                                                   tions or tags, lacking ready-made music question-answersound information. In this section, we compare the following
+                                                                        pairs. Therefore, we propose an approach that leverages Mo-audio representation models based on the performance of a
+                                                          saicML’s MPT-7B model [16] to assist in generating musicmusic tagging task on the MagnaTagATune [15] dataset.
+                                                            question-answer pairs. The MPT model can generate desired    1) ImageBind [12] is a method that learns a joint em-
+                                                             responses based on instructions. Therefore, we devise a setbedding space across 6 modalities, including images, text,
+                                                               of instructions to generate music question-answer pairs fromaudio, depth, thermal and IMU data. It has the ability to rep-
+                                                       music captioning and music tagging datasets.resent and work with audio, enabling cross-modal retrieval
+                                                     The first set of instructions guides the MPT model toand composition of modalities through arithmetic operations.
+                                                              generate answers based on the input caption or list of tags2) JukeBox [17] utilizes a multi-scale VQ-VAE and autore-
+                                                                   for the following questions:   1. Describe the music; 2. De-gressive Transformers to represent and generate music.  Its
+                                                                  scribe the music in detail; 3. What do you hear in the audio;music representation capabilities also extend to downstream
+                                                                      4. What can be inferred from the audio. The second set of
+  3MU-LLaMA model                                               instructions guides the MPT model to generate 5 open-ended
+=== PDF PAGE 3 ===
+Fig. 1: Music Understanding LLM (MU-LLaMA). The model is divided into 3 parts: (1) Pretrained MERT Encoder to
+generate music representation; (2) Music Understanding Adapter to fuse the representation into the LLaMA model; (3) The
+LLaMA model that takes input from the adapter to learn music context information in the last (L −1) layers.
+
+
+question-answer pairs, which are related to music emotion,    from the previous layer is also passed to the next layer by a
+tempo, genre, etc., based on the input caption or a list of    skip connection. This process is formulated as follows:
+tags. Some possible generated questions are shown below:     Xi = Xi−1 + L2,i(SiLU(L1,i(Ni(Xi−1)))
+1. What is the mood of this audio; 2. What instruments are                                                      × L3,i(Ni(Xi−1)))
+being used in this audio; 3. What is the tempo of this audio;
+                                                      where X0 is the projected embedding output by the projec-4. What is the overall tone of this audio. The MusicCaps[4]
+                                                                   tion layer, Xi is the embedding after the i-th sub-block of theand MagnaTagATune[15] datasets are used to generate music
+                                                         dense neural network (i ∈{1, 2, 3}), Lj,i denotes the j-thquestion-answer pairs. MusicCaps contains music descrip-
+                                                                     linear layer in the i-th sub-block (j ∈{1, 2, 3}), and Ni de-tions, so we utilize these descriptions to prompt the MPT
+                                                              notes the normalization layer in the i-th sub-block. The finalmodel to generate question-answer pairs through paraphras-
+                                                     embedding X3 with a feature dimension of 4096 is used ining. MagnaTagATune lacks descriptions but provides music
+                                                                the last (L −1) layers of the LLaMA model to provide musictags. In this scenario, we leverage the inference ability of the
+                                                               context information in the question answering process.MPT model to generate suitable question-answer pairs given
+the music tags. Due to space limitations, the instructions and
+some generated sample question-answer pairs will be shown
+in our demo page4.
+
+       4. MU-LLAMA MODEL ARCHITECTURE
+
+Our MU-LLaMA model is built on Meta’s LLaMA[13, 14]
+model using MERT [22] as the music encoder, which em-
+powers the model for music understanding and question an-
+swering. To employ the MERT model, we use a similar ap-
+proach as the LLaMA-Adapter [9]. The architecture of our
+MU-LLaMA model is shown in Figure 1.
+  We use a frozen MERT encoder to generate music fea-
+ture embeddings by stacking the outputs of the encoder’s 24
+hidden layers and 1 output layer. Each hidden layer and the                                                                Fig. 2: A Sub-block Structure of Music Understand-
+output layer have a dimensionality of 1024. This results in a                                                           ing Adapter’s Dense Layers. Each sub-block is composed
+tensor of shape (25, 1024). The subsequent 1D convolutional                                                               of normalization, linear layer, and SiLU activation function
+layer aggregates the feature embedding into a dimension of                                                         components. The input from the previous layer is also passed
+1024. This is then projected to a 4096 dimensional space by                                                                   to the next layer through a skip connection.
+a projection layer and passed through a dense neural network
+containing 3 sub-blocks (see Figure 2). Each sub-block con-       During training, the MERT encoder [22] and LLaMA’s
+sists of components such as normalization, linear layer, and    [13] Transformer layers are frozen while the music under-
+Sigmoid Linear Unit (SiLU) activation function. The input    standing adapter is used for finetuning. The output from the
+                                                              adapter is multiplied to the queries in the multi-headed at-
+  4MU-LLaMA demo page                                           tention in the last (L −1) transformer layers of the LLaMA
+=== PDF PAGE 4 ===
+model. Once the MU-LLaMA model is trained on our Mu-    across all four metrics, particularly excelling in METEOR
+sicQA dataset,  it acquires the ability to answer questions    and ROUGEL.  It outperformed LTU by more than 10% ab-
+given music context and can generate captions as well.           solute in METEOR and ROUGEL, while exceeded LLaMA
+                                                         Adapter by more than 5% absolute in the same metrics.
+            5. EXPERIMENTS AND RESULTS
+                                                                      5.3. Music Captioning
+5.1. Experiment Setup
+                                                               In the subtask of music captioning, we compared four mod-
+Dataset: For the following experiments in this section, the     els, including Whisper Audio Captioning (WAC), MusCaps,
+music audios for evaluation are from the MTG-Jamendo   LTU and LP-MusicCaps, as shown in Table 3. The results
+dataset [25], having no overlap with the music audios of our    demonstrate that our MU-LLaMA model remains the top per-
+MusicQA dataset used for training the MU-LLaMA model.    former in this subtask. We can observe that our MU-LLaMA
+For the music question-answering subtask, we randomly se-   model exhibits significant improvements over the four com-
+lected 500 music tracks from the MTG dataset with at least 5    pared models in terms of BLEU, METEOR, and ROUGEL
+tags. Following the methodology used to create our MusicQA    metrics. The elevated performance of the MU-LLaMA model
+dataset, 9 music QA pairs are generated for each track, result-    can be attributed to the utilization of the pretrained MERT
+ing in a total of 4500 QA pairs for evaluation, referred to as   model for music comprehension and the finetuned LLaMA-2
+MTG-eval-QA. Regarding the music captioning subtask, we   model on our created MusicQA dataset for text generation.
+utilized the MPT model [16] to generate music captions for
+                                                        Table 2: Comparison of models for music question an-1000 randomly selected music tracks with at least 5 tags from
+                                                          swering. The best values of different metrics are made bold.the MTG dataset, referred to as MTG-eval-Cap. These gener-
+ated music QA pairs or music captions serve as the references
+for model evaluation. The instructions used to generate this         Model      B-U↑  M-R↑  R-L↑  BERT-S↑
+evaluation data will be showcased on our demo page.             LTU        0.242   0.274   0.326     0.887
+Model Setup: Our MU-LLaMA model utilizes the MERT    LLaMA Adapter   0.273   0.334   0.413     0.895
+model as the music encoder, followed by a dense neural net-                                        MU-LLaMA    0.306   0.385   0.466     0.901
+work, producing 1024-dimensional music feature vectors. On
+the decoder side, we employ the LLaMA-2 7B model [14] and
+                                                        Table 3: Comparison of models for music captioning. Theinject the music context information obtained from the MERT
+                                                                 best values of different metrics are made bold.encoder into the top 19 layers (L = 20) of the LLaMA-2
+7B model. Our MU-LLaMA model was initially pretrained
+                                                        Model     B-U↑  M-R↑  R-L↑  BERT-S↑on the Alpaca Instruction-Following dataset and the Music-
+Caps subset of the MusicQA dataset, and then finetuned on       WAC       0.127   0.114   0.135     0.847
+the MTT subset of the MusicQA dataset. The base learn-       MusCaps     0.121   0.125   0.140     0.849
+ing rate for both pretraining and finetuning was set to 0.0001        LTU       0.212   0.206   0.235     0.875
+and batch size was set to 1 during the whole pretraining and                                                     LP-MusicCaps   0.227   0.177   0.227     0.877
+finetuning processes. For the training epoch, the pretraining
+                                           MU-LLaMA    0.278   0.261   0.312     0.888
+stage was set to 150 while the finetuning stage was set to 20.
+Gradient accumulation strategy was employed in both train-
+ing stages to save GPU memory, achieving a larger effective                          6. CONCLUSION
+batch size.
+Evaluation Metric: We evaluate the models using BLEU    This paper introduces the MU-LLaMA model, designed for
+(B-U) [26], METEOR (M-R) [27] ROUGEL (R-L) [28] and    enhancing music-enabled question answering and captioning.
+BERT-Score (BERT-S) [29] which are common evaluation    Additionally, we present a methodology to construct music
+metrics for text generation. For the BLEU score, a weighted    question answering datasets by leveraging existing music
+average of BLEU1, BLEU2, BLEU3 and BLEU4 (weight =    captioning and tagging datasets. The proposed MU-LLaMA
+0.25 for each) is used.                                   model exhibits superior performance in both music question
+                                                         answering and music captioning tasks, surpassing the current
+5.2. Music Question Answering                                  state-of-the-art models while demonstrating strong general-
+                                                                   ization capabilities. Subsequent investigations are anticipated
+We conducted experiments on the music question answering
+                                                                   to center around the comprehension of speakers in the context
+substask using a few available LLM based models capable
+                                                               of question answering related to the lyrical content in music.
+of answering questions for input music, including LLaMA-
+                                                                 Additionally, there is potential to harness the MU-LLaMA
+Adapter [9, 30] with ImageBind encoder and LTU model,
+                                                    model to curate datasets intended for text-to-music genera-
+as shown in Table 2.  The results indicate that our MU-
+                                                                        tion, thereby enhancing the efficacy of T2M-Gen models.
+LLaMA model outperformed the other two compared models
+=== PDF PAGE 5 ===
+                         7. REFERENCES                            [15] Edith Law, Kris West, Michael I Mandel, et al., “Evaluation
+                                                                           of Algorithms Using Games: The Case of Music Tagging,” in
+ [1] Jade Copet, Felix Kreuk, Itai Gat, Tal Remez, David Kant,         ISMIR. Citeseer, 2009, pp. 387–392.
+     Gabriel Synnaeve, Yossi Adi, and Alexandre D´efossez, “Sim-
+                                                                      [16] MosaicML NLP Team  et  al.,   “Introducing MPT-7B: A
+     ple and Controllable Music Generation,”   arXiv preprint
+                                                  New Standard for Open-Source, Commercially Usable LLMs,”
+     arXiv:2306.05284, 2023.
+                                                                      2023.
+ [2] Prafulla Dhariwal, Heewoo Jun, Christine Payne, Jong Wook
+                                                                      [17] Rodrigo Castellon, Chris Donahue, and Percy Liang, “Codified    Kim, Alec Radford, and Ilya Sutskever,  “Jukebox: A Gen-
+                                                               Audio Language Modeling Learns Useful Representations for      erative Model for Music,”  arXiv preprint arXiv:2005.00341,
+                                                               Music Information Retrieval,” in ISMIR, 2021, pp. 88–96.     2020.
+                                                                      [18] Aurora Linh Cramer, Ho-Hsiang Wu, Justin Salamon, and [3] Flavio  Schneider,  Zhijing  Jin,  and Bernhard  Sch¨olkopf,
+                                                                    Juan Pablo Bello,  “Look, Listen, and Learn More: Design     “Moˆusai: Text-to-Music Generation with Long-Context Latent
+                                                                    Choices for Deep Audio Embeddings,”   in ICASSP. IEEE,      Diffusion,” arXiv preprint arXiv:2301.11757, 2023.
+                                                                      2019, pp. 3852–3856.
+ [4] Andrea Agostinelli, Timo I Denk, Zal´an Borsos, Jesse En-
+      gel, Mauro Verzetti, Antoine Caillon, Qingqing Huang, Aren     [19] Yusong Wu, Ke Chen, Tianyu Zhang, et al., “Large-Scale Con-
+     Jansen, Adam Roberts, Marco Tagliasacchi,  et  al.,  “Mu-           trastive Language-Audio Pretraining with Feature Fusion and
+     sicLM:  Generating Music From  Text,”    arXiv  preprint         Keyword-to-Caption Augmentation,” in ICASSP. IEEE, 2023,
+     arXiv:2301.11325, 2023.                                              pp. 1–5.
+ [5]  Ilaria Manco, Emmanouil Benetos, Elio Quinton, and Gy¨orgy     [20] Ho-Hsiang Wu, Prem Seetharaman, Kundan Kumar, and
+     Fazekas, “MusCaps: Generating Captions for Music Audio,”         Juan Pablo Bello, “Wav2CLIP: Learning Robust Audio Rep-
+      in IJCNN. IEEE, 2021, pp. 1–8.                                         resentations From CLIP,” in ICASSP. IEEE, 2022, pp. 4563–
+                                                                      4567. [6] Xinhao Mei, Xubo Liu, Qiushi Huang, Mark D Plumbley,
+     and Wenwu Wang,  “Audio Captioning Transformer,”  arXiv     [21] Alec Radford, Jong Wook Kim, Chris Hallacy, et al., “Learn-
+     preprint arXiv:2107.09817, 2021.                                    ing Transferable Visual Models from Natural Language Super-
+ [7] Xuenan Xu, Zeyu Xie, Mengyue Wu, and Kai Yu,  “The           vision,” in ICML. PMLR, 2021, pp. 8748–8763.
+    SJTU System for DCASE2022 Challenge Task 6: Audio Cap-     [22] Yizhi Li, Ruibin Yuan, Ge Zhang, et al., “MERT: Acoustic
+     tioning with Audiotext Retrieval Pre-training,”  Tech. Rep.,        Music Understanding Model with Large-Scale Self-supervised
+    DCASE2022 Challenge, 2022.                                          Training,” arXiv preprint arXiv:2306.00107, 2023.
+ [8] SeungHeon Doh, Keunwoo Choi, Jongpil Lee, and Juhan     [23] Chieh-Hsin Lai, Dongmian Zou, and Gilad Lerman, “Robust
+    Nam, “LP-MusicCaps: LLM-Based Pseudo Music Caption-         Vector Quantized-Variational Autoencoder,”  arXiv preprint
+      ing,” arXiv preprint arXiv:2307.16372, 2023.                        arXiv:2202.01987, 2022.
+ [9] Renrui Zhang,  Jiaming Han, Aojun Zhou,  Xiangfei Hu,                                                                      [24] Christian Sch¨orkhuber and Anssi Klapuri, “Constant-Q Trans-
+      Shilin Yan, Pan Lu, Hongsheng Li, Peng Gao, and Yu Qiao,                                                                form Toolbox for Music Processing,” in SMC, 2010, pp. 3–64.
+    “LLaMA-Adapter: Efficient Fine-tuning of Language Models
+                                                                      [25] Dmitry Bogdanov, Minz Won,  Philip Tovstogan,  Alastair     with Zero-init Attention,”  arXiv preprint arXiv:2303.16199,
+                                                                                   Porter, and Xavier Serra, “The MTG-Jamendo Dataset for Au-     2023.
+                                                                         tomatic Music Tagging,” ICML, 2019.
+[10] Mustafa Shukor, Corentin Dancette, Alexandre Rame, and
+     Matthieu Cord, “Unified Model for Image, Video, Audio and     [26] Kishore Papineni, Salim Roukos, Todd Ward, and Wei-Jing
+     Language Tasks,” arXiv preprint arXiv:2307.16184, 2023.            Zhu, “BLEU: A Method for Automatic Evaluation of Machine
+                                                                               Translation,” in ACL, 2002, pp. 311–318.
+[11] Yuan Gong, Hongyin Luo, Alexander H Liu, Leonid Karlin-
+      sky, and James Glass, “Listen, Think, and Understand,” arXiv     [27] Satanjeev Banerjee and Alon Lavie, “METEOR: An Auto-
+     preprint arXiv:2305.10790, 2023.                                   matic Metric for MT Evaluation with Improved Correlation
+                                                                      with Human Judgments,” in ACL Workshop, 2005, pp. 65–72.
+[12] Rohit Girdhar,  Alaaeldin El-Nouby, Zhuang Liu, Mannat
+     Singh, Kalyan Vasudev Alwala, Armand Joulin, and Ishan     [28] Chin-Yew Lin, “ROUGE: A Package for Automatic Evaluation
+     Misra,  “ImageBind: One Embedding Space To Bind Them          of Summaries,” in Text summarization branches out, 2004, pp.
+      All,” in CVPR, 2023, pp. 15180–15190.                            74–81.
+
+[13] Hugo  Touvron,  Thibaut  Lavril,  Gautier  Izacard,  Xavier     [29] Tianyi Zhang*, Varsha Kishore*, Felix Wu*, Kilian Q. Wein-
+     Martinet, Marie-Anne Lachaux, Timoth´ee Lacroix, Baptiste          berger, and Yoav Artzi, “BERTScore: Evaluating Text Gener-
+      Rozi`ere, Naman Goyal, Eric Hambro, Faisal Azhar, et al.,          ation with BERT,” in ICLR, 2020.
+    “LLaMA: Open and Efficient Foundation Language Models,”                                                                      [30] Peng Gao, Jiaming Han, Renrui Zhang, Ziyi Lin, Shijie Geng,
+     arXiv preprint arXiv:2302.13971, 2023.                                                               Aojun Zhou, Wei Zhang, Pan Lu, Conghui He, Xiangyu Yue,
+[14] Hugo Touvron, Louis Martin, Kevin Stone, Peter Albert, Am-           et al., “LLaMA-Adapter V2: Parameter-Efficient Visual In-
+     jad Almahairi, Yasmine Babaei, Nikolay Bashlykov, Soumya           struction Model,” arXiv preprint arXiv:2304.15010, 2023.
+      Batra, Prajjwal Bhargava, Shruti Bhosale, et al.,  “LLaMA
+      2: Open Foundation and Fine-Tuned Chat Models,”  arXiv
+     preprint arXiv:2307.09288, 2023.

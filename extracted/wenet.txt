@@ -1,0 +1,369 @@
+=== PDF PAGE 1 ===
+         WeNet: Production Oriented Streaming and Non-streaming End-to-End
+                            Speech Recognition Toolkit
+
+           Zhuoyuan Yao1,3, Di Wu2,3, Xiong Wang1, Binbin Zhang2,3, Fan Yu1, Chao Yang2,3, Zhendong
+                                       Peng2,3, Xiaoyu Chen2,3, Lei Xie1∗, Xin Lei2
+
+           1Audio, Speech and Language Processing Group (ASLP@NPU), School of Computer Science,
+                              Northwestern Polytechnical University, Xi’an, China
+                      2Mobvoi Inc., Beijing, China, 3WeNet Open Source Community
+               zhyyao@npu-aslp.org di.wu@mobvoi.com fyu@npu-aslp.org binbinzhang@mobvoi.com
+           fyu@npu-aslp.org chaoyang@mobvoi.com zhendong.peng@mobvoi.com xiaoyu.chen@mobvoi.com
+                                    lxie@nwpu.edu.cn mikelei@mobvoi.com
+
+
+                         Abstract                       E2E models to run in a streaming manner, such as LAS [8]
+                                                                      and Transformer [15]. Either great effort is required or obvi-
+            In this paper, we propose an open source speech recognition       ous accuracy loss is introduced to make such model work in the
+              toolkit called WeNet, in which a new two-pass approach named       streaming fashion [16, 17, 18].2021
+         U2 is implemented to unify streaming and non-streaming end-           Second, unifying streaming and non-streaming modes.
+            to-end (E2E) speech recognition in a single model. The main       Streaming and non-streaming systems are usually developed
+            motivation of WeNet is to close the gap between the research        separately. Unifying streaming and non-streaming in a singleDec     and deployment of E2E speech recognition models.  WeNet      model can reduce the development effort, training cost as well
+            provides an efﬁcient way to ship automatic speech recogni-        as deployment cost, which is also preferred for production adop-
+             tion (ASR) applications in real-world scenarios, which is the        tion [19, 20, 21, 22].29
+          main difference and advantage to other open source E2E speech            Third, the production problem, which is the most impor-
+             recognition toolkits. We develop a hybird connectionist tempo-        tant problem we care about during the WeNet design. Great ef-
+               ral classiﬁcation (CTC)/attention architecture with transformer         forts are required to promote the E2E model into a real produc-
+            or conformer as encoder and an attention decoder to rescore th        tion application. So we have to carefully design the inference
+        CTC hypotheses. To achieve streaming and non-streaming in a      workﬂow in terms of model architecture, applications and run-
+           uniﬁed model, we use a dynamic chunk-based attention strategy       time platforms. Due to the working manner of autoregressive[cs.SD]     which allows the self-attention to focus on the right context with      beam search decoding, the workﬂow of most E2E model archi-
+          random length. Our experiments on the AISHELL-1 dataset        tecture is extremely complicated. Also, the cost of computation
+          show that our model achieves 5.03% relative character error rate       and memory should be considered during the model deployment
+          (CER) reduction in non-streaming ASR compared to a stan-      on edge devices. As for runtime platforms, although there are
+            dard non-streaming transformer.  After model quantiﬁcation,        various platforms can be used to do neural network inference,
+            our model achieves reasonable RTF and latency at runtime. The       such as ONNX (Open Neural Network Exchange), LibTorch in
+              toolkit is publicly available at https://github.com/mobvoi/wenet.        Pytorch, TensorRT[23], OpenVINO, MNN[24] and NCNN, it
+           Index Terms: WeNet, Production oriented, U2                                still requires both speech processing and advanced deep learn-
+                                                                               ing optimization knowledge to select the best one for speciﬁc
+                           1. Introduction                             applications.
+                                                                                     In this work, we present WeNet to address the above prob-
+            End-to-end (E2E) automatic speech recognition (ASR) models                                                                               lems. “We” in WeNet is inspired by “WeChat”1, which means
+           have gained more and more attention over the last few years,                                                                             connection and share, and “Net” is from Espnet [25] since we
+           such as connectionist temporal classiﬁcation (CTC) [1, 2], re-                                                                         have referred to a lot of excellent designs in Espnet. Espnet is
+             current neural network transducer (RNN-T), [3, 4, 5, 6] and at-                                                                                   the most popular open source platform for end-to-end speech
+             tention based encoder-decoder (AED) [7, 8, 9, 10, 11]. Com-                                                                                     research.   It mainly focuses on end-to-end ASR, and adopts
+            pared with the conventional hybrid ASR framework, the most                                                                            widely-used dynamic neural network toolkits Chainer and Py-arXiv:2102.01547v5      attractive merit of E2E models is the extremely simpliﬁed train-       Torch as the main deep learning engine. By contrast, the main
+            ing procedure.                                                                               motivation of WeNet is to close the gap between research and
+               Recent work [12, 13, 14] also shows that E2E systems have                                                                              production of E2E speech recognition models. On the produc-
+            surpassed conventional hybrid ASR systems in the standard of                                                                                       tion oriented principles, WeNet adopts the following implemen-
+          word error rate (WER). Considering the foregoing mentioned                                                                                            tations.  First, we propose a new two-pass framework namely
+            advantages of E2E models, deploying the emerging ASR frame-                                                       U2 to solve the uniﬁed streaming and non-streaming problem.
+          work into real-world productions becomes necessary. However,                                                                          Second, from model training to deployment, WeNet only de-
+            deploying an E2E system is not easy and there are a lot of prac-                                                                        pends on PyTorch and it’s ecosystem. The key advantages of
+               tical problems to be solved.                                                             WeNet are as follows.
+                    First, the streaming problem. Streaming inference is es-                                                                          Production ﬁrst and production ready: The Python code
+              sential for many scenarios that require the ASR system to re-                                                                                 of WeNet meets the requirements of TorchScript, so the model
+           spond quickly with low latency. However, it is difﬁcult for some
+                                                                            1WeChat is the most popular instant messaging platform on mobile
+              ∗Lei Xie is corresponding author                                       devices in Chinese society.
+=== PDF PAGE 2 ===
+trained by WeNet can be directly exported by Torch Just In Time        inputs [t + 1, t + 2, ..., t + C] and every chunk attends on itself
+(JIT) and LibTorch is used for inference. There is no gap be-       and all the previous chunks, so the whole latency for the CTC
+tween research and production models.                          Decoder in the ﬁrst pass only depends on the chunk size. When
+   Uniﬁed solution for streaming and non-streaming ASR:        the chunk size is limited, it works in a streaming way; other-
+WeNet adopts the U2 framework to achieve an accurate, fast and       wise it works in a non-streaming way. Secondly, the chunk size
+uniﬁed E2E model, which is favorable for industry adoption.             is varied dynamically from 1 to the max length of the current
+    Portable runtime: Several runtimes are provided to show        training utterance in the training, so the trained model learns to
+how to host WeNet trained models on different platforms, in-        predict with arbitrary chunk size. Empirically, a larger chunk
+cluding server (x86) and embedded (ARM in Android plat-        size gives better results with higher latency, so we can easily
+forms).                                                           balance the accuracy and latency by tuning the chunk size dur-
+    Light weight: WeNet is designed speciﬁcally for E2E       ing the runtime.
+speech recognition with clean and simple code and all based
+on PyTorch and its ecosystem. So it has no dependencies on        2.1.2. Decoding
+Kaldi[26], which simpliﬁes installation and usage.
+                                                       To compare and evaluate different parts of the joint CTC/AED
+   Our experiments has shown that, WeNet is a easy-learned
+                                                         model during the Python based decoding process in the research
+speech recognition toolkit with an end-to-end solution from re-
+                                                                          stage, WeNet supports four decoding modes as follows:
+search to production. In this paper, we will describe the model
+architecture, system design and runtime benchmark including              • attention: apply standard autoregressive beam search on
+real-time factor (RTF) and latency.                                           the AED part of the model.
+                                                                                       • ctc greedy search:  apply CTC greedy search on the
+                    2. WeNet                        CTC part of the model, CTC greedy search is super faster
+                                                                         than other modes.
+2.1. Model Architecture
+                                                                                       • ctc preﬁx beam search: apply CTC preﬁx beam search
+As we aim to address the streaming, unifying and production            on the CTC part of the model, which can give the n-best
+problem, the solution should be simple and easy to build and               candidates.
+convenient to be applied at runtime, while keeping good perfor-
+                                                                                       • attention rescoring: ﬁrst apply CTC preﬁx beam search
+mance.
+                                                              on the CTC part of the model to generate n-best candi-
+   U2, a uniﬁed two-pass joint CTC/AED model gives a good
+                                                                                 dates, and then rescore the n-best candidates on the AED
+solution to the problems.  As shown in Figure 1, U2 con-
+                                                                     decoder part with corresponding encoder output.
+sists of three parts, Shared Encoder, CTC Decoder and Atten-
+tion Decoder. The Shared Encoder consists of multiple Trans-          During the development runtime stage, WeNet supports the
+former [15] or Conformer [27] layers which only takes limited        attention rescoring decodeing mode only since it’s our ultimate
+right contexts into account to keep a balanced latency. The CTC        solution for production.
+Decoder consists of a linear layer, which transforms the Shared
+Encoder output to the CTC activation while the Attention De-        2.2. System Design
+coder consists of multiple Transformer decoder layers.  Dur-                                                       The overall design stack of WeNet is shown in Figure 2. Note
+ing the decoding process, the CTC Decoder runs in a streaming                                                                            that the bottom stack is fully based on PyTorch and it’s ecosys-
+mode in the ﬁrst pass and the Attention Decoder is used in the                                                                 tem. The middle stack consists of two parts. When we develop
+second pass to give a more accurate result.                                                                a research model, TorchScript is used for developing models,
+                              Rescore                                       Torchaudio is used for on-the-ﬂy feature extraction, Distributed
+                                                            Data Parallel (DDP) is used for distributed training, torch Just
+              CTC Decoder                       Attention Decoder                    In Time (JIT) is used for model exportation, PyTorch quantiza-
+                                                                         tion is used to quantize model, and LibTorch is used for pro-
+                                                                  duction runtime. LibTorch Production is for hosting produc-
+                                                                         tion model, which is designed to support various hardwares and
+                                 Shared Encoder                                  platforms like CPU, GPU (CUDA) Linux, Android, and iOS.
+                                                       The top stack shows typical research to production pipeline in
+                                                         WeNet. The following subsections will go through the detailed
+     Figure 1: Two pass CTC and AED joint architecture            design of these modules.
+
+
+                                                                                                                          Training       Decoding        Export       Runtime: X86/Android2.1.1. Training                                                                                   PreparationData
+
+The CTC loss and AED loss are combined in the training of U2:
+                                                                                                          Research (torchaudio/TorchScript/DDP）                LibTorch Production
+
+ Lcombined (x, y) = λLCTC (x, y) + (1 −λ)LAED (x, y) (1)
+                                                                                                                               PyTorch
+where x is the acoustic feature, y is the corresponding label,
+LCTC (x, y) and LAED (x, y) are the CTC and AED loss respec-
+tively while λ is a hyperparameter which balances the impor-                    Figure 2: The design stack of WeNet
+tance of CTC and AED loss.
+                                                                            2.2.1. Data Preparation
+   As described before, our U2 can work in streaming mode
+when the Shared Encoder doesn’t need information of the full       There is no need for any ofﬂine feature extraction in the data
+utterance. We adopt a dynamic chunk training technique to        preparation stage since we use on-the-ﬂy feature extraction in
+unify the non-streaming and streaming model.  Firstly, the in-        training. WeNet just needs a Kaldi format transcript, a wave list
+put is split into several chunks by a ﬁxed chunk size C with       ﬁle and a model unit dictionary to create input ﬁle.
+=== PDF PAGE 3 ===
+2.2.2. Training                                                       best models which have a lower loss on the development set
+                                                                 during training.
+The training stage in WeNet has the following key features.
+   On-the-ﬂy feature extraction: this is based on Torchau-        3.1. Uniﬁed model evaluation
+dio which can generate the same Mel-ﬁlter banks feature as
+Kaldi does. Since the feature is extracted on-the-ﬂy from the     We ﬁrst evaluate a non-streaming model (M1) as our baseline
+raw PCM data, we can perform data augmentation on raw PCM      which is trained and inferenced by full attention and another
+at both time and frequency levels, and ﬁnally feature level at the       uniﬁed model (M2) with a dynamic chunk strategy. M2 is in-
+same time, which enrich the diversity of data.                        ferenced with different chunk sizes (full/16/8/4) at decoding,
+                                                          where full means full attention non-streaming case and 16/8/4    Joint CTC/AED training: joint training speeds up the con-
+                                                                                     is for the streaming case.vergence of the training, improves the stability of the training as
+well as gives better recognition results.                             Table 1: Uniﬁed model evaluation on AISHELL-1 test set with
+    Distributed training:  WeNet supports multiple GPUs      CER(%).
+training with DistributedDataParallel in PyTorch in order to
+make full use of multi-worker multi-gpu resources to achieve                                   M2
+                                                                           decoding method     M1
+a higher linear speedup.                                                                                                               full    16    8     4
+
+                                                                                            attention                 5.69   6.04   6.35   6.45   6.70
+2.2.3. Decoding                                                                        ctc greedy search        5.92   6.28   6.99   7.39   7.89
+                                                                                            ctc preﬁx beam search   5.91   6.28   6.98   7.40   7.89
+A set of Python tools are provided to recognize wave ﬁles and               attention rescoring       5.30   5.52   6.05   6.28   6.62
+compute accuracy in different decode modes. These tools help
+users to validate and debug the model before deploying it in         As shown in Table 1, the uniﬁed model not only shows com-
+production. All the decoding algorithms in Section  2.1.2 are        parable results to the non-streaming model on the full attention
+supported.                                                        case but also gives promising results on the streaming case with
+                                                                      limited chunk size 16/8/4, which veriﬁes the effectiveness of the
+2.2.4. Export                                               dynamic chunk training strategy.
+                                                            Comparing the four different decoding modes, the atten-
+As a WeNet model is implemented in TorchScript, it can be ex-        tion rescoring mode can always improve on the CTC results
+ported by torch JIT to the production directly and safely. Then        in both the non-streaming mode and the uniﬁed mode.  The
+the exported model can be hosted by using the LibTorch library        ctc greedy search and ctc preﬁx beam search have almost the
+in runtime while both ﬂoat-32 model and quantized int-8 model      same performance, and they degrade signiﬁcantly as the chunk
+are supported. Using a quantized model can double the infer-        size decreases.  The attention rescoring mode alleviates the
+ence speed or even more when hosted on embedd devices such       performance degradation of the ctc preﬁx beam search results
+as ARM based Android and iOS platform.                          while the attention mode degrades the performance slightly.
+                                                          The attention rescoring mode is faster and has a better RTF
+2.2.5. Runtime                                                    than the attention mode since the attention mode is an autore-
+                                                                      gressive procedure while the attention rescoring mode is not.Currently, we support hosting WeNet production model on two
+                                                                      Overall, the attention rescoring mode not only shows promis-mainstream platforms, namely x86 as server runtime and An-
+                                                                   ing results but also has a lower RTF. As a result, the dynamicdroid as on-device runtime. A C++ API Library and runnable
+                                                          chunk based uniﬁed model with attention rescoring decoding isdemos for both platforms are provided while the users can also
+                                                                our choice for production. So only the attention rescoring modeimplement their customized system by using the C++ library.
+                                                                                     is supported at runtime.We carefully evaluated the three key metrics of an ASR system,
+which are accuracy, real-time factor (RTF), and latency. The
+                                                                            3.2. Runtime benchmark
+results reported in Section 3.2 will show that WeNet is suitable
+for many ASR applications including service API and on-device       This section will show the quantization, RTF, and latency
+voice assistants.                                              benchmarks on the uniﬁed model M2 described above. We ﬁn-
+                                                                   ished benchmarks on a server x86 platform and an on-device
+                3. Experiments               ARM Android platform respectively.
+                                                                  For the cloud x86 platform, the CPU is 4 cores Intel(R)
+We carry out our experiments on the open-source Chinese Man-      Xeon(R) CPU E5-2620 v4 @ 2.10GHz with 16G memory in
+darin speech corpus AISHELL-1 [28], which contains a 150-         total. Only one thread is used for CPU threading and Torch-
+hour training set, a 10-hour development set and a 5-hour test        Script inference 2 for each utterance since the cloud service re-
+set. The test set contains 7,176 utterances in total. As for acous-        quires parallel processing, and a single thread avoids perfor-
+tic features, the 80-dimensional log Mel-ﬁlter banks (FBANK)      mance degradation in parallel processing.  For the on-device
+are computed on-the-ﬂy by Torchaudio with a 25ms window       Android, the CPU is 4 cores Qualcomm Snapdragon 865 with
+and a 10ms shift. Besides, SpecAugment [29] is applied 2 fre-     8G memory and a single thread is used for the on-device infer-
+quency masks with maximum frequency mask (F = 10), and        ence.
+2 time masks with maximum time mask (T = 50) to alleviate
+over-ﬁtting. Two convolution sub-sampling layers with kernel        3.2.1. Quantization
+size 3*3 and stride 2 are used in the front of the encoder. For
+                                                           Here we just compare CER before and after quantization. Asmodel parameters, we use 12 transformer layers for the encoder
+                                                       shown in Table 2, CER is comparable before and after quanti-and 6 transformer layers for the decoder. Adam optimizer is
+used with a learning rate schedule with 25,000 warm-up steps.            2https://pytorch.org/docs/stable/notes/cpu threading torchscript inf
+Moreover, we obtain our ﬁnal model by averaging the top-K        erence.html
+=== PDF PAGE 4 ===
+                                                                 Table 5: 15,000-hour Mandarin speech data trained U2 and
+zation. CER of the ﬂoat model is slightly different from what         static full attention (Conformer), tested on three test sets in CER
+we listed in Table 1 because the result in Table 1 is evaluated by       (%). Utt Dur (s) denotes average utterance duration in seconds.
+Python research tools while that in Table 2 here is evaluated by                                           U2
+runtime tools.                                                                                   test set      Utt Dur (s)   Conformer      full     16
+
+Table 2: CER before and after quantization on AISHELL-1 test          AISHELL-1       5.01         3.96       3.70     4.41
+set. All results are evaluated using runtime tools.                     TV           2.99         10.96      11.61   13.03
+                                                                             Conversation      2.69         12.84      13.86   15.07
+
+    quantization/decoding chunk    full    16     8     4
+                                                                            3.3. 15,000-hour Task
+   NO (ﬂoat32)                  5.58   6.03   6.27   6.60
+   YES (int8)                    5.59   6.06   6.28   6.64       We further train the proposed U2 model using a 15,000-hour
+                                                           Mandarin dataset collected from various domains which include
+3.2.2. RTF                                                                talk show, TV play, podcast and radio broadcast to show our
+                                                               model’s ability on an industry-scale dataset. The model is eval-
+As shown in Table 3, RTF increases as the chunk size decreases       uated on three test sets.
+since smaller chunk requires more iterations for forward com-       We use Conformer [27] as our shared encoder while the
+putation. Further, quantization can bring about 2 times speedup       decoder is a transformer as same as the previous experiments.
+on on-device (Android) and a slight improvement on server      Conformer adds convolution module on the basis of transformer
+(x86).                                                           so it can capture both local and global context and get better re-
+                                                                              sults on different ASR tasks. Specially, the causal convolution
+                 Table 3: RTF benchmark
+                                                                                     is used for chunk training of Conformer and we add extra 3
+  model/decoding chunk          full     16      8       4             dimensional pitch features concatenated with 80-dimensional
+                                               FBANK. We keep the main structure of the encoder in pre-
+   server (x86) ﬂoat32           0.079   0.095   0.128   0.186
+                                                                  vious experiments and only change the transformer layers to
+   server (x86) int8             0.072   0.081   0.098   0.134
+   on-device (Android) ﬂoat32   0.164   0.251   0.350   0.505        12 conformer layers with multi-head attention (4 heads). Each
+   on-device (Android) int8      0.082   0.114   0.130   0.201         conformer layer uses 384 attention dimension and 2048 feed
+                                                               forward dimension.  Besides, accumulating grad is also used
+                                                                         to stabilize training and we update parameters every 4 steps.
+3.2.3. Latency                                                              Moreover, we obtain our ﬁnal model by averaging the top-10
+                                                                       best models which have a lower loss on the evaluation set dur-For latency benchmark, we create a WebSocket server/client to
+                                                                   ing training. We train a full context conformer CTC model andsimulate a real streaming application because this benchmark
+                                                                a U2 model using dynamic chunk training. Three test sets areis only carried out on the server x86 platform. The average
+                                                              used to evaluate these models, including AISHELL-1, TV do-latency we evaluated is described here. Model latency (L1):
+                                                         main and conversation domain. The U2 model works on at-the waiting time introduced by the model structure.  For our
+                                                                        tention rescoring decoding mode while the conformer modelchunk based decoding, the average waiting time is half of the
+                                                          works on the attention decoding mode. As shown in Table 5, wechunk theoretically. And the total model latency of our model
+                                                             can see that U2 achieves comparable results with the Conformeris (chunk/2∗4+6)∗10 (ms), where 4 is the subsampling rate,
+                                                                     baseline in general and even better results on AISHELL-1 test6 is the lookahead introduced by the ﬁrst two CNN layers in the
+                                                                             set when using full attention during inference. When the chunkencoder and 10 is the frame shift. Rescoring cost (L2): the time
+                                                                         size is 16, the CER does not get obviously worse.cost on the second pass attention rescoring. Final latency (L3):
+                                                          To analyse why U2 model perform better on the AISHELL-the user (client) perceived latency, which is the time difference
+                                                         1 task, we collect the average utterance duration in each testbetween the user stopping speaking and getting the recognition
+                                                                             set shown in Table 5. Since the average utterance duration inresult. When our ASR server receives the speech ending signal,
+                                                   AISHELL-1 is much longer than that in the other two test sets,it ﬁrst forwards the left speech for CTC searching, and then does
+                                                   AISHELL-1 task may need stronger global information mod-the second pass attention rescoring, so rescoring cost is part of
+                                                                       eling ability. The U2 model can use the attention decoder tothe ﬁnal latency. The network latency also should be taken into
+                                                                     rescore the CTC hypotheses, which makes it more favourableaccount for a real production but it is negligible, since we test
+                                                                         to the AISHELL-1 task.the server/client on the same machine.
+
+Table 4: Latency benchmark on the server x86 platform with                       4. Conclusions
+simulated WebSocket server/client.
+                                            We present a new open source production oriented E2E speech
+                                                                     recognition toolkit named WeNet, providing a uniﬁed solution
+        decoding chunk   L1 (ms)   L2 (ms)   L3 (ms)
+                                                                         for streaming and non-streaming application. This paper intro-
+        16              380       115       142                  duces the model structure behind the toolkit, system design and
+        8               220       115       135                  benchmarks. The whole toolkit is well designed, lightweight
+        4               140       114       130
+                                                           and shows great performance on an open dataset and an internal
+                                                                        large dataset. Wenet has already supported custom language
+   As shown in Table 4, the rescoring costs are almost the                                                         model in runtime, by adopting n-gram ad WFST. In addition,
+same for different chunk sizes and this is reasonable since                                                        Wenet has also supported gRPC-based speech recognition mi-
+rescoring computation is invariant to chunk size. Besides, the ﬁ-                                                                     croservice framework applications.  More featured functions
+nal latency is dominated by the rescoring cost which means we                                                                         will be updated in the future. Please stay tuned and visit our
+can further reduce the ﬁnal latency by reducing the rescoring                                                                 website https://github.com/wenet-e2e/wenet for more updates.
+cost. At last, the ﬁnal latency increases slightly as the decoding
+chunk varies from 4 to 8 and from 8 to 16.
+=== PDF PAGE 5 ===
+                 5. References                                [19]  J. Yu, W. Han, A. Gulati, C.-C. Chiu, B. Li, T. N. Sainath, Y. Wu,
+                                                                       and R. Pang, “Universal ASR: Unify and improve streaming asr
+ [1] A. Graves, S. Fern´andez, F. Gomez, and J. Schmidhuber, “Con-                                                                             with full-context modeling,” arXiv preprint arXiv:2010.06030,
+      nectionist temporal classiﬁcation:  labelling unsegmented se-                                                                            2020.
+     quence data with recurrent neural networks,” in Proceedings of
+      the 23rd international conference on Machine learning, 2006, pp.         [20] A. Tripathi, J. Kim, Q. Zhang, H. Lu, and H. Sak, “Transformer
+     369–376.                                                                      transducer: One model unifying streaming and non-streaming
+                                                                            speech recognition,” arXiv preprint arXiv:2010.03192, 2020.
+ [2] D. Amodei, S. Ananthanarayanan, R. Anubhai, J. Bai, E. Bat-
+      tenberg, C. Case, J. Casper, B. Catanzaro, Q. Cheng, G. Chen         [21] K. Hu, T. N. Sainath, R. Pang, and R. Prabhavalkar, “Deliberation
+      et al., “Deep speech 2: End-to-end speech recognition in english            model based two-pass end-to-end speech recognition,” in ICASSP
+     and mandarin,” in International conference on machine learning,            2020-2020 IEEE International Conference on Acoustics, Speech
+     2016, pp. 173–182.                                                 and Signal Processing (ICASSP).  IEEE, 2020, pp. 7799–7803.
+ [3] A. Graves, “Sequence transduction with recurrent neural net-         [22] K. Hu, R. Pang, T. N. Sainath, and T. Strohman, “Transformer
+     works,” arXiv preprint arXiv:1211.3711, 2012.                             based deliberation for two-pass speech recognition,” in 2021 IEEE
+                                                                        Spoken Language Technology Workshop (SLT).  IEEE, 2021, pp.
+ [4] A. Graves, A.-r. Mohamed, and G. Hinton, “Speech recognition
+                                                                           68–74.
+     with deep recurrent neural networks,” in IEEE international con-
+      ference on acoustics, speech and signal processing (ICASSP).         [23] H. Vanholder, “Efﬁcient inference with tensorrt,” 2016.
+     IEEE, 2013, pp. 6645–6649.                                            [24] X. Jiang, H. Wang, Y. Chen, Z. Wu, L. Wang, B. Zou, Y. Yang,
+ [5] X. Wang, Z. Yao, X. Shi, and L. Xie, “Cascade RNN-Transducer:              Z. Cui, Y. Cai, T. Yu, C. Lv, and Z. Wu, “MNN: A universal
+      Syllable based streaming on-device mandarin speech recognition            and efﬁcient inference engine,” in Machine Learning and Systems
+     with a syllable-to-character converter,” in 2021 IEEE Spoken Lan-             (MLSys), 2020.
+     guage Technology Workshop (SLT).  IEEE, 2021, pp. 15–21.                                                                             [25]  S. Watanabe, T. Hori, S. Karita, T. Hayashi, J. Nishitoba, Y. Unno,
+ [6]  S. Wang, P. Zhou, W. Chen, J. Jia, and L. Xie, “Exploring rnn-            N. E. Y. Soplin,  J. Heymann, M. Wiesner, N. Chen et  al.,
+      transducer for chinese speech recognition,” in 2019 Asia-Paciﬁc              “Espnet: End-to-end speech processing toolkit,” arXiv preprint
+     Signal and Information Processing Association Annual Summit             arXiv:1804.00015, 2018.
+     and Conference (APSIPA ASC).  IEEE, 2019, pp. 1364–1369.                                                                             [26] D. Povey, A. Ghoshal, G. Boulianne, L. Burget, O. Glembek,
+ [7]  J. Chorowski, D. Bahdanau, K. Cho, and Y. Bengio, “End-to-end            N. Goel, M. Hannemann, P. Motlicek, Y. Qian, P. Schwarz et al.,
+     continuous speech recognition using attention-based recurrent nn:            “The Kaldi speech recognition toolkit,” in IEEE 2011 workshop
+      First results,” in NIPS 2014 Workshop on Deep Learning, 2014.             on automatic speech recognition and understanding.  IEEE Sig-
+                                                                                    nal Processing Society, 2011.
+ [8] W. Chan, N. Jaitly, Q. V. Le, and O. Vinyals, “Listen, attend and
+      spell,” arXiv preprint arXiv:1508.01211, 2015.                          [27] A. Gulati, J. Qin, C.-C. Chiu, N. Parmar, Y. Zhang, J. Yu, W. Han,
+                                                                                     S. Wang, Z. Zhang, Y. Wu et al., “Conformer:  Convolution-
+ [9]  J. K. Chorowski, D. Bahdanau, D. Serdyuk, K. Cho, and Y. Ben-
+                                                                      augmented transformer for speech recognition,” in Proc. Inter-
+      gio, “Attention-based models for speech recognition,” in Ad-
+                                                                                 speech, 2020, pp. 5036–5040.
+     vances in neural information processing systems, 2015, pp. 577–
+     585.                                                                   [28] H. Bu,  J. Du, X. Na, B. Wu, and H. Zheng, “Aishell-1: An
+                                                                             open-source mandarin speech corpus and a speech recognition
+[10] H. Luo, S. Zhang, M. Lei, and L. Xie, “Simpliﬁed self-attention
+                                                                                        baseline,” in 2017 20th Conference of the Oriental Chapter of
+      for transformer-based end-to-end speech recognition,” in 2021
+                                                                                    the International Coordinating Committee on Speech Databases
+    IEEE Spoken Language Technology Workshop (SLT).   IEEE,
+                                                                     and Speech I/O Systems and Assessment (O-COCOSDA).  IEEE,
+     2021, pp. 75–81.
+                                                                            2017, pp. 1–5.
+[11] H. Miao, G. Cheng, C. Gao, P. Zhang, and Y. Yan, “Transformer-
+                                                                             [29] D. S. Park, W. Chan, Y. Zhang, C.-C. Chiu, B. Zoph, E. D. Cubuk,
+     based online ctc/attention end-to-end speech recognition architec-
+                                                                       and Q. V. Le, “Specaugment: A simple data augmentation method
+      ture,” in ICASSP 2020-2020 IEEE International Conference on
+                                                                                        for automatic speech recognition,” in Proc. Interspeech, 2019, pp.
+      Acoustics, Speech and Signal Processing (ICASSP).  IEEE, 2020,
+                                                                        2613–2617.
+     pp. 6084–6088.
+
+[12] R. Prabhavalkar, K. Rao, T. N. Sainath, B. Li, L. Johnson, and
+     N. Jaitly, “A comparison of sequence-to-sequence models for
+     speech recognition.” in Interspeech, 2017, pp. 939–943.
+
+[13]  T. N. Sainath, R. Pang, D. Rybach, Y. He, R. Prabhavalkar, W. Li,
+    M. Visontai, Q. Liang, T. Strohman, Y. Wu et al., “Two-pass end-
+     to-end speech recognition,” 2019, pp. 2773–2777.
+
+[14]  S. Kim, T. Hori, and S. Watanabe, “Joint CTC-attention based
+     end-to-end speech recognition using multi-task learning,” in IEEE
+      international conference on acoustics, speech and signal process-
+     ing (ICASSP).  IEEE, 2017, pp. 4835–4839.
+
+[15] A. Vaswani, N. Shazeer, N. Parmar, J. Uszkoreit, L. Jones, A. N.
+    Gomez, Ł. Kaiser, and I. Polosukhin, “Attention is all you need,”
+      in Advances in neural information processing systems, 2017, pp.
+     5998–6008.
+
+[16] C. Raffel, M.-T. Luong, P. J. Liu, R. J. Weiss, and D. Eck, “Online
+     and linear-time attention by enforcing monotonic alignments,” in
+      International Conference on Machine Learning.  PMLR, 2017,
+     pp. 2837–2846.
+
+[17] C.-C. Chiu and C. Raffel, “Monotonic chunkwise attention,” in
+      International Conference on Learning Representations, 2018.
+
+[18] H. Inaguma, M. Mimura, and T. Kawahara, “Enhancing mono-
+      tonic multihead attention for streaming asr,” in Proc. Interspeech,
+     2020, pp. 2137–2141.

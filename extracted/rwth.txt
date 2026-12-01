@@ -1,0 +1,437 @@
+LLMs and Speech: Integration vs. Combination
+I Introduction & Related Work
+Traditionally, speech recognition systems consist of an acoustic model (AM) and a separate language model (LM),
+which allows utilizing large text-only corpora in addition to the typically smaller speech corpora.
+Multiple approaches for the combination of AMs and LMs have been proposed over the years,
+such as shallow fusion, deep fusion [ 1 ] , cold fusion [ 2 ] ,
+internal language model correction [ 3 ] ,
+and sequence discriminative training [ 4 ] .
+In recent years, many techniques utilizing large language models (LLMs) for automatic speech recognition (ASR)
+have been proposed.
+Delayed fusion [ 5 ] allows for efficient
+single-pass combination of AM and LLM scores and alleviates the problem of label unit mismatch. N N -best rescoring [ 6 ] can be seen as a special case of
+delayed fusion where the LLM score is only used for the final ASR hypotheses.
+Error correction [ 6 , 7 ] uses an LLM
+to generate a corrected transcript from an ASR hypothesis list.
+Transducer-LLaMA [ 8 ] is a transducer-based ASR system
+which uses a pre-trained LLM as the prediction network.
+The most common approach, commonly referred to as speech LLM (SLLM), is to train an
+LLM to also accept acoustic information from an audio encoder as input.
+While earlier works discretized the encoder output and extended the
+LLM vocabulary to include audio tokens [ 9 , 10 ] ,
+current approaches directly use the continuous encoder output.
+Different interfaces between encoder and LLM have been proposed.
+Most works [ 11 , 12 , 13 , 14 , 15 , 16 ] prepend the encoder output to the LLM input and use self-attention to attend over the combined sequence.
+The self-attention on the prefix part can be causal or bidirectional [ 17 ] , commonly
+referred to as causal decoder-only and prefix LLM [ 18 ] , respectively.
+Here, we refer to both as prefix LLMs (PLLM) or, more generally, as prefix LMs (PLM), since the term decoder-only
+might be misleading given that we use a non-trivial encoder.
+Prefix LMs can use interleaved audio-text inputs to enable streaming [ 19 ] . [ 20 , 21 ] add gated cross-attention layers to the LLM decoder,
+effectively turning it into an attention-based encoder-decoder (AED) model.
+While most works on speech LLMs investigate a large set of downstream tasks to
+effectively utilize the broad range of capabilities of the LLM, few focus
+specifically on ASR performance [ 12 , 13 , 16 ] .
+What is largely missing from existing literature is a consistent comparison between
+speech LLMs and classical ASR systems
+under comparable conditions to allow for a comparison of the different approaches
+to utilize LLMs for ASR,
+rather than evaluating the differences in training data exploited.
+To the best of our knowledge, [ 15 ] and [ 13 ] are the only exceptions. [ 15 ] compare their model to greedy decoding of their
+baseline CTC model which is unfair because greedy CTC lacks label context. [ 13 ] compare their model to a baseline AED model but do not
+state whether the training time is consistent between the two models.
+In other works, different training datasets are used for the baseline ASR model
+and the speech LLM.
+Furthermore, we are not aware of any work systematically comparing
+the tight integration of AM and LLM versus the traditional way of combining AM and LLM via shallow fusion.
+In this work, we investigate whether using pre-trained text-based LLMs is beneficial for ASR performance
+and, if so, how to best utilize them.
+Our contributions are as follows: • We compare tight integration of acoustic encoder and LLM to shallow fusion of CTC and LLM scores. • We compare speech LLMs to baseline ASR systems which were only trained on the paired ASR data. • We investigate joint CTC recognition to mitigate hallucinations of speech LLMs
+and present novel optimizations for this joint recognition. • We conduct ablations on the effect of LLM sizes, label units,
+attention interfaces, encoder downsampling, fine-tuning strategies, and
+recognition settings for speech LLMs.
+To our knowledge, this is the first work to systematically compare the different
+approaches to utilizing LLMs for ASR under comparable conditions.
+II Shallow Fusion Baseline
+Acoustic Encoder.
+All our models utilize a Conformer-based
+encoder [ 22 ] .
+The input of 10ms log mel features is first processed by
+a convolutional front-end with a subsampling factor of 6.
+This sequence is further processed by a Conformer to produce the encoder output h 1 T = Encoder ⁡ ( x 1 T ′ ) , h_{1}^{T}=\operatorname{Encoder}(x_{1}^{T^{\prime}}), |END_ROW| where T = ⌈ T ′ / 6 ⌉ T=\lceil T^{\prime}/6\rceil and T ′ T^{\prime} is the length of the input sequence.
+Acoustic CTC output.
+On top of the encoder,
+we have a linear projection to the label vocabulary dimension including blank,
+and we apply CTC [ 23 ] (for training and optionally also for recognition): p CTC ​ ( y t ∣ h t ) \displaystyle p_{\textrm{CTC}}(y_{t}\mid h_{t}) = softmax ⁡ ( Linear ⁡ ( h t ) ) ​ [ y t ] , \displaystyle=\operatorname{softmax}(\operatorname{Linear}(h_{t}))[y_{t}], |END_ROW| p CTC ​ ( a 1 S ∣ h 1 T ) \displaystyle p_{\textrm{CTC}}(a_{1}^{S}\mid h_{1}^{T}) = ∑ y 1 T ∈ ℬ − 1 ​ ( a 1 S ) ∏ t = 1 T p CTC ​ ( y t ∣ h t ) , \displaystyle=\sum_{y_{1}^{T}\in\mathcal{B}^{-1}(a_{1}^{S})}\prod_{t=1}^{T}p_{\textrm{CTC}}(y_{t}\mid h_{t}), |END_ROW| where ℬ \mathcal{B} is the CTC collapsing function which removes blanks and repeated labels.
+Language model.
+We use a standalone Transformer-based language model p LM ​ ( a 1 S ) \displaystyle p_{\textrm{LM}}(a_{1}^{S}) = ∏ s = 1 S p LM ​ ( a s ∣ a 0 s − 1 ) \displaystyle=\prod_{s=1}^{S}p_{\textrm{LM}}(a_{s}\mid a_{0}^{s-1}) |END_ROW| where a 0 a_{0} denotes the BOS token and a S a_{S} denotes the EOS token.
+We use the perplexity metric to evaluate our language models: PPL ⁡ ( p LM , a 1 S ) \displaystyle\operatorname{PPL}(p_{\textrm{LM}},a_{1}^{S}) = exp ( − 1 S ∑ s = 1 S log p LM ( a s ∣ a 0 s − 1 ) ) . \displaystyle=\exp\left(-\frac{1}{S}\sum_{s=1}^{S}\log p_{\textrm{LM}}(a_{s}\mid a_{0}^{s-1})\right). |END_ROW|
+II-A Training
+We train the acoustic model using the CTC loss [ 23 ] L CTC = − log ⁡ p CTC ​ ( a 1 S ∣ h 1 T ) . L_{\textrm{CTC}}=-\log p_{\textrm{CTC}}(a_{1}^{S}\mid h_{1}^{T}). |END_ROW| The language model is trained separately using the standard cross-entropy loss on the text data L LM = − log ⁡ p LM ​ ( a 1 S ) . L_{\textrm{LM}}=-\log p_{\textrm{LM}}(a_{1}^{S}). |END_ROW| We optionally use a pre-trained LLM as a starting point and fine-tune it on the transcription data.
+II-B Recognition
+For recognition, we use time-synchronous beam search [ 24 ] to
+find the label sequence a ^ 1 S ^ \hat{a}_{1}^{\hat{S}} with length S ^ \hat{S} that maximizes the
+log-probability of the combined CTC and LM scores:
+S ^ , a ^ 1 S ^ \displaystyle\hat{S},\hat{a}_{1}^{\hat{S}} = argmax S , a 1 S ​ { log ⁡ p CTC ​ ( a 1 S ∣ h 1 T ) + λ ​ log ⁡ p LM ​ ( a 1 S ) } , \displaystyle=\underset{S,a_{1}^{S}}{\operatorname{argmax}}\left\{\log p_{\textrm{CTC}}(a_{1}^{S}\mid h_{1}^{T})+\lambda\log p_{\textrm{LM}}(a_{1}^{S})\right\}, |END_ROW| where λ \lambda is a tunable scale.
+In case of matching vocabulary, the LM score is used for non-blank, non-repetition frames
+and we combine the scores before pruning.
+In case of a vocabulary mismatch, we use delayed fusion.
+Specifically, we exactly follow the fixed-interval fusion in [ 5 ] with interval I = 1 I=1 .
+This means that we incorporate the LLM score as soon as a whole word has finished.
+III Integrated Models
+Encoder and CTC output.
+We use the same encoder and CTC output as in the shallow fusion baseline.
+Adapter.
+The adapter can optionally further downsample the encoder output,
+and then optionally performs a linear transformation to match the decoder input dimension.
+The downsampling is applied directly to the encoder output h 1 T h_{1}^{T} .
+In the simple case, we concatenate consecutive frames [ 25 ] ,
+which is the same as applying a 1D convolution with kernel size and stride
+equal to the downsampling factor.
+We also use a variant of CTC compression [ 26 , 27 , 28 ] which dynamically compresses the encoder output by taking the probabilities of the auxiliary
+CTC model into account. y ^ t \displaystyle\hat{y}_{t} = argmax y ⁡ p CTC ​ ( y ∣ h t ) , \displaystyle=\operatorname{argmax}_{y}p_{\textrm{CTC}}(y\mid h_{t}), |END_ROW| m t \displaystyle m_{t} = ( y ^ t = y ^ t − 1 ) \displaystyle=(\hat{y}_{t}=\hat{y}_{t-1}) (merge mask) |END_ROW| ∧ ( p CTC ​ ( y ^ t ∣ h t ) ≥ τ ) \displaystyle\quad\wedge(p_{\textrm{CTC}}(\hat{y}_{t}\mid h_{t})\geq\tau) |END_ROW| ∧ ( p CTC ​ ( y ^ t − 1 ∣ h t − 1 ) ≥ τ ) , \displaystyle\quad\wedge(p_{\textrm{CTC}}(\hat{y}_{t-1}\mid h_{t-1})\geq\tau), |END_ROW| i t \displaystyle i_{t} = { 1 if ​ t = 1 i t − 1 if ​ m t , t ≥ 2 i t − 1 + 1 if ​ ¬ m t , t ≥ 2 \displaystyle=\begin{cases}1&\text{if }t=1\\
+i_{t-1}&\text{if }m_{t},t\geq 2\\
+i_{t-1}+1&\text{if }\neg m_{t},t\geq 2\end{cases} (1) |END_ROW| where τ \tau is a threshold hyperparameter.
+Then we can compress the encoder output by pooling over the frames with the same index i t i_{t} : compress ⁡ ( h 1 T ) i \displaystyle\operatorname{compress}(h_{1}^{T})_{i} = mean ( { h t ∣ i t = i } ) , i ∈ 1 , … , i T . \displaystyle=\operatorname{mean}(\{h_{t}\mid i_{t}=i\}),\quad i\in 1,\ldots,i_{T}. |END_ROW|
+Decoder and attention interface variants.
+The probability of the output label sequence a 1 S a_{1}^{S} given the encoder output h 1 T h_{1}^{T} is defined as p Dec ​ ( a 1 S ∣ h 1 T ) = ∏ s = 1 S p ⁡ ( a s ∣ a 0 s − 1 , h 1 T ) . p_{\textrm{Dec}}(a_{1}^{S}\mid h_{1}^{T})=\prod_{s=1}^{S}p(a_{s}\mid a_{0}^{s-1},h_{1}^{T}). |END_ROW| At each step s s , the Transformer-based decoder [ 29 ] autoregressively predicts the next label a s a_{s} by attending over the encoder output h 1 T h_{1}^{T} .
+We define a 0 = BOS , a S = EOS a_{0}=\texttt{BOS}{},a_{S}=\texttt{EOS}{} as the beginning- and end-of-sequence token, respectively,
+where EOS implicitly models the probability of the sequence length.
+We investigate models with different attention interfaces for connecting
+the encoder and the decoder. AED models [ 30 , 31 , 29 ] use dedicated cross-attention modules,
+where the queries are derived from the decoder
+and the keys and values are derived from the encoder. PLMs [ 14 , 15 , 16 ] prepend the encoder output to the decoder input
+and use self-attention to attend over the combined sequence,
+i.e., the queries, keys, and values are all derived from the combined sequence. Merged attention models [ 32 ] can be seen as a mixture of the previous two,
+where the queries are derived from the decoder,
+but the keys and values are derived from the combined sequence.
+Compared to PLMs, merged attention reduces computation
+since the feed-forward layers only need
+to process the text part of the combined sequence,
+while still allowing the use of a pre-trained
+LLM decoder without changing the architecture.
+III-A Training
+We train our model using the standard label-wise cross-entropy (CE) criterion L Dec = − log ⁡ p Dec ​ ( a 1 S ∣ h 1 T ) . L_{\textrm{Dec}}=-\log p_{\textrm{Dec}}(a_{1}^{S}\mid h_{1}^{T}). |END_ROW| We also add CTC [ 23 , 33 ] as a loss L CTC = − log ⁡ p CTC ​ ( a 1 S ∣ h 1 T ) , L_{\textrm{CTC}}=-\log p_{\textrm{CTC}}(a_{1}^{S}\mid h_{1}^{T}), |END_ROW| which is either just an auxiliary loss for training or also used for joint recognition.
+We optionally use a pre-trained acoustic model as a starting point for the encoder parameters,
+and a pre-trained LLM as a starting point for the decoder parameters.
+III-B Recognition
+For recognition, we use label-synchronous beam search
+on p Dec ​ ( a 1 S ∣ h 1 T ) p_{\textrm{Dec}}(a_{1}^{S}\mid h_{1}^{T}) and optionally log-linearly combine
+with the prefix scores of the CTC output p CTC ​ ( a 1 S ∣ h 1 T ) p_{\textrm{CTC}}(a_{1}^{S}\mid h_{1}^{T}) as in [ 33 ] .
+For the CTC output,
+we also optionally apply CTC compression using Equation 1 with threshold τ \tau as s CTC ′ ​ ( y i ∣ h 1 T ) \displaystyle s_{\textrm{CTC}^{\prime}}(y_{i}\mid h_{1}^{T}) = max t | i t = i p CTC ( y t = y i ∣ h t ) , i ∈ 1 , … , i T \displaystyle=\max_{t\mid i_{t}=i}p_{\textrm{CTC}}(y_{t}{=}y_{i}\mid h_{t}),\quad i\in 1,\ldots,i_{T} |END_ROW| p CTC ′ ​ ( y i ∣ h 1 T ) \displaystyle p_{\textrm{CTC}^{\prime}}(y_{i}\mid h_{1}^{T}) = s CTC ′ ​ ( y i ∣ h 1 T ) ∑ y ′ s CTC ′ ​ ( y ′ ∣ h 1 T ) . \displaystyle=\frac{s_{\textrm{CTC}^{\prime}}(y_{i}\mid h_{1}^{T})}{\sum_{y^{\prime}}s_{\textrm{CTC}^{\prime}}(y^{\prime}\mid h_{1}^{T})}. |END_ROW|
+For the CTC output,
+we also investigate top- k k pruning of the CTC output distribution.
+In contrast to pruning during search as e.g. in histogram pruning [ 34 ] ,
+the pruning is computed once per utterance after taking the maximum over the time dimension of the posteriors: s max ​ ( y ∣ h 1 T ) \displaystyle s_{\textrm{max}}(y\mid h_{1}^{T}) = max t ⁡ p CTC ​ ( y t = y ∣ h t ) , \displaystyle=\max_{t}p_{\textrm{CTC}}(y_{t}{=}y\mid h_{t}), |END_ROW| TopK ⁡ ( s max , k ) ⊂ 𝒴 \displaystyle\operatorname{TopK}(s_{\textrm{max}},k)\subset\mathcal{Y} ⇔ { | TopK ⁡ ( … ) | = k , min y ∈ TopK ⁡ s max ​ ( y ) ≥ max y ∉ TopK ⁡ s max ​ ( y ) \displaystyle\Leftrightarrow\begin{cases}|\operatorname{TopK}(\ldots)|=k,\\
+\min\limits_{y\in\operatorname{TopK}}s_{\textrm{max}}(y)\geq\max\limits_{y\notin\operatorname{TopK}}s_{\textrm{max}}(y)\end{cases} |END_ROW| s topk ​ ( y t ∣ h t ) \displaystyle s_{\textrm{topk}}(y_{t}\mid h_{t}) = { p CTC ′ ​ ( y t ∣ h t ) y ∈ TopK ⁡ ( … ) 0 otherwise \displaystyle=\begin{cases}p_{\textrm{CTC}^{\prime}}(y_{t}\mid h_{t})&y\in\operatorname{TopK}(\ldots)\\
+0&\text{otherwise}\end{cases} |END_ROW| p CTC ∗ ​ ( y t ∣ h t ) \displaystyle p_{\textrm{CTC}^{*}}(y_{t}\mid h_{t}) = s topk ​ ( y t ∣ h t ) ∑ y ′ s topk ​ ( y ′ ∣ h t ) . \displaystyle=\frac{s_{\textrm{topk}}(y_{t}\mid h_{t})}{\sum_{y^{\prime}}s_{\textrm{topk}}(y^{\prime}\mid h_{t})}. |END_ROW| Intuitively, this only keeps labels that get a high CTC probability in at least one frame.
+When not using the CTC output,
+we optionally use length normalization by dividing the step-wise
+log-probability p Dec ​ ( a 1 S ¯ ∣ h 1 T ) p_{\textrm{Dec}}(a_{1}^{\bar{S}}\mid h_{1}^{T}) by the intermediate sequence length S ¯ \bar{S} .
+We apply length normalization after the TopK \operatorname{TopK} operation, which means that it does not have an effect
+when using beam size 1.
+IV Experiments
+TABLE I: Word-level perplexities of the used LMs on Loquacious dev and test,
+comparing the base (pre-trained) LLMs to their fine-tuned counterparts.
+Fine-tuned models are fine-tuned for 2 epochs on the Loquacious
+transcripts. Our own Loquacious LM is trained from scratch on the same data.
+For training, we use LibriSpeech 960h [ 35 ] and the large split of the Loquacious [ 36 ] corpus, which contains 25K hours of speech data.
+We apply on-the-fly speed perturbation and SpecAugment [ 37 ] .
+When collecting statistics of the datasets, we found that Loquacious and
+LibriSpeech only cover 26% and 19% of the labels in the Qwen vocabulary, respectively,
+which needs to be taken into account when comparing performance with different vocabularies.
+
+We use RETURNN [ 38 ] with PyTorch [ 39 ] backend for training and recognition and
+we use ESPnet [ 40 ] to calculate the CTC prefix scores for shallow fusion.
+We will release all relevant code upon publication.
+We train baseline AED, prefix LM, and merged attention models from scratch.
+All baseline models are either trained for 20 epochs on Loquacious
+or for 100 epochs on LibriSpeech.
+Next, we train SLLMs by using the baseline
+AED encoder together with a pre-trained LLM for the decoder as the starting point.
+For the pre-trained LLM, we compare using the 0.5B, 1.5B, and 7B versions of Qwen2 [ 41 ] .
+For fine-tuning,
+the weights of the adapter are always initialized randomly.
+For the decoder weights, we experiment with
+full fine-tuning and low rank adaptation (LoRA) [ 42 ] .
+We use rank-stabilized LoRA [ 43 ] adapters with a rank of 320 on the query and value projection matrices of the
+LLM attention blocks, as is done in [ 15 ] .
+We also train SLLMs using the ASR SPM vocabulary where the embedding
+layer is initialized based on the pre-trained LLM embeddings
+as proposed in [ 8 ] .
+The encoder is always fully fine-tuned.
+By default, we directly train all weights of the model jointly.
+We also experiment with a 2-stage training scheme,
+where we first only train the newly initialized weights and then fine-tune the whole model jointly.
+The prompt to the LLM has the form: USER: ⟨ encoder output ⟩ \displaystyle\textbf{USER: }\langle\texttt{encoder output}\rangle |END_ROW| Transcribe this speech to text. ASSISTANT: ⟨ BOS ⟩ \displaystyle\textbf{Transcribe this speech to text. ASSISTANT: }\langle\texttt{BOS}\rangle |END_ROW| We experimented with simply concatenating the encoder output with the BOS token as prompt but this led to slightly worse results.
+The LLM uses causal attention on the prompt positions.
+Using bidirectional attention instead had no effect on performance in our experiments.
+All our baseline ASR models use a 16-layer Conformer encoder (406M params) and
+10K sentencepiece (SPM) subword label units [ 44 ] .
+Baseline AED, prefix LM and merged attention models use a 6-layer Transformer decoder (133M params).
+When training speech LLMs with the original LLM vocabulary, we add two more randomly initialized Conformer layers on top of our
+encoder to better adapt to the label units of the LLM, resulting in 457M params.
+For all models, we add an auxiliary CTC loss on top of the encoder output which
+uses the same label units as the decoder (10M params for 10K SPM vocabulary and 156M params
+for Qwen (150K BPE) vocabulary).
+For the PLLMs, we also experimented with adding a CTC loss on the prefix positions
+of the LLM output but this yielded worse results.
+For shallow fusion, we use the same pre-trained LLMs as for the speech LLMs.
+Furthermore, for Loquacious, we compare using our own Transformer LM which is trained on the ASR transcriptions.
+Our LM has 32 layers with model dimension of 1024 and uses the same
+10K SPM vocabulary as our ASR models, resulting in 422M parameters.
+To improve the perplexities of the pre-trained LLMs for shallow fusion,
+we fine-tune them for 2 epochs on the Loquacious ASR transcripts.
+We report the resulting perplexities in Table I ,
+where fine-tuning the base LLMs substantially reduces their perplexity.
+We apply full fine-tuning for Qwen2 0.5B and Qwen2 1.5B LLMs
+and apply LoRA for the Qwen2 7B LLM to reduce computational costs.
+Specifically, for Qwen2 7B, we apply rank-stabilized LoRA with rank of 64 and alpha of 128
+to all linear layers except the embedding layer and with a LoRA dropout of 0.1.
+As for SLLMs, we also fine-tune the LLMs using the ASR SPM vocabulary.
+For LR scheduling, we use a warmup phase of 5% of total training epochs
+followed by a cosine decay to a minimum learning rate of 1e-7.
+For the full fine-tuning trainings, we use a peak learning rate of 1e-5
+while for the LoRA trainings, we use a peak learning rate of 5e-6.
+The training transcripts for Loquacious and LibriSpeech are fully uppercased.
+We lowercase them to reduce the vocabulary mismatch
+between the ASR transcription data and the LLM pre-training data,
+which we found to improve performance.
+IV-A Tight Integration vs. Shallow Fusion
+TABLE II: Comparison of tight integration vs. shallow fusion of acoustic and
+language model components.
+Comparing label-synchronous beam search of
+prefix LLM (PLLM) vs. CTC + LLM shallow fusion.
+PLLM+CTC uses the auxiliary CTC model with the same label units as the PLLM decoder.
+LLM+CTC uses the baseline CTC model with 10K SPM label units.
+PLLM encoder is initialized with the baseline AED encoder
+and PLLM decoder/ standalone LLM with the Qwen2 LLM.
+We fine-tune for 2 epochs on Loquacious.
+7B models use LoRA for fine-tuning the decoder, all other models are fully fine-tuned.
+A key question we wish to answer is whether the recently popular tight integration
+of acoustic encoder and language model in the PLLM leads to better performance
+than the more traditional shallow fusion of CTC and a standalone LLM.
+We compare tight integration with shallow fusion in Table II .
+Across most LLM sizes and vocabularies, we find that shallow fusion outperforms tight integration,
+both with and without joint CTC decoding.
+The only exception is the Qwen2 1.5B model with 10K SPM vocabulary, where PLLM+CTC is on par with LLM+CTC
+on Loquacious test.
+Furthermore, Table II shows that joint PLLM+CTC decoding improves
+performance over standalone PLLM decoding.
+Looking at the detailed WERs in Table III , we find that the improvement stems
+from a reduction in both deletion and insertion errors, while the number of substitutions slightly increases.
+The reduction in deletions is consistent across all model sizes and is the main contributor on the dev set.
+The reduction in insertions, on the other hand, is most pronounced on the test set and for smaller models.
+The insertions of standalone PLLM decoding are
+caused by oscillations [ 45 ] ,
+i.e. cases where most of the model output is correct, but with the addition of a repeating n-gram.
+Often a single or very few sequences account for the majority of these insertions.
+Overall, the improvement from joint CTC decoding diminishes with increasing LLM size.
+TABLE III: Effect of joint CTC recognition on the detailed error counts, i.e. substitutions (S), deletions (D), insertions (I), and total errors ( Σ \Sigma ),
+of prefix LLMs (PLLM) for different sizes of Qwen2 on Loquacious.
+A checkmark denotes joint PLLM+CTC decoding, otherwise standalone PLLM decoding is used.
+Models use the 150K BPE Qwen2 vocabulary:
+they are initialized with the baseline AED encoder and a Qwen2 decoder
+and fine-tuned for 2 epochs on Loquacious,
+using LoRA for the 7B decoder and full fine-tuning otherwise.
+LLM size Joint CTC recog. WER [%] |END_ROW| dev test |END_ROW| S D I Σ \Sigma S D I Σ \Sigma |END_ROW| 0.5B 3.45 1.49 1.08 6.02 3.75 1.53 1.59 6.88 |END_ROW| ✓ 3.56 1.03 1.01 5.59 3.81 1.17 1.16 6.14 |END_ROW| 1.5B 3.38 1.32 1.02 5.73 3.71 1.42 1.49 6.62 |END_ROW| ✓ 3.43 1.06 0.99 5.48 3.74 1.19 1.13 6.06 |END_ROW| 7B 3.36 1.21 0.96 5.54 3.63 1.42 1.08 6.13 |END_ROW| ✓ 3.43 1.09 1.00 5.52 3.70 1.23 1.12 6.05 |END_ROW|
+Lastly, Table II shows that using a specialized ASR vocabulary
+improves PLLM performance significantly compared to the original LLM vocabulary, while it has
+only a small effect on shallow fusion (LLM+CTC) performance.
+IV-B Recognition Settings
+TABLE IV: Effect of length normalization on standalone prefix LLM (PLLM)
+recognition, comparing the 10K SPM ASR vocabulary and the 150K BPE Qwen vocabulary.
+Models are initialized with the baseline AED encoder and the Qwen2 0.5B decoder
+and fine-tuned for 2 epochs on Loquacious.
+Model with Qwen vocabulary uses LoRA for fine-tuning the decoder; model with ASR vocabulary is fully fine-tuned.
+Since we apply length normalization after the TopK \operatorname{TopK} operation, it does
+not have an effect when using beam size 1.
+Label units Beam size PLLM WER [%] |END_ROW| dev test |END_ROW| w/ length norm. w/o length norm. w/ length norm. w/o length norm. |END_ROW| ASR 1 5.85 6.49 |END_ROW| 4 5.76 5.89 6.64 6.34 |END_ROW| 16 5.91 5.94 6.58 6.42 |END_ROW| 32 5.91 6.02 6.86 6.51 |END_ROW| Qwen 1 6.13 7.41 |END_ROW| 4 6.0 6.05 6.99 6.75 |END_ROW| 16 6.39 6.13 7.79 6.85 |END_ROW| 32 7.49 6.14 7.72 6.9 |END_ROW|
+TABLE V: Effect of beam size and length normalization for
+recognition with prefix LLMs (PLLM) on Loquacious.
+Models are initialized with the baseline AED encoder and the Qwen2 0.5B decoder and
+are fine-tuned for 2 epochs on Loquacious using the 10K SPM ASR vocabulary and
+full fine-tuning.
+Since we apply length normalization after the TopK \operatorname{TopK} operation, it does
+not have an effect when using beam size 1.
+Beam Size WER [%] |END_ROW| dev test |END_ROW| w/ length norm. w/o length norm. w/ length norm. w/o length norm. |END_ROW| PLLM PLLM +CTC LLM +CTC PLLM PLLM +CTC LLM +CTC |END_ROW| 1 5.85 5.51 5.75 6.49 6.04 6.40 |END_ROW| 4 5.76 5.89 5.41 5.36 6.64 6.34 5.94 5.91 |END_ROW| 16 5.91 5.94 5.40 5.30 6.58 6.42 5.93 5.84 |END_ROW| 32 5.91 6.02 5.40 5.30 6.86 6.51 5.94 5.83 |END_ROW|
+TABLE VI: Effect of optimizations for joint CTC recognition with prefix LLMs.
+All models are initialized with the baseline AED encoder and the Qwen2 0.5B decoder.
+We fine-tune for 1 epoch on Loquacious with the 150K BPE LLM vocabulary using LoRA
+for the decoder.
+WER, real time factor (RTF) and maximum GPU memory usage when decoding Loquacious dev
+using a single NVIDIA H100 GPU.
+We investigate the effect of length normalization and beam size for
+standalone PLLM recognition
+in Table IV .
+First, we observe that WER almost always degrades for higher beam
+sizes.
+Second, the effect of length normalization is inconsistent.
+When using the 10K vocabulary, length normalization improves WER
+on Loquacious dev while it degrades WER on Loquacious test.
+When using the 150K vocabulary, length normalization degrades WER
+on both test sets, especially for larger beam sizes.
+We investigated this behavior and found that, with length normalization and beam size 32,
+the PLLM decoder strongly hallucinates on a small number of hypotheses,
+sometimes producing more than 500 insertions in a single utterance.
+Without length normalization and larger beam sizes, the opposite effect occurs:
+the PLLM decoder prefers short sequences, producing more deletions.
+For all other tables, whenever we report standalone PLLM results, we enable
+length normalization depending on the performance on the dev set.
+We further show the impact of beam size for PLLM+CTC and LLM+CTC decoding in Table V .
+For recognitions involving CTC, we never use length normalization and we observe
+that higher beam sizes lead to better performance.
+We compare different options for optimizing the joint CTC recognition in Table VI .
+Using top- k k pruning with k = 10,000 k=10,000 and CTC compression with a threshold of 0.9
+reduces the maximum GPU memory usage from 68.9GB to 9.3GB and the RTF from 69.0 ⋅ 10 − 3 69.0\cdot 10^{-3} to 6.7 ⋅ 10 − 3 6.7\cdot 10^{-3} ,
+while maintaining the same WER compared to not using any optimizations.
+IV-C Attention Interfaces: From Scratch vs. Fine-tuning
+TABLE VII: Comparing training from scratch vs. fine-tuning and the
+effect of different attention interfaces on LibriSpeech and Loquacious,
+using the 10K SPM ASR vocabulary.
+From-scratch models are trained for 100 epochs on LibriSpeech and 20 epochs on Loquacious.
+Fine-tuned models are initialized with the corresponding baseline AED encoder and a Qwen2 decoder
+and are fully fine-tuned with the 10K SPM ASR vocabulary.
+We fine-tune for 50 epochs on LibriSpeech and 2 epochs on Loquacious.
+Results use joint CTC decoding.
+Training Model Pre-trained decoder size WER [%] |END_ROW| LibriSpeech Loquacious |END_ROW| dev- other test- other dev test |END_ROW| From scratch AED - 4.21 4.37 5.35 5.93 |END_ROW| Prefix LM - 4.28 4.46 n.a. |END_ROW| Merged attention - 4.20 4.56 n.a. |END_ROW| Fine- tuning Prefix LLM 0.5B 4.37 4.63 5.41 5.94 |END_ROW| 1.5B 4.15 4.5 5.28 5.80 |END_ROW| Merged attention 0.5B 4.35 4.67 5.49 5.97 |END_ROW| 1.5B 4.33 4.67 5.39 5.85 |END_ROW|
+We compare training models with different attention interfaces from scratch
+in Table VII .
+We observe similar performance across different attention interfaces,
+with the AED model performing slightly better than the PLM and the merged attention model.
+In the same table,
+we also report results when fine-tuning from the baseline AED encoder and a Qwen2 decoder.
+In our initial experiments, we were not able to successfully
+fine-tune an AED model from a pre-trained LLM,
+which is why we omit these results.
+As with the from-scratch models, the fine-tuned PLLM and merged attention models
+perform similarly, with the merged attention model performing slightly worse than the PLLM.
+Our PLLM results are roughly on-par with the from-scratch AED results on Loquacious,
+even though the PLLM is initialized with a pre-trained LLM which is both larger
+than the AED decoder and is pre-trained on huge amounts of text data.
+To rule out the possibility of undertraining, we try fine-tuning the 0.5B PLLM for
+up to 16 epochs on Loquacious.
+However, both for using the 10K SPM ASR vocabulary and the 150K BPE LLM vocabulary,
+we are not able to improve over the from-scratch AED results
+when training for the same number of epochs.
+IV-D Combining Multiple Prefix LLM Scores
+TABLE VIII: Effect of combining multiple prefix LLM (PLLM) scores on Loquacious dev.
+By forwarding the label context with and without the encoder
+output through the decoder, we can use the PLLM both
+as an acoustic model and as a language model and combine the scores.
+All models are initialized with the baseline AED encoder
+and Qwen2 LLM.
+We fine-tune for 2 epochs on Loquacious.
+Models with ASR vocabulary are fully fine-tuned,
+while models with LLM vocabulary use LoRA for the decoder.
+Results using label-synchronous beam search with different
+combinations of PLLM, CTC, and LLM* scores.
+LLM* refers to using the PLLM decoder without prefixing the encoder output.
+PLLMs can be used as standalone LMs by not feeding the encoder output into the decoder,
+or as acoustic models by feeding the encoder output into the decoder.
+We can also use them in a combined way,
+i.e. by forwarding the label context with and without the encoder
+output through the decoder and then combining the scores.
+We investigate the effect of using PLLMs in such ways in Table VIII .
+Across different LLM sizes, we find that using the PLLM both as an acoustic model
+and as a language model, together with the CTC scores, leads to the best performance.
+We note that we never train our PLLMs by just feeding the label context without the encoder output.
+IV-E Downsampling
+TABLE IX: Effect of different downsampling strategies in the adapter of prefix LLMs
+(PLLM) on Loquacious dev.
+All models are initialized with the baseline AED encoder and the Qwen2 0.5B decoder.
+We fine-tune for 1 epoch on Loquacious using LoRA and the original 150K BPE vocabulary for the decoder.
+For CTC compression, we calculate the average downsampling factor on Loquacious dev.
+Memory usage, RTFs, and WERs [%] on Loquacious dev.
+Memory usage and RTF are shown for joint CTC recognition.
+We compare CTC compression to static downsampling for the adapter in Table IX .
+As expected, memory usage, training time, and recognition time are reduced with higher downsampling factors.
+While the performance of the standalone PLLM degrades with higher static downsampling factors,
+it stays on-par with no downsampling when using CTC compression.
+Interestingly, the performance with joint CTC recognition remains relatively stable, even when
+using a static downsampling factor of 20.
+IV-F Fine-Tuning Settings
+TABLE X: Effect of different decoder fine-tuning strategies and training
+schedules for prefix LLMs (PLLM).
+All models are initialized with the baseline AED encoder and the Qwen2 0.5B
+decoder and fine-tuned for 1 epoch on Loquacious using the original 150K BPE vocabulary.
+For the training schedules, one-stage refers to directly fine-tuning
+all parameters from the start, while two-stage refers to first training
+only the newly initialized parameters and then fine-tuning all weights jointly.
+We show the effect of different fine-tuning variants and schedules in Table X .
+We find that full fine-tuning of the decoder performs better than using LoRA,
+both with and without joint CTC recognition. In case of LoRA, we further tested
+a two-stage training schedule, where we first train only the newly initialized weights
+and then fine-tune all trainable parameters jointly. While performing similarly
+in the standalone PLLM case, this two-stage training schedule improves
+performance in the joint CTC recognition case.
+IV-G Final Results
+TABLE XI: Results on the HuggingFace ASR leaderboard .
+We use the official text normalization on the model output
+and reference transcript for evaluation.
+Our models are trained on Loquacious.
+The baseline AED model is trained from scratch for
+20 epochs, while the prefix LLM (PLLM) is initialized with the
+baseline AED encoder and the Qwen2 0.5B decoder
+and fine-tuned for 2 epochs on Loquacious using LoRA for the decoder.
+Shallow fusion (CTC+LLM) uses the baseline CTC model and our
+fine-tuned Qwen2 0.5B decoder.
+Comparing to other models from the literature and leaderboard.
+We compare our best results to other models from the literature on the HuggingFace ASR leaderboard in Table XI .
+We use the official text normalization 1 1 1 https://github.com/huggingface/open_asr_leaderboard/blob/main/normalizer/normalizer.py on the model output and reference transcript for evaluation.
+We observe that, while shallow fusion outperforms our tightly integrated PLLM on Loquacious and LibriSpeech
+( Table II ), the opposite is the case on the HuggingFace ASR leaderboard, where our PLLM outperforms shallow fusion.
+More specifically, shallow fusion performs better on the in-domain corpora (LibriSpeech and Voxpopuli),
+which are also part of Loquacious, as well as Tedlium, while our PLLM performs better on the out-of-domain corpora
+(AMI, Earnings22, Gigaspeech, and SPGI Speech).
+Further analysis is needed to better understand the reasons for this behavior.
+Compared to the other models on the leaderboard, our systems are drastically worse on the AMI and Earnings22 corpora
+– far-field meeting recordings and accented earnings-call speech, respectively –
+while being closer, and sometimes even better, on the other corpora.
+We note that the other models on the leaderboard are trained on magnitudes more ASR data than our models, which makes the comparison difficult.
+V Conclusions
+In this work, we have investigated different utilizations of
+large language models (LLMs) for automatic speech recognition (ASR).
+We compared tight integration of acoustic encoder and
+LLMs, i.e. speech LLMs (SLLMs),
+to shallow fusion of acoustic and language model scores.
+Our findings are as follows:
+• On in-domain evaluations, shallow fusion of LLM
+and CTC scores usually outperforms or matches tight integration
+of acoustic encoder and LLM. This highlights the importance of
+comparing tightly integrated speech LLMs against strong
+shallow-fusion baselines. • On Loquacious and LibriSpeech, under comparable model sizes,
+our SLLM performance is on par with our
+AED baseline which was solely trained on the ASR data.
+This questions the benefit of using pre-trained LLMs for ASR
+compared to specialized ASR models. • Joint CTC+SLLM decoding can significantly improve the
+performance of standalone SLLM decoding,
+especially for smaller LLMs.
+For this, we presented two optimizations
+without which the computational cost of joint decoding
+becomes prohibitive.
+When moving to larger LLMs
+the performance of standalone SLLM decoding and joint
+decoding converges. • SLLMs can be used as both acoustic and language
+models, depending on whether the encoder output is used
+or not. We find that combining these scores together
+with CTC yields improvements over
+CTC+SLLM decoding. • Fine-tuning SLLMs with a smaller vocabulary, which was fitted on the
+transcription data, improves ASR performance compared
+to using the original vocabulary of the LLM. • The prefix (PLLM) interface slightly outperforms the
+merged attention interface when starting from a pre-trained
+LLM decoder, while the two perform similarly when trained
+from scratch.
+VI Generative AI Use Disclosure
+We use LLMs to improve the formulations and grammar of the paper.
+Acknowledgment
+This work was partially supported by NeuroSys, which as part of the initiative “Clusters4Future” is
+funded by the Federal Ministry of Research, Technology and Space BMFTR (funding IDs 03ZU2106DA and 03ZU2106DD).
+The authors gratefully acknowledge the computing time provided to
+them at the NHR Center NHR4CES at RWTH Aachen University
+(project number p0023999).
+This is funded by the Federal Ministry of Education and Research,
+and the state governments participating on the basis of the resolutions
+of the GWK for national high performance computing at universities
+( www.nhr-verein.de/unsere-partner ).
+References

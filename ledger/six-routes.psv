@@ -1,0 +1,145 @@
+# @id|筛选组|短名|版本/范围|合法路径（空格=前后，分号=另一支；非按列号排序）|是否精选|解读
+# 节点=局部id|列号.轨道(默认1)|类型|短标题|本步数据/属性|资源id/na固定/up继承|阶段卡id|补充证据|方法/范围。
+# ~源>目标 是边上的中间工作，不占六列；不允许因此标记中间穿越的列。
+# 排序逻辑：1) 自研规划路线（港研1、北京/盘古、港研2）→ 2) ①→② 自监督路线（SSL 起步）→ 3) ①→③ 监督识别路线（AED/CTC 起步与转写）→ 4) ③→⑤ 通用音频理解路线（Whisper/AuT/双塔）→ 5) ① 直通无深塔/连续 VAE 路线 → 6) ⑥ 空间音频路线。
+# 统一单位：音频小时用“h / 万 h”，样本对用“万对 / 万条”，token 用“B / T token”，算力统一“N×卡型（≈X 卡时或墙钟未知）”。
+
+# ==================== 1. 自研规划路线 ====================
+@gy1|自研路线|港研1 · 通用理解|FireRed2 塔扩通用 LLM|a u|1|自研路线「港研1」：直接继承③阶段已训好的 FireRedASR2-AED Conformer 编码器（省去重训识别塔），在⑤阶段接入 LLM 进行通用音频理解（语音、环境声、音乐与副语言）多任务训练；可参考 AF-Whisper→AF3（先描述式造塔再接 LLM）或 Qwen2-Audio（直连多任务课程）的过渡账本，实训数据与算力待立项实测后填报。
+a|3|reuse|FireRedASR2-AED|继承公开 20 万 h 塔|up|fire-1|fire2@4|复用 FireRedASR2-AED 发布的 Conformer 声学编码器（80 维 FBank、10 ms 帧移）；上游约 20 万 h 为历史转写沉没成本，不计作本项目新增非转写训练数据。
+u|5|plan|通用音频 LLM 训练|目标：语音/事件/音乐|nd|-|-|港研1 核心研发段：将 FireRedASR2 编码器经适配桥接入目标 LLM 主干，开展通用音频理解（富描述、声音事件、音乐与副语言问答）训练；具体数据配比、解冻节奏与目标集群卡时待实测填报。
+
+@bj-pangu|自研路线|北京·盘古 → 北京|表征→SSL(盘古)→LLM ASR|in s l|1|自研路线「北京、盘古 → 北京」：从①声学表征起步，先经②大规模掩码自监督（SSL）预训练底座（称为「北京、盘古」阶段），随后跳过独立③ AED 识别器，直接接入④ LLM 主干完成专职语音转写（称为「北京」阶段），技术范式对标 Seed-ASR（LUISE→冻/调 LLM 转写）与 Qwen-Audio-3.0-ASR。
+in|1|input|声学表征前端|波形 / log-Mel · 16 kHz|na|-|-|从原始波形或标准 FBank / log-Mel 帧序列出发，无独立上游造塔作业。
+s|2|plan|北京·盘古 SSL 底座|无转写音频（待定）|nd|-|-|「北京、盘古」阶段：大规模无标注音频掩码自监督预训练（如 BEST-RQ / 迭代聚类掩码预测），构建通用语音声学表征塔；无标注小时规模与实训卡时待实测填报。
+l|4|plan|北京 · LLM ASR|配对转写语料（待定）|nd|-|-|「北京」阶段：承接盘古 SSL 编码器，经降采样适配桥接入文本 LLM 主干做专职转写（含方言/热词/抗噪 SFT 与可选序列优化）；配对小时数、解冻策略与目标卡时待实测填报。
+
+@gy2|自研路线|港研2 · Encoder-Free|RedAE 表征直通通用 LLM|in u|1|自研路线「港研2」：基于自研连续音频表征 RedAE 直接作为 LLM 输入的 Encoder-Free（无独立深层听觉编码塔）方案，从①直达⑤训练通用音频理解 LLM；技术对照为 Mel-LLM（浅频谱直投）、Gemma 4 12B（原波形块直投）与 Qwen-Audio-VAE / VibeVoice（低帧率连续声学自编码表征）。
+in|1|plan|RedAE 音频表征|连续压缩表征（自研）|nd|-|-|以自研 RedAE（Audio Autoencoder）替代传统深层 ASR/SSL 语音塔，将音频压缩为低帧率连续表征直接对齐语言主干输入空间；RedAE 预训练数据量与卡时独立建账，待实测填报。
+u|5|plan|通用音频 LLM 训练|Encoder-Free 多任务|nd|-|-|「港研2」核心研发段：不外挂深层语音识别塔，由语言主干直接消费 RedAE 连续表征并联合训练语音识别、环境声事件、音乐与多轮音频理解；需重点对比有塔基线（港研1）在噪声转写、长音频吞吐与环境声细粒度理解上的 ROI。
+
+# ==================== 2. ② 自监督路线（SSL 起步） ====================
+@wav2|自监督路线|wav2vec 2.0 BASE|SSL → 纯 CTC 独立基线|in s a|0|经典纯语音自监督基线，终点停在③的独立 CTC 识别器（不接 LLM），用于标定②无标预训练到③小样本转写微调（10 min–960 h）的转化效率与完整 V100 卡时锚点。
+in|1|input|原始波形|16 kHz · 7 层时域卷积|na|-|wav2vec@2|多层时域卷积将原始波形压为局部特征帧，随掩码自监督目标联合更新。
+s|2|train|掩码对比 SSL|960 h 无标（LS）|w2base|roots-1|wav2vec@4|在掩码位置对比分辨正确量化潜表示，跑 40 万步；64×V100 跑约 38.4 h（≈2,458 V100 卡时，折合 H200 ≈311 / 910B2 ≈817 卡时）。
+a|3|train|分档 CTC 微调|10 min–960 h 转写|g8or24|roots-3|wav2vec@5|挂字符级线性 CTC 头微调（前 1 万步冻 Transformer），BASE 用 8×GPU，墙钟未报。
+
+@hub|自监督路线|HuBERT XL → SLAM|SSL → 转写微调 → 双冻接桥|in s a l|0|完整展示“②自监督（6 万 h）→ ③转写微调（960 h）→ ④双冻结仅训线性桥（960 h）”的三级分工：若直接复用③现成微调权重，④只需约 16 GPU 卡时即可上线；原表 4 证明跳过③直连④时 WER 几乎翻倍。
+in|1|input|原始波形|16 kHz · 可学卷积前端|na|-|hubert@3|7 层时域卷积编码波形，与 Transformer 一同参与上游 SSL。
+s|2|train|HuBERT XL 聚类|6 万 h 无标（LL）|hubert-dev|roots-4|hubert@4|Libri-Light 6 万 h 上遮帧预测离线 k-means 簇；256×GPU 跑 40 万步，卡型与墙钟未报。
+a|3|reuse|ASR 微调版 XL|960 h 转写（LS）|up|slam-1|slam@4 slam@6|继承已在 LibriSpeech 960 h 上完成监督转写微调的公开检查点。
+l|4|train|双冻结仅训线性桥|复用 960 h 转写|slam-run|slam-1|slam@2|冻结声学塔与 Vicuna-7B，5 帧拼接降至 10 Hz 后只训线性投影；4×GPU×4 h（≈16 原卡时，边际接桥开销）。
+
+@seed|自监督路线|Seed-ASR · LUISE|大规模 SSL 直通 ④ LLM|in s l|1|从②大规模掩码自监督一步跨入④ LLM 转写（跳过③独立 AED），与自研「北京·盘古 → 北京」范式直接对标。全程冻结文本 LLM，转写梯度穿过 LLM 反传更新近 2B Conformer 与连接器；CN（中文）与 ML（多语）独立训练不可相加。
+in|1|input|log-Mel 滤波器组|16 kHz · 按帧提取|na|-|seed@5|提取 Mel-FBank 送入编码器，同时构造离散聚类目标。
+s|2|train|LUISE 掩码 SSL|770 万 h 无标（CN）|nd|seed-1|seed@18|两轮掩码预测（首轮随机投影码、次轮前轮中间层聚类码）；有标 CTC 仅作选层探针，不训主塔。
+l|4|train|冻 LLM 训塔与桥|56.2 万 h 配对转写|nd|seed-2 seed-3|seed@20|4 帧拼接至 6.25 Hz（160 ms/位置），冻结文本 LLM 更新 2B Conformer 与 converter，后接上下文 SFT 与 MWER 优化。
+
+@q30|自监督路线|Qwen-Audio-3.0-ASR|②→③→④ 完整串行四站|in s a l|1|实证了“②掩码自监督 → ③监督 AED → ④接 MoE LLM 转写”完整串联链路。报告将②与③语料合写为“数千万 h”，不可拆成两份数千万 h 重复记账；仅末段 GRPO 报 32×A100 ≤1 天。
+in|1|input|log-Mel（含文本初值）|部分层取 Qwen3 权重|na|-|newq@4|声学前端新建，形状兼容的编码器层由 Qwen3 文本权重初始化并改为双向注意力。
+s|2|train|BEST-RQ 掩码 SSL|与③合计数千万 h|nd|q30-1|newq@4|多域无标注音频经固定随机投影与固定码本量化，遮帧预测离散码。
+a|3|train|多教师监督 AED|与②合并统计未拆分|nd|q30-1|newq@5|Paraformer-V2/Whisper/SenseVoice 多教师伪标＋VAD/ITN 清洗训 AED，训完弃用临时解码器。
+l|4|train|MoE LLM 转写＋RL|预训约 2,000 万 h|qrl|q30-2 q30-3|newq@5 newq@8|约 2,000 万 h 预训＋100 万 h 冷却（冻塔）→ SFT 解冻塔/桥＋LoRA → 异步 GRPO（32×A100 ≤24 h，≈≤768 A100 卡时，仅计 RL）。
+
+@dash|自监督路线|Dasheng → MiDashengLM|MAE 直通 ⑤ 通用理解|in s u|1|证明通用音频理解不必绕道③的逐字转写：从②多域掩码频谱重建（Dasheng-0.6B）出发，经轻量通用描述对齐后直达⑤通用音频 LLM；完整单声道全流程约 1.92 万 GPU 卡时，是罕见的整流程算力锚点。
+in|1|input|64 维 log-Mel|16 kHz · 10 ms 帧移|na|-|dasheng@3 midalm@8|固定时频谱切块送入非对称 ViT 编码器。
+s|2|train|Dasheng-0.6B MAE|27.2 万 h 多域无标|dash8|midalm-1|midalm@8 dasheng@3|遮去 75% 频谱块重建原谱（丢弃原事件标签）；8×A100 设置（1.2B 参照版约 4 天≈768 卡时，不外推给 0.6B）。
+~s>u|ACAVCaps 描述对齐|3.8 万 h · 3 遍|midalign|midalm-2|midalm@8|挂临时文本解码器学环境/音乐/语音通用描述（8×GPU×约 24 h ≈192 卡时，已计入全流程总量），训完仅保留编码器。
+u|5|train|MiDashengLM-7B|预训 110 万 h / SFT 35.2 万 h|midtotal|midalm-3|midalm@8 midalm@9|经 MLP 接 Qwen2.5-Omni-7B 文本主干配 LoRA：110 万 h 跑 1.4 遍预训，精选 35.2 万 h 跑 1 遍 SFT；全流程约 19,200 GPU 卡时（80 卡×10 天）。
+
+@spirit|自监督路线|SPIRIT LM · 离散交错|HuBERT＋音高/风格 → ⑤|s u|0|离散语义单元的进阶代表：将冻结多语 HuBERT 码（EXPRESSIVE 另拼 12.5 Hz F0 音高码与 1 Hz 风格码）与文本在词边界交错，在 64×A100 跑约两周持续预训练，给出完整的⑤阶段全参算力锚点（≈21,504 A100 卡时）。
+s|2|reuse|多语 HuBERT＋副语言|冻结提取 · 25/12.5/1 Hz|up|spirit-1|spirit@4 spirit@5|BASE 取 TWIST 501 簇多语 HuBERT 去重码；EXPRESSIVE 额外按时间戳拼入音高 VQ-VAE 与去说话人风格码。
+u|5|train|Llama-2 7B 交错预训|57 万 h 语音＋300B token|spirit64|spirit-2|spirit@4 spirit@5 spirit@19|纯语音 46 万 h、对齐音文 11 万 h、纯文本 300B token 按 1:1:1 采样，全参续训 20 万步；64×A100 约 336 h（≈21,504 A100 卡时，折合 H200 ≈6,780 / 910B2 ≈17,844 卡时）。
+
+@legoslm|自监督路线|USM-CTC → LegoSLM|词表对齐 CTC · 零样本换塔|s a l|0|展示③纯 CTC 路线的模块化解耦优势：在 BEST-RQ 预训的 USM-300M 上直接按 Gemma 256k 词表训 CTC，再用帧级后验加权 LLM 词嵌入表接入④，实现训练后零样本热插拔异源 CTC 编码器。
+s|2|reuse|USM-300M 底座|BEST-RQ 多语无标|up|usm-1|lego@4 usm@2|复用多语 YouTube 无标注音频 BEST-RQ 预训练的 24 层 300M Conformer。
+a|3|train|词表对齐 CTC 塔|4.5 万 h（MLS-en）等|legotpu|legospec-1|lego@3 lego@11|线性分类头直接对齐 Gemma 256k 词表＋`<blk>`，训 20 万步；另在 960 h、MLS 八语与 4.9 万 h 公开库上训可互换塔。
+l|4|train|伪嵌入接 Gemma-2B|冻塔微调 Gemma-2B|legotpu|legospec-1|lego@3 lego@6 lego@11|冻结 USM-CTC 压低 `<blk>` 权重，以 CTC 后验加权嵌入送入 Gemma-2B 做转写/翻译；换入异源同词表塔无需重训 LLM。
+
+# ==================== 3. ③ 监督识别与 ④ LLM 转写路线 ====================
+@whisper|监督识别路线|Whisper large-v3|独立 AED 识别器（止于③）|in a|1|原生 Whisper 在③收束：自带交叉注意力 decoder 直接输出多语转写与英译，并未接入通用 LLM。v3 用 large-v2 作伪标教师，产出工业界复用最广的通用语音 encoder；另附开源参照 OWSM v3.1 medium（18 万 h，≈24,600 A100 卡时）。
+in|1|input|128 维 log-Mel|16 kHz · 10 ms 帧移|na|-|wh3release whisper@3|固定短时频谱变换；初代/v2 为 80 维，v3 升至 128 维，无独立造塔训练。
+a|3|train|多语监督 AED|500 万 h（100 万弱＋400 万伪）|nd|af3-1|wh3release|100 万 h 弱标＋400 万 h large-v2 伪标混训 2 遍，产出可独立拆走复用的语音 encoder；墙钟未报（同型开放参照 OWSM medium 18 万 h 约 24,600 A100 卡时）。
+
+@whisper-llm|监督识别路线|Whisper-v2 → Vicuna|③→④ 双冻接桥对照|w l|0|固定③→④接桥最小基线：取 Whisper large-v2 encoder（上游 68 万 h），双端冻结只训 5 帧拼接线性桥，对比 HuBERT XL 接桥；证明“Whisper 接 LLM 转写”须绑定版本，不能与原生 Whisper 或 AF3 混为一谈。
+w|3|reuse|Whisper large-v2|继承 68 万 h 塔（非 v3）|up|wh-1|slam@4|仅保留语音 encoder、丢弃原 decoder；上游为 68 万 h 弱监督（与 v3 的 500 万 h 口径不同）。
+l|4|train|Vicuna-7B 线性桥|960 h 转写（LS）|nd|slam-2|slam@6|声学塔与 Vicuna-7B 双冻结，每 5 帧拼接仅训线性投影（test-other WER 6.47%）；该消融未单列墙钟。
+
+@fire|监督识别路线|FireRedASR2|官方 AED→LLM / 对齐分叉|in a l;a ts|1|同一座 20 万 h Conformer AED 编码器平级分出两支：右支接 Qwen2-7B 联训做④专职转写（梯度回传更新塔），下支冻死塔只补线性 CTC 头做词级强制对齐；港研1 即直接复用此③节点编码器向⑤扩能。
+in|1|input|80 维 FBank|16 kHz · 10 ms 帧移|na|-|fire1@2 fire2@4|25 ms 窗长、10 ms 帧移加全局 CMVN，经卷积降采样入 Conformer。
+a|3|train|Conformer AED|20 万 h 多域转写|nd|fire-1|fire2@4 fire_repo|中英、20+ 方言、混说、唱词与非语音监督识别（该 encoder 另供 FireRedLID 复用）；逐段卡时未披露。
+l|4|train|Qwen2-7B 转写|复用同批 20 万 h|nd|fire-3|fire2@5 firecfg|帧拼接＋两层 adapter 接 Qwen2-7B-Instruct，联训 encoder、adapter 与语言 LoRA；复用同批 20 万 h 语料，不经下支 CTC 头。
+ts|3.2|side|CTC 时间戳旁路|支路数据未披露|nd|fire-2|fire2@4|待 AED 训完后冻结 encoder 与 decoder，只训线性 CTC 头做词级强制对齐，在此结束不接入 LLM。
+
+@hybrid|监督识别路线|联合 CTC＋AED → Qwen2|③真双损失联训对照|in a l|0|③阶段真正让 CTC 与 AED 梯度同时回传共享 Conformer 的标准对照（区别于 FireRedASR2 的事后冻塔补头），随后再接入④ Qwen2 验证“接 LLM 是否优于独立识别器”。
+in|1|input|语音频谱特征|英语配对语料|na|-|rwthpdf@3|分别在 960 h（LS）与 2.5 万 h（Loquacious）上独立对照；SpecAugment 属增强非② SSL。
+a|3|train|共享梯度 Conformer|960 h 或 2.5 万 h|nd|rw-1|rwthpdf@3|同一转写同时监督 6 层 AED decoder 与编码器顶部辅助 CTC 头，双梯度共同塑造 16 层 406M encoder。
+l|4|train|接入 Qwen2 微调|原语料库内微调|rwdev|rw-2|rwthpdf@3|联调声学塔、adapter 与 Qwen2（全参或 LoRA）；表 IX 报 0.5B 跑 1 轮消融约 28–32 h（卡数未列）。
+
+@qasr|监督识别路线|Qwen3-ASR · AuT|①→③→⑤→④ 先放宽再收窄|in a u l|0|非单调路径典范：先用 4,000 万 h 伪标自训小尺寸 AuT（300M/180M），再走完 3T token 全模态预训，最后通过格式收敛 SFT 与 5 万句 GSPO 收回④专职转写，兼顾跨模态上下文与防指令注入。
+in|1|input|128 维 FBank|16 kHz · 10 ms 帧移|na|-|q3asr@2 q3asr@3|3 层 Conv2d 做 8× 降采样至 12.5 Hz，支持动态注意力窗口。
+a|3|train|小型号 AuT|4,000 万 h 伪标 ASR|nd|q3-3|q3asr@3|AED 框架下用中英为主大规模伪标语音独立预训练 300M（配 1.7B）与 180M（配 0.6B）编码器。
+u|5|train|Omni 多模态预训|3T 混合 tokens|nd|q3-3|q3asr@3|音、视、文多任务联合预训练多模态基座，赋予跨模态理解底子。
+l|4.2|train|ASR SFT → GSPO|RL 约 5 万句|nd|q3-4|q3asr@3|小规模多语/非语音/流式/偏置数据做格式收敛 SFT，再跑 GSPO 强化抗噪与稳定性；独立 0.6B 强制对齐模型另计。
+
+# ==================== 4. ⑤ 通用音频理解路线（单塔/双塔） ====================
+@af3|通用理解路线|AF-Whisper → AF3|③→描述造塔→⑤（港研1参照）|w u|1|从③借 Whisper-v3 跨向⑤的标杆路线（港研1 直接参照）：先挂 24 层临时描述解码器，以 512×A100 跑 1,325 万对×5 遍重塑统一听觉塔 AF-Whisper，再拆临时头以 128×A100 接 Qwen2.5-7B 跑五段解冻课程。
+w|3|reuse|Whisper large-v3|继承 500 万 h 塔|up|af3-1|af3final@3 wh3release|仅加载 large-v3 编码器权重；上游 500 万 h 为历史成本，不计入本次造塔新增语料。
+~w>u|描述 AED → AF-Whisper|1,325 万对 · 5 遍|af512|af3-2|af3final@26|32 源精确 13,246,961 音频—富描述对，联训 encoder 与 24 层临时解码器（训完丢弃）；NeurIPS 正式版报 512×A100（墙钟未知，折 H200 ≈162 张 / 910B2 ≈425 张）。
+u|5|train|AF3 / Qwen2.5-7B|S1–S3 约 1,137–1,798 万对|af128|af3-3 af3-4 af3-5 af3-6 af3-7|af3final@41|五步课程（S1 桥 → S2 塔+桥 → S3 全参 → S3.5 LoRA 扩 10 min → 可选 S4 全参多轮）；128×A100（折 H200 ≈41 张 / 910B2 ≈107 张，墙钟未知；前代 AF2-3B 同 128 卡三段合计 ≈29,184 A100 卡时）。
+
+@afnext|通用理解路线|AF-Next · 长时推理|扩训 AF-Whisper → 30 min CoT|w u|0|沿 AF-Whisper 深化：先在多语/多说话人数据上扩训声学塔，再换 RoTE 绝对时间旋转编码与 128k 上下文在 128×H100 上跑四段课程，在 30 分钟长音频上实现时间戳锚定推理链。
+w|3|reuse|扩训版 AF-Whisper|50 Hz 池化至 25 Hz|up|afnext-1|afnext@3 afnext@4|继承 AF-Whisper 并扩训多语/多说话人 ASR 与多域声音（该步独立时长与卡数未单列）。
+u|5|train|AF-Next 四段课程|全库约 100 万 h / 1.08 亿条|afn128|afnext-2 afnext-3|afnext@5 afnext@7 afnext@18|接 Qwen2.5-7B（RoTE）：预训 → 长音频全参中训（30 min/128k）→ GRPO（Instruct）→ AF-Think-Time SFT+GRPO；128×H100（折 910B2 ≈337 张，墙钟未知）。
+
+@q2|通用理解路线|Qwen2-Audio / 2.5-Omni|Whisper-v3 直连 ⑤（免二次造塔）|w u|1|合并展示阿里两代“继承 Whisper-v3 直奔⑤”演进：省去 AF-Whisper 512 卡中间造塔，Qwen2-Audio 用 52 万任务 h 直连 7B 主干；Qwen2.5-Omni 改为 2 s 分块注意力＋TMRoPE 后在 S2 灌入 300B 音频＋100B 音视 token 全参联训。
+w|3|reuse|Whisper large-v3|25 Hz（2.5 改 2 s 分块）|up|af3-1|qwen2@3 omni25@4 omni25@5|取 Whisper-v3 encoder 池化至 25 Hz（40 ms/帧）；Qwen2.5-Omni 将全序列注意力改为 2 s 分块支持流式预填充。
+u|5|train|Qwen2 / 2.5 多模态课程|52 万 h（2.0）→ 400B token（2.5）|nd|q12-2 q12-3 omni25-1 omni25-2|qwen2@4 omni25@6 omni25@7|Qwen2-Audio：语音 37 万＋环境 1 万＋音乐 14 万任务 h 预训→SFT→DPO；Qwen2.5-Omni：S1 锁主干训桥再训塔 → S2 含 300B 音频＋100B 音视 token 全参 → S3 32k 长序列。
+
+@omni|通用理解路线|Qwen3-Omni · AuT|从零自训多任务塔 → ⑤|in a u|1|彻底告别 Whisper 权重：从零用 2,000 万 h 监督音频训练 650M 多任务 AED（AuT，造塔即混入 10% 通用音频理解），再经 S1–S3 全模态课程接入 30B-A3B Thinker。
+in|1|input|128 维 log-Mel|16 kHz · 10 ms 帧移|na|-|qwen#S2.SS3|8× 卷积降采样至 12.5 Hz，支持 1–8 s 动态注意力窗口。
+a|3|train|AuT · 多任务 AED|2,000 万 h 多任务监督|nd|q3-1|qwen#S2.SS2|80% 中英伪标 ASR＋10% 他语 ASR＋10% 音频理解联合训练 AED，取 650M encoder；无共享梯度 CTC。
+u|5|train|Omni Thinker 课程|S2 音频约 0.77T token|nd|q3-2|qwen#S3|S1 冻 LLM 对齐 → S2 约 2T 多模态混合（音频约 0.77T token）全参 → S3 32k 长序列＋SFT/蒸馏/GSPO。
+
+@sal|通用理解路线|SALMONN · 双塔冻结|Whisper＋BEATs 并行 AND → ⑤|s u;w u|0|经典低成本双塔互补范式：Whisper-v2 管语音字词、微调 BEATs 管环境声与音乐，双塔全程冻结，仅用窗口 Q-Former 与 Vicuna-13B LoRA（约 33M 可训参数）以约 4,400 任务 h 达成通用听觉理解。
+s|2.2|reuse|BEATs 微调版|AudioSet-2M 声音塔|up|salmonn-1|beats@16 salmonn@5|迭代掩码声学 token 预训后再经事件标签微调的 BEATs 编码器，下游全程冻结。
+w|3|reuse|Whisper large-v2|冻结语音塔（68 万 h）|up|wh-1|salmonn@5|与 BEATs 在时间窗内并行拼接特征（AND），下游全程冻结。
+u|5|train|Q-Former＋Vicuna LoRA|S2 约 4,400 h / 230 万条|nd|salmonn-2 salmonn-3 salmonn-4|salmonn@5 salmonn@6|仅训 33M 参数（窗口 Q-Former＋Vicuna-13B LoRA）：S1 音文对齐 → S2 多任务指令微调 → S3 12 故事激活微调消除短答偏置。
+
+# ==================== 5. ① 直通无深塔 / 连续声学 VAE 路线（港研2对照） ====================
+@mel-asr|无深塔与VAE|Mel-LLM · 转写|①浅频谱直通 ④（去深塔）|in l|0|从①直达④的去深塔对照：砍掉深层 Conformer，仅留浅卷积＋投影喂给带语音 LoRA 的 Phi-4-MM 主干；16×H100 训 6.4 万 h×3 遍（折 910B2 ≈43 张），证明“去深塔”须核对主干继承权重。
+in|1|input|80 维 log-Mel|浅卷积压至 12.5 Hz|na|-|melv|浅层卷积与线性投影参数随下游转写损失联合更新，无独立造塔阶段。
+l|4|train|Phi-4-MM＋语音 LoRA|6.4 万 h · 3 遍|mel16|mel-1|melv|冻结 LLM 基座，联训浅前端、投影与语音 LoRA；16×H100（折 910B2 ≈43 张，墙钟未知；OpenASR WER 7.12% vs 深塔 5.61%）。
+
+@mel-general|无深塔与VAE|Mel-LLM · 理解|①浅频谱直通 ⑤（港研2对照）|in u|1|从①直达⑤的无深塔通用理解对照（与港研2 直接对标）：不经额外 ASR 初始化，Phi-4-MM 浅前端在 5,530 万加权样本上直接学习语音、环境声、音乐与说话人属性。
+in|1|input|80 维 log-Mel 浅投影|12.5 Hz · 无外置深塔|na|-|melv|声学特征抽取与跨模态对齐全部交由浅前端及带 LoRA 的 Phi-4-MM 内部层承担。
+u|5|train|Phi-4-MM 混合理解|5,530 万加权样本 · 3 遍|mel16|mel-4|melv|混合英语转写、口语问答、环境声/音乐指令、说话人与情绪样本训 3 遍；16×H100（折 910B2 ≈43 张，墙钟未知）。
+
+@gem|无深塔与VAE|Gemma 4 12B Unified|①原波形直通 ⑤（产业级）|in u|0|产业级无深塔代表：16 kHz 原波形每 40 ms（640 点）直接线性投影为 25 Hz token 喂给 48 层统一主干；逐层探针显示前 12 层自发承担隐式声学与音素编码，可作为港研2 RedAE 压缩表征的上限参照。
+in|1|input|原始波形块直投|16 kHz · 40 ms / 25 Hz|na|-|gemtrv gemconfig probev#S2.SS1|不做 STFT/Mel，每 640 采样点直接线性投影为 3,840 维音频 token。
+u|5|train|统一多模态 12B 主干|音频分项未拆（整机混训）|gem12|native-1|gemtrv|48 层共享 Transformer 文/码/图/音混训；12,288 片 TPUv4 为整机规模，无法拆出音频专属算力。
+
+@qvae|无深塔与VAE|Qwen-Audio-VAE|①可学习连续表征（RedAE参照）|v|0|停在①的连续音频自编码器参照（与港研2 的 RedAE 前端直接对标）：用 32×A100 跑 240 万步（满批曝光 25.6 万 h）将 24 kHz 波形压至 12.5 Hz×128 维连续高斯潜变量，证明可学习声学表征本身是一笔独立造塔投入。
+v|1|train|连续高斯 VAE|500 万 h 池（曝光 25.6 万 h）|qvae32|qvae-1|qvae@3 qvae@14|24 kHz 单声道经因果卷积＋窗口 Transformer 压至 12.5 Hz×128 维，配四路判别器训重建/对抗/KL；32×A100 跑 240 万步（折 H200 ≈11 张 / 910B2 ≈27 张，墙钟未知）。
+
+@vibe|无深塔与VAE|VibeVoice-ASR|①σ-VAE＋③语义塔 AND → ④|v l;a l|1|低帧率连续表征接入 LLM 的成功案例：①的 7.5 Hz σ-VAE 声学塔与③的 7.5 Hz 确定性语义塔并行汇入④（AND），将 60 分钟长语音压至 2.7 万位置，单遍输出“谁、何时、说了什么”。
+v|1|reuse|声学 σ-VAE 编码器|24 kHz → 7.5 Hz（340M）|up|vvasr-1|vvoice@3 vvasr@3|复用预训 340M 因果声学 tokenizer（3,200× 降采样、固定方差），保留音色与声学细节。
+a|3.2|reuse|ASR 语义编码器|7.5 Hz 确定性（340M）|up|vvasr-1|vvoice@3 vvasr@3|并行复用同构 340M 语义 tokenizer（上游挂临时解码器用 ASR 代理任务预训后弃解码器）。
+l|4|train|单遍长语音富转写|上下文 65k · 合成 SFT 0.6 万 h|nd|vvasr-2 vvasr-3|vvasr@3 vvasr@4|双塔连续特征接 Qwen2.5 主干，伪标长语音预训后混入 6,000 h GPT-5 合成热词、长稿校订与非语音事件做 SFT。
+
+# ==================== 6. ⑥ 空间音频路线 ====================
+@spatial-mi|空间音频路线|MiDashengLM-Spatial|⑤语义＋②MAE空间双支 AND|u f;s t f|1|双耳空间理解的典型双支架构：上支复用⑤单声道 MiDashengLM 注入四层事件语义，下支从② Dasheng-Base 另训 12 层双耳 SELD 空间塔（1.3 万 h 合成双耳库），最后用 600 万空间 QA＋单声道回放联合微调。
+u|5|reuse|MiDashengLM 语义支|32 层单声道（1.92 万卡时）|up|midalm-3|midasp@5|复用单声道语义编码器与主干，每隔 8 层通过 merge adapter 向空间支注入语义；上游算力另计。
+s|2.2|reuse|Dasheng-Base 初始化|12 层 MAE 权重|up|midalm-1|midasp@5|以单声道 MAE 预训的 Base 档初始化空间塔（与语义支 0.6B 非同一检查点）。
+t|6.2|train|I · 双耳 SELD 空间塔|1.3 万 h（100 万双耳段）|nd|midsp-1|midasp@6 midasp@7|CNN 融合双通道特征，置换不变损失回归最多 3 个重叠声源的活动、方位与距离。
+f|6|train|II 对齐 → III 空间 QA|600 万 QA＋单声道回放|nd|midsp-2 midsp-3|midasp@6 midasp@7|先场景/事件描述对齐融合 adapter，再在 600 万空间 QA（每段 6 问）与单声道回放上联调。
+
+@spatial-sph|空间音频路线|SpheraAudio|⑤Qwen3-Omni＋①FOA几何塔 AND|u f;in t f|0|通用多声道拓扑路线：上支复用⑤ Qwen3-Omni 4B，下支将 FOA / 立体声 / 校准麦阵统一映射为四通道复 STFT 从零训 5 层 Spatial AuT，再以 SMRoPE 时间交错融合跑 SFT 与 GRPO。
+u|5|reuse|Qwen3-Omni 4B|全向分量 W 走语义支|up|-|audsp@2 audsp@13|继承 4B 全模态基座，单声道输入时仅走此语义支路。
+in|1.2|input|多声道复 STFT|FOA / 立体声 / 校准麦阵|na|-|audsp@4 audsp@5 audsp@13|FOA 取四通道复 STFT 实部虚部，立体声做 mid/side 映射，阵列按实测传递函数投影。
+t|6.2|train|Spatial AuT 几何预训|模拟 FOA（时长未报）|nd|sph-1|audsp@5 audsp@14|从零回归逐帧方位角、仰角、距离、声源活动及房间面积与吸声系数。
+f|6|train|SMRoPE 融合 SFT→RL|1,633 步 SFT / 1,000 步 RL|nd|sph-2 sph-3|audsp@15 audsp@16 audsp@17|先单训空间投影，再全参放开跑空间 CoT SFT 与结果验证 GRPO（SpheraQA 2 万题属评测集）。
+
+@spatial-aura|空间音频路线|AURA · 冻结 Codec|①双耳 X-Codec 直通 ⑥|in f|0|极轻量①→⑥捷径：左右耳分别通过完全冻结的通用 X-Codec，拼接显式耳间差特征后仅训 64.63M 投影与 Qwen3-8B LoRA，4×GPU 串行跑四步单轮课程即实现多声源方位绑定。
+in|1|reuse|冻结 X-Codec × 双耳|8 层 RVQ · 50 Hz|up|-|aura@3 aura@6 aura@15|复用无空间监督的通用 X-Codec 分别编码左右耳并提取耳间差分；部署仍需运行 codec 编码器。
+f|6|train|投影＋Qwen3-8B LoRA|172 万–194 万训练问|aura4|aura-1 aura-2|aura@17 aura@25 aura@26|4×GPU 串行跑四步单轮课程（单源对齐→联合→双源→关系题，附表 7 四步合计 1,720,888 条，表 4 累计 194 万条）；卡型与墙钟未报。

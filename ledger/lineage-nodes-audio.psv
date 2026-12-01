@@ -1,0 +1,23 @@
+# id | natural row | phase column | class | badge | title | task | amount | resource ids | detailed stage ids | scope
+clap|36|0|tower|音文对比预训练|AF-CLAP（HTS-AT）|让声音/音乐与描述相匹配|超过 800 万对；10 s 音频片段|afclap8|af2-1|对比学习用正例改写和难负例；保留音频塔稠密特征用于 AF2，不是 AF3 的部署前端。
+af2j|36|2|join|门控交叉注意力 · 3B 模型|Audio Flamingo 2|从声音/音乐分类到长音频推理|技能 QA 约 420 万；长音频约 26.3 万 QA|af2a af2b af2c|af2-2 af2-3 af2-4|LLM 保持冻结。三段原卡数均 128，约 4 天、5 天、12 小时，29,184 卡时；不含 AF-CLAP 造塔和语言底座。
+mert|37|0|tower|音乐 SSL · 大模型版|MERT-330M|掩码预测声学码与音乐特征|16 万 h 未标注音乐|mert64|music-1|音频本身可计算 CQT 音乐特征；公开 95M 分支是另一档，不能照搬大版的小时。
+mu|37|2|join|冻 MERT 与 Llama-2 主权重|MU-LLaMA|只训适配器；音乐 QA 与描述|发布索引：42,867 / 70,011 条|mu1|music-2|两份索引来自 MusicQA，不是独立录音数。约 2 天的口径来自作者仓库 finetuning 说明；另有制标成本。
+mhubert|39|0|tower|离散语音单元|mHuBERT＋k-means|语音转成聚类 ID，合并连续重复|此版提取器的训练规模未单列|nd|speechgpt-1|继承已有提取器；不要错把预测离散单位的 6 万 h 作为 mHuBERT 的造塔小时。
+sgpt|39|2|join|扩展词表 · LLaMA-13B|SpeechGPT · S1 / S2|预测语音单位→双向跨模态指令|6 万 h 无标音频 → 900 万对|gpt96|speechgpt-1 speechgpt-2|S1、S2 分别 900、2,100 步，外部离散提取器不参与反传。
+sgpt3|39|3|post|模态链指令 · LoRA|SpeechGPT · S3|学习语音/文本混合输入输出|37,969 条指令—答案四元组|gpt8|speechgpt-3|该段 8 张而不是前段的 96 张 A100。
+mimi|40|0|tower|神经 codec · 语义蒸馏|Mimi|编码语音的音色、时序与语义|4M 步、128×12 s/批；唯一小时未知|nd|moshi-1|训练时 WavLM 提供语义目标；运行时仍需 Mimi encoder。4M 步不是录音数。
+moshi|40|2|join|离散码 → 语言主干|Moshi|单流语音文本建模→模拟双流|700 万 h 语音；自动转写|moshih|moshi-2|Helium 初始化；100 万步单流、10 万步模拟双流。24 kHz、12.5 个码本时间步/秒。
+moshi-post|40|3|post|真实双流 → 指令微调|Moshi · 全双工对话|同时说、听，处理重叠和停顿|Fisher 2,000 h；合成对话 >2 万 h|moshih|moshi-3|170 h 真对话用于合成链路，而非直接追加给 Moshi 训练。
+shallow|43|0|basis|设计选择 · 不代表同一权重|不设独立深层输入塔|波形分块 / dMel / 浅卷积投影|没有单独造深塔的数据环节|nd|mel-1 direct-1 native-1|这里只是共用一类架构。浅前端参数、主干、历史语音 LoRA 或训练专用教师仍可能有成本。出线不是不同模型互相初始化。
+mel|43|2|join|浅卷积与投影 · LoRA|Mel-LLM|英语 ASR；另训音频理解|ASR 约 6.4 万 h、3,100 万句|mel16|mel-1 mel-4|无深语音塔、可继承 Phi-4-MM 的 LoRA；三遍不是三倍唯一音频。
+msp|44|2|join|元数据监督 · LoRA|MSP / Phi-4-MM|听谁在说、说了什么|元数据约 1 万 h；混入转写例|msp16|mel-2|16 张 H200 为原文实报；80k 步。可选 100 万 h ASR 初始化不计入基础配置。
+msp-post|44|3|post|下游分支|MSP · 归属转写 / 理解|多人转写或属性、声音指令|两种任务分别约 1 万 h|nd|mel-3|两个下游分支各自训练；不能把预训练的 16 H200 当作每个分支都用了 16 张。
+dota|45|1|side|从零 ASR · 不接通用 LLM|DOTA-634M|单 decoder 预测转写|9.3 万 h 英语转写|dota12 dota8|direct-1|堆叠 12 帧和 8 帧分别用 85 h 和 120 h，均 8×A100；两个独立实验。
+rich|46|1|side|dMel · 不接通用 LLM|RichASR|固定离散化→识别文本|LS 960 h；80k 步|rich8|direct-2|报告 8 卡少于 1 天，A100/H100 未逐作业拆分。
+ntt|47|1|side|共享 Conformer · 离线 ASR|NTT 模态专家|语音位置 CTC、文本位置 CE|LS 960 h；另有 CV 五语|nd|direct-3|从零训练；有辅助 CTC 不等于有独立声学 encoder。
+g12|48|2|join|原波形直接投影|Gemma 4 12B Unified|多模态理解；音频块 40 ms|音频子集大小未披露|gem12|native-1|12,288 个 TPUv4 芯片是多模态整机预训练，不是音频专属卡数。
+ink|49|2|join|固定 dMel 嵌入|Inkling-Small（初代）|共享 MoE 处理音频、图像与文本|音频子集大小未披露|inksys|native-2|披露 GB300 NVL72 系统，不等于此模型用了 72 张卡。勿与无音频输入的第二代 Small 混淆。
+clap-t|50|0|tower|训练专用教师 · 非 AF-CLAP|CARD 的冻结 CLAP|为声音描述学生提供表征目标|教师的独立训练账未在 CARD 单列|nd|card-1|教师只在蒸馏时提供信号。不是 AF2 的 AF-CLAP 权重谱系。
+card-tr|50|1|middle|蒸馏阶段 · 教师不部署|CARD 学生：投影＋LoRA|从描述与教师表征学习|275,965 条音频样本＋5 万文本例|card2|card-1|两根入线不同：一根是学生的浅前端设计，另一根是仅训练时使用的教师。不要把教师画到部署路径。
+card-ft|50|2|join|只留学生 · 描述适配|CARD＋Qwen3-4B|目标声音描述；不再使用教师|AudioCaps ≈22.6 万或 Clotho ≈9.6 万例|card2|card-2|提示扩展后的样本数，非新录音；每个目标集单独微调一轮。

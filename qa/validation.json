@@ -1,0 +1,37 @@
+{
+  "file": "audio-encoder-survey.html",
+  "sha256": "f10e19314facb6a1389d8a3890fd096bed1d9a2e74a4b5337c32f4488f735842",
+  "bytes": 2700875,
+  "model_groups": 39,
+  "stages": 106,
+  "grouped_routes": 10,
+  "capability_columns": 6,
+  "six_stage_routes": 28,
+  "cited_snapshots": 109,
+  "total_source_files": 111,
+  "verified_source_hashes": 111,
+  "external_links_checked_against_sources": 310,
+  "layouts": [
+    {
+      "viewport": 1360,
+      "document_width": 1360,
+      "model_filter": true,
+      "calculator": true,
+      "deep_link": true
+    },
+    {
+      "viewport": 390,
+      "document_width": 390,
+      "model_filter": true,
+      "calculator": true,
+      "deep_link": true
+    }
+  ],
+  "without_js_readable": true,
+  "errors": [],
+  "runtime_network": [],
+  "interactive": {
+    "downloads": "JSON object equals ledger; CSV parsed with stage count"
+  },
+  "verified_at": "2026-12-01T11:02:25.277523+08:00"
+}

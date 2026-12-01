@@ -1,0 +1,1015 @@
+=== PDF PAGE 1 ===
+       WavLLM: Towards Robust and Adaptive Speech Large Language Model
+
+
+            Shujie Hu1* Long Zhou2† Shujie Liu2 Sanyuan Chen2 Lingwei Meng1 Hongkun Hao2
+              Jing Pan2 Xunying Liu1 Jinyu Li2 Sunit Sivasankaran2 Linquan Liu2 Furu Wei2
+                                 1The Chinese University of Hong Kong
+                                            2Microsoft Corporation
+                                      sjhu@se.cuhk.edu.hk
+
+
+
+                          Abstract                           et al., 2023; Anil et al., 2023). With large language
+                                                        models attaining substantial breakthroughs, the fo-
+                 Recent advancements in large language models
+                                                              cus is increasingly shifting towards the capabilities
+              (LLMs) have expanded their scope in natural
+                                                       and advancements of multi-modal large language                 language processing (NLP) to encompass mul-
+                                                        models (MLLMs), which possess the ability to lis-                  timodal functions. However, integrating listen-2024            ing capabilities effectively remains a significant        ten (Tang et al., 2024; Deshmukh et al., 2023),
+                  challenge for generalization and complex audi-      speak (Rubenstein et al., 2023; Hao et al., 2023),
+                   tory task execution. In this work, we introduce       see (Huang et al., 2023; OpenAI, 2023), and createSep        WavLLM, a robust and adaptive speech large                                                                content (Pan et al., 2023; Brooks et al., 2024).
+                 language model featuring dual encoders—a
+21          Whisper encoder for semantics and a WavLM         Amidst the broadening scope of abilities, speech
+                                                                 stands out as a crucial form of human communica-
+                 encoder for speaker characteristics.  Within
+                                                                         tion, prompting extensive research to equip large                   the two-stage curriculum learning framework,
+            WavLLM first builds its foundational capabili-      language models (LLMs) with speech perception
+                      ties by optimizing on mixed elementary single        capabilities (Shu et al., 2023; Wu et al., 2023; Wang
+                    tasks, followed by advanced multi-task train-        et al., 2023; Tang et al., 2024; Chu et al., 2023;[cs.CL]            ing on more complex tasks combining elemen-    Ma et al., 2024). Typically, LLMs are augmented
+                   tary ones. To enhance the flexibility and ad-      with an auxiliary audio encoder designed to pre-
+                 herence to different tasks and instructions, a
+                                                              process audio signals, transforming them into the
+                prompt-aware LoRA weight adapter is intro-
+                                                    same input space as that of the LLMs, enabling                duced in the second advanced multi-task train-
+                                                       them to achieve various speech tasks, such as auto-                  ing stage. We validate the proposed model on
+                   universal speech benchmarks and also apply it       matic speech recognition (ASR), speech question
+                    to specialized speech-question-answer (SQA)       answering (SQA), and so on. However, previous
+                    dataset, and speech Chain-of-Thought (CoT)       research has yet to overcome significant challenges
+                  evaluation set. Experiments demonstrate that        in achieving effective generalization due to two
+                   the proposed model achieves state-of-the-art                                                     main issues: (1) specialized tasks are highly sen-
+                 performance across a range of speech tasks in
+                                                                           sitive to prompt design, resulting in performance
+                   the setting of the same model size, exhibiting
+                                                               degradation when confronted with unseen or com-                   robust generalization capabilities in executing
+                complex tasks using CoT approach. The codes,       plex instructions; (2) there is an absence of speecharXiv:2404.00656v3                 models, audio samples, and SQA evaluation       Chain-of-Thought (CoT) (Wei et al., 2022) capa-
+                    set can be accessed at https://github.com/         bility, which is essential for addressing complex
+                microsoft/SpeechT5/tree/main/WavLLM.          tasks.
+                                                                  In this work, we propose a robust and adaptive
+          1  Introduction                                                          speech large language model, WavLLM, aiming
+            Large language models (LLMs) have witnessed a    at enhancing the generalization capabilies, follow-
+            meteoric rise in advancement within the last cou-   ing speech instruction effectively, and processing
+             ple of years, reaching or even exceeding the profi-   the given speech in accordance with provided tex-
+             ciency of humans in a myriad of natural language    tual prompts, as well as supporting multi-round
+             processing (NLP) tasks (OpenAI, 2023; Touvron    dialog. Specifically, to distinguish various types
+                                                                 of speech information, we utilize a Whisper (Rad-
+                *Work was done during internship at Microsoft Research
+                Asia.                                               ford et al., 2023) encoder to encode the semantic
+                  †Corresponding author.                              content of the speech, and a WavLM (Chen et al.,
+=== PDF PAGE 2 ===
+2022) encoder to capture the acoustic information,   ones.
+like unique characteristics of the speaker’s identity.   2) Our proposed model employs a decoupling strat-
+  During the model training phase, we develop a   egy for speech information, utilizing the Whis-
+curriculum learning method that progressively fine-   per encoder to capture semantic content and the
+tune LLMs to follow instructions for understand-  WavLM encoder for acoustic features, thereby en-
+ing and processing speech, starting from simple    riching speech representation and improving per-
+tasks and advancing towards more complex ones.   formance on downstream tasks.
+In the initial mixed single-task training stage, we    3) WavLLM demonstrates exceptional general-
+leverage a substantial dataset of synthesized spoken    ization capabilities when responding to diverse
+question-answering content generated by GPT-4   prompts and completing complex tasks. It exhibits
+and tailored to various speech-centric tasks such    impressive capabilities in zero-shot SQA such as
+as automatic speech recognition (ASR), speech-   English listening comprehension, and shows strong
+to-text translation (ST), emotion recognition (ER),   proficiency in CoT-based tasks, delivering perfor-
+speaker verification (SV), and so on, to fine-tune   mance gains over non-CoT tasks.
+the WavLLM with Low Rank Adaptation (LoRA)
+                                       2  Related Worktechniques (Hu et al., 2022). To enhance the gen-
+eralization on the unseen or complex instructions1,   The exploration of multi-modal large language
+we introduce an advanced multi-task training stage,   models involves the integration of diverse data
+incorporating a specially constructed prompt-aware    types including text, images, video, speech, audio,
+multi-task speech processing dataset combining the   and more. This represents a natural progression
+elementary tasks. Furthermore, we design a novel   from text-based large language models, designed
+prompt-aware LoRA weight adapter for this stage,    to enable the perception of the world and the cre-
+capable of adaptively tuning the LoRA weights ac-    ation of content (OpenAI, 2023; Huang et al., 2023;
+cording to varying prompts, thereby improving the   Hao et al., 2023). For instance, Kosmos-1 (Huang
+model’s generalization capacity and robustness.       et al., 2023) and GPT-4V (OpenAI, 2023) are able
+  We evaluate the proposed model on 1) single    to perceive general modalities beyond text, and fol-
+tasks, including a) universal speech benchmark,   low instruction provided by users to process and
+including ASR, SV, ER and ST; b) spoken-query-   analyze image inputs. Another research direction
+based question answering and English Listening    focuses on improving the multi-modal generative
+Comprehension test in Chinese National College    abilities of language models, enabling them to pro-
+Entrance Examination, which presents a spoken   duce visual content like images or videos, as ex-
+dialogue, and requires to answer text-based choice    emplified by MiniGPT-5 (Zheng et al., 2023) and
+questions related to the conversation, and 2) multi-   Sora (Brooks et al., 2024). Related research to this
+ple tasks, consisting of c) instruction-independent   work focuses on speech-enhanced large language
+multi-tasks dataset that combines multiple indepen-   models that aim to endow LLMs with the capability
+dent prompts in a single instruction; d) speech CoT    to perceive and process speech signal (Zhang et al.,
+evaluation set that decomposes a complex task into   2023; Shu et al., 2023; Wu et al., 2023; Tang et al.,
+multiple sub-tasks. Extensive evaluations demon-   2024; Chu et al., 2023; Wang et al., 2023).
+strate that our proposed model exhibits robust gen-    Among these studies, SpeechGPT (Zhang et al.,
+eralization and CoT capabilities, consistently sur-   2023) empowers large language models with cross-
+passing strong baselines across a broad spectrum   modal conversational abilities by three-stage train-
+of speech-related tasks.                            ing stages, using hidden units as the discrete rep-
+   In summary, the contributions of this paper can    resentation of speech. LLaSM (Shu et al., 2023)
+be categorized as follows:                           builds a large Chinese/English speech language
+                                            model that can understand and follow instructions,1) Equipped with the proposed prompt-aware
+                                                through pre-training and cross-modal instructionLoRA weight  adapter,  a curriculum learning
+                                                       fine-tuning stages. BLSP (Wang et al., 2023) boot-method is leveraged for model training, by incre-
+                                                       straps Language-Speech Pre-training via behaviormentally fine-tuning large language models with
+                                                alignment of continuation writing. SALMONNrobustness and generalization capabilities, begin-
+                                              (Tang et al., 2024), named from a speech audioning with simple tasks and progressing to complex
+                                                language music open neural network, boosts large
+    1Please find detailed motivations in Section 2.            language models with generic hearing abilities with
+=== PDF PAGE 3 ===
+a activation tuning stage by playing with the LoRA  WavLLM. The detailed template of WavLLM’s
+scaling factor.  Qwen-audio (Chu et al., 2023)    training data can be found in Appendix D.
+scales up audio-language pre-training to cover over
+30 tasks and various audio types, including human    3.1  Model Architecture
+speech, natural sounds, music, and songs.                                          The model architecture of our framework is shown
+Motivation  Previous research on Speech Large    in Figure 1, which consists of speech encoders
+Language Models (Speech LLMs) has primarily     (i.e., Whisper (Radford et al., 2023) and WavLM
+concentrated on executing a single speech task in   (Chen et al., 2022)) as well as modality adapters, a
+response to a given instruction, while the feasibil-    large language model (i.e., LLaMA (Touvron et al.,
+ity of using a single instruction to simultaneously   2023)) and a proposed prompt adapter.
+complete multiple and complex speech tasks has
+                                          Speech Encoders and Modality Adapters  Inremained unexplored. The employment of multi-
+                                                  order to extract both the semantic and acoustictask instructions allows for the efficient completion
+                                                 information in the speech, we utilize two state-of several tasks at once and improves performance
+                                                        of-the-art speech encoders, namely Whisper andby dividing complex tasks into logical, related sub-
+                                     WavLM. Whisper is trained for ASR and ST taskstasks, such as CoT tasks. Such capabilities also
+                                                        in a weakly supervised fashion on a massive 680k-suggest the robustness and generalizability of the
+                                               hour speech corpus recorded in diverse conditions,Speech LLM.
+                                           making it well suited for encoding semantic infor-  Our initial experiments indicate that (1) prior
+                                              mation in speech. WavLM is a predictive basedopen-source speech LLMs underperformed in
+                                                     self-supervised learning (SSL) pre-trained model.multi-task scenarios, demonstrating these models’
+                                             During its pre-training stage, WavLM mixes eachlimited ability to generalize to complex instruc-
+                                                    utterance with signals from multiple speakers intions; (2) reducing the LoRA scaling factor can
+                                                      the same batch, yet selectively predicts only the tar-be beneficial for multi-task instructions, but leads
+                                                       gets associated with the utterance’s original speaker.to a substantial degradation of the results of train-
+                                           Such training method allows WavLM to better ex-ing tasks (Tang et al., 2024), which suggests that
+                                                            tract speaker-related acoustic information. In oursingle and multiple tasks might benefit from dis-
+                                              work, the 32-layer transformer-based encoder oftinct LoRA scaling factors; (3) there is a notable
+                                                Whisper-large-v2 and WavLM-base are utilized.decline in performance when the model encoun-
+                                            Both modality adapters have three components,ters unseen or diverse prompts as opposed to seen
+                                                  including two 1-D convolution layers to down-prompts (3.5% vs. 2.1%, see Section 4.3), when
+                                               sample and align the output of both encoders withinemploying various prompts to evaluate the ASR
+                                                      the temporal domain, a down-up bottleneck adapterperformance of the open-source model. Conse-
+                                             (Houlsby et al., 2019), and a final linear projec-quently, we introduce a curriculum learning ap-
+                                                                 tor. The semantic adapter receives its input fromproach that progresses from simple to complex
+                                                    the Whisper encoder’s output, while the acousticinstruction tasks, propose a prompt-aware LoRA
+                                                   adapter takes a weighted sum of the hidden statesweight adapter which dynamically adjusts the am-
+                                            from all layers of WavLM, where the weights areplitude of the LoRA output according to the in-
+                                                      learnable. The outputs of both adapters are con-struction, and further enhance the generalization
+                                                  catenated together at the dimension level beforeby utilizing a diverse array of prompts generated
+                                                 feedforwarding into the linear projector.by GPT-4 across all training tasks.
+
+3  Method                          LLM, LoRA and Prompt Adapter  Our frame-
+                                         work utilizes the LLaMA-2-7B-chat as the LLM
+The WavLLM is optimized by maximizing the fol-                                               backbone, featuring a 32-layer Transformer de-
+lowing probability:                                                 coder with an attention dimension of 4096, specifi-
+                        TY                              cally optimized for dialogue-related use cases. To
+     p(Y |[X, T ]; Θ) = Y p(yt|[X, T , Y<t]; Θ)    (1)    integrate the speech modality within the LLM, we
+                         t=0                       employ the parameter-efficient fine-tuning method
+where X and T are the speech input and text   known as LoRA, which is specifically applied to
+prompt respectively. Y = [y1, y2, ..., yTY ] is the    the key, query, value, and output weight matrices
+target text output. Θ denotes the parameters of    within the attention module of the LLaMA.
+=== PDF PAGE 4 ===
+             (a)                                             (b)
+
+                                                      ❄      Adaptive🔥              ASR  ST                       II-                          Large Language Model (LLaMA)
+                                             tasks                                                      LoRA
+               SV  ER
+                                                                                                               Linear 🔥                                       CoT-
+               SQQA SQA             tasks                                   Concat                Tokenizer❄        Prompt🔥
+                                                                                                                             Adapter
+           ……        ……                         SemanticAdapter 🔥         AcousticAdapter 🔥
+                     Single-tasks           Multi-tasks
+                                                            Whisper❄    WavLM❄
+                       Mixed Single-Task          Advanced Multi-
+                             Training Stage              Task                                                                 Training                                                        🔥Trainable                                                      Stage
+                                                                                       ❄Frozen
+
+
+Figure 1: Overview of the proposed WavLLM. The left part (a) is the two-stage curriculum learning. The right part
+(b) is the model architecture. Two speech encoders and adapters with different focuses are utilized, where Whisper
+is used for extracting semantic information, and WavLM for extracting acoustic information. Before being fed to
+the LLM, these two representations are concatenated together and linearly transformed. Adaptive LoRA approach
+is used for cross-modal efficient fine-tuning with online adaptation, where the prompt adapter is able to generate
+prompt-dependent parameters to adjust the amplitude of LoRA in the second advanced multi-task training stage.
+
+  To enable adaptive LoRA scaling factors for dif-   input X with the length N and text prompt T . B ∈
+ferent single-task and multiple-task instructions, in-  RD×R and A ∈RR×D are the LoRA parameters,
+spired by adapter layer in (Houlsby et al., 2019), we  W0 ∈RD×D is a weight matrix in the attention
+propose an online adaptation strategy by introduc-    layer.
+ing a down-up prompt-aware LoRA weight adapter
+                                                    3.2  Curriculum Learning(aka. prompt adapter) with attention weights, de-
+signed to modulate the effect of LoRA on LLaMA,   In  this  section,  we  present  the  two-stage
+as shown in Figure 1. Given the text-based prompts    curriculum-learning (CL) based training method,
+T with length M, we can get the representation   which facilitates a progression from learning sim-
+t =  [t1, ..., ti, ..., tM] ∈RD×M with LLaMA,   ple data to understanding complex data, thereby
+where D is the dimension of LLaMA hidden states   enhancing the model’s capacity for generalization.
+and t = f(T ; ΘLLaMA). This representation is fed                                                      3.2.1  Mixed Single-Task Training Stage
+into the prompt adapter to get the LoRA scaling
+                                                    In the first stage, various single-task, cross-modal,factors, r = [r1, ..., ri, ..., rD] ∈RD×1:
+                                                   speech-text pairing datasets or text-only datasets
+   oi = P uGeLU(P dti)                      (2)    are utilized to endow the LLM with robust capabil-
+ W = [WAo1, ..., WAoi, ..., WAoM]      (3)     ities in speech processing and comprehension. We
+ Wˆ = Softmax(W ) = [w1,ˆ   ..., ˆwi, ..., wM]ˆ    (4)    freeze the parameters of LLM, WavLM, and Whis-
+                                                   per encoder, and optimize the modality adapters, a
+                  M
+                                                         linear layer and LoRA components.    rj = g(t·j; Θprompt_adapter) = X ˆwioij     (5)
+                                i=1             Data Construction  The first mixed single-task
+where P u ∈RD×K and P d ∈RK×D are up-    training stage involves various speech tasks, includ-
+linear projection and down-linear projection lay-   ing automatic speech recognition (ASR), speech-
+ers respectively, and GeLU is the GeLU activation    to-text translation (ST), speaker verification (SV),
+function (Hendrycks and Gimpel, 2016).  oi ∈   emotion recognition (ER), spoken-based instruc-
+RD×1, WA ∈R1×D and WAoi ∈R is a scalar.   tion tuning and text-based instruction tuning (IT)
+Softmax is applied to W along the sequence length    tasks, as well as a large mount of GPT-generated
+dimension M to obtain the normalized weights.   speech question answering (SQA). There are var-
+The hidden states of an attention layer equipped    ious questions within the SQA tasks, including
+with adaptive LoRA are expressed by:               those related to the speaker and gender, as well
+                                                    as continuation and summary tasks. Concurrently,
+         hi = W0xi + (BAxi) ⊙r        (6)                                                     these tasks draw upon multiple datasets, including
+where x = [x1, ...xi, ..., xN+M] ∈RD×(N+M)   LibriSpeech (Panayotov et al., 2015) with English
+is the input of the attention layer from the speech    reading speech, AMI (Carletta et al., 2005) with
+=== PDF PAGE 5 ===
+multi-talker meeting recordings, as well as Fisher    Table 1: Single-task and multi-task evaluation bench-
+                                                    marks, including tasks, datasets, and metrics. “Acc.”(Cieri et al., 2004) and Switchboard (Godfrey et al.,
+                                                         stands for accuracy.
+1992) corpora with 2-channel English telephony
+conversations. Examples of the training data and          Task                 Dataset                 Split       Metric
+prompts used to generate data with GPT-4 can be          ASR           LibriSpeech            test-clean  WER (%)
+found in the Appendix A.1 and A.3 respectively.                 CoVoST2 (Wang et al., 2020)   test-others
+The speech audio clips of spoken-based instruction           ST  MUSTC (Di Gangi et al., 2019)  En2De    BLEU
+                                                                               Single  SV  VoxCeleb1 (Nagrani et al., 2017)   test set    Acc. (%)
+tuning task are generated by using Microsoft Azure        -task  ER  IEMOCAP (Busso et al., 2008)  Session 5   Acc. (%)
+text-to-speech API2. The detailed task information         SQQA   WikiQA (Yang et al., 2015)      test set    Acc. (%)
+                                                        SQA    MuTual (Cui et al., 2020)       test set    Acc. (%)
+about description, data source, and data hours can              II-Task    In-house, based on MuTual          -     Acc., IFR (%)
+                                                                                                       In-house, based onbe found in Appendix F.                                           Multi-task                                                                                                                                                                      -       R-1, R-2,
+                                                               CoT   Gigaword (Graff et al., 2003)
+                                                                                                                                 R-L,
+                                                                                                       In-house, based on
+3.2.2  Advanced Multi-Task Training Stage                               story generated by GPT-4           -     BERTScore
+Owing to the incongruity between textual and spo-
+ken modalities, extensively fine-tuning the model    IT) tasks can be combined into multi-task dataset.
+                                                  Please refer to Appendix A.2 for specific exam-using the LoRA method on a large amount of
+                                                         ples. In our work, a total of 2.9K hours of var-prompt-repetitive speech-text data, such as ASR
+                                                   ious multitask data are used, including ER+t-IT,and ST tasks, may cause the model to overfit on
+specific speech tasks, thereby compromising the   ASR+t-IT, ST+t-IT, SV+t-IT, SQA+t-IT, ASR+ST,
+LLM’s powerful instruction-following capabilities.  ASR+SQA, ASR+ST+t-IT and ASR+SQA+t-IT
+                                           combined tasks, which are summarized in Ap-For instance, the model exhibits subpar perfor-
+mance when handling multi-task instructions, of-   pendix F.
+ten only managing to accomplish a fraction of the
+                                       4  Experiments
+tasks assigned.  Specifically, if ASR is included
+in the tasks, the model might complete only the    Please find implementation details in Appendix G.
+ASR portion while failing to address the remaining
+                                                    4.1  Evaluation Setupinstructions.
+  To this end, we construct a more complex   Corresponding to the training methods, two pri-
+prompt-aware multi-task dataset in the second   mary levels of testing tasks were evaluated, namely,
+stage, by integrating various single-task instruc-    single-task and multi-task evaluations. The detailed
+tions. Multi-task and single-task datasets are uti-   information of the two types of task evaluations are
+lized together in this training stage. Besides, we    provided in the Table 1. Single-task evaluation con-
+noted that simply incorporating more challeng-    sists of ASR, ST, SV, ER, SQA, and spoken-query-
+ing training data may slightly diminish the per-   based question answering (SQQA). The main dif-
+formance of single-task instructions, such as ASR,   ference between SQQA and SQA is that in SQQA
+when compared to results of the first training phase.   the questions are directly in the audio, whereas
+Hence we introduce a prompt adapter, as illustrated    in SQA the questions are given by text-based in-
+in Section 3.1, to produce adaptive LoRA scal-    structions. In our work, the single-answer multiple-
+ing factors for different instructions and tasks, and    choice questions of English Listening Comprehen-
+serve as an effective approach to concurrently en-   sion examination (Gaokao) in China are used as the
+hance the model’s generalization capabilities.        zero-shot SQA task, which gives a short dialogue, a
+                                                      question, and three options. The model is required
+Data Construction  Given a speech audio clip,                                                       to choose the correct one from three options. The
+we combine different task prompts for this audio                                              performance of SQA is not only a measure of the
+segment as well as text-based instruction tuning                                              comprehension of the cross-modal speech and tex-
+tasks together as instructions. The training target                                                         tual content, but also serves as an indicator of the
+is designed to complete the tasks sequentially and                                                model’s generalization capabilities with respect to
+to repeat key parts of each prompt prior to deliv-                                                 a diverse array of instructions.
+ering a response. For example, for an utterance                                                       In the multi-task evaluation, two distinct types of
+in LibriSpeech, ASR, SQA and text-based IT (t-                                                     tasks are tested, both of which are given a speech
+                                                audio clip: the tasks that consist of independent    2https://azure.microsoft.com/en-us/products/ai-
+services/text-to-speech                                    instructions (II-Task) and the tasks that feature se-
+=== PDF PAGE 6 ===
+Table 2: Single-task instruction performance of our WavLLM model compared to other open-source speech large
+language models and cascaded Whisper+LLM baseline model. “*” stands for the results from public paper.
+
+                           ASR           ST (En2De)
+                                                     SV   ER  SQQA      SQA
+              Models           test-clean   test-other  CoVoST2  MUSTC
+                          WER↓            BLEU↑         Acc.↑   Acc.↑   Acc.↑         Acc.↑
+          Whisper + LLM        2.7∗        5.2∗        18.2       11.5         -         -      0.78   59.30% (63.50%)
+        SALMONN-7B         2.4         5.4        17.1       12.5     0.86       -          -     39.95% (40.00%)
+        SALMONN-13B        2.1∗        4.9∗       18.6∗       19.5     0.94∗   0.69∗    0.41∗   43.35% (43.35%)
+        Qwen-Audio-Chat 7B      2.2         5.1        23.2       18.4     0.50       -      0.38   25.50% (54.25%)
+         Our WavLLM 7B        2.0         4.8        23.6       21.7     0.91    0.72    0.57   67.55% (67.55%)
+
+quentially progressive instructions, which are also    other open-source chat models on the same size
+known as CoT tasks. Examples of these two tasks    (7B). Similar superior performance are observed in
+can be found in the Appendix B. For II-Task, our   ST, SV, ER and SQQA tasks.
+focus lies on not only the ability to follow instruc-     The SQA task in our paper is the zero-shot En-
+tions, i.e.  instruction following rate (IFR)3, but    glish listening comprehension tests. As shown in
+also the correct completion of each instruction.   column “SQA” of Table 2, two types of accuracy
+Whereas for CoT tasks, our primary concern is the    are evaluated: a) the correct option must be ex-
+performance of the final instruction, which will be    plicitly given (the first number); b) answers that
+compared to the performance of one-shot non-CoT    are semantically equivalent to the correct option
+based instructions. The multitasking instruction     is considered correct (the second number), which
+of zero-shot II-tasks includes ASR, SQA, ST and    are scored by GPT-4 (The scoring instruction can
+the general knowledge question task. The audio   be found in Appendix C.1). The larger the both
+for zero-shot CoT task is generated from the Giga-   accuracy, the better the model’s comprehension
+word (Graff et al., 2003) dataset using Microsoft   and generalization capacity, while the smaller the
+Azure text-to-speech API, and the target German    difference between the both accuracy, the better
+texts are translated from English summaries of Gi-   the model’s ability to follow instructions. From
+gaword dataset4 by utilizing GPT-4. The CoT task    the results, we can observe that our WavLLM
+requires the Speech LLM to complete ASR, sum-   model consistently surpasses the cascaded Whisper
+mary and translation tasks in turn. In contract, the  + LLaMA baseline, and other open source speech
+one-shot non-CoT based instructions require the  LLMs (67.55% vs. 25.50-59.30%). Additionally,
+cross-lingual summarization directly. For open-   our WavLLM model supports multiple dialogue
+ended or target-lack test sets, GPT-4 is utilized to    scenario, with a representative instance detailed in
+score the outputs, including the accuracy of SQQA   Appendix E.
+and II-task, which is conducted three times and
+                                               Multi-task Evaluation  As shown in Table 3,then take the average to minimize the randomness
+                                                    despite the optimization of SALMONN throughfrom GPT-4.
+                                                      activation tuning, and the fact that Qwen-Audio-
+4.2  Main Results                            Chat conducts  fine-tuning only on audio en-
+                                                coder without impacting LLM by LoRA weights,We compare the performance of WavLLM with
+                                                          their performance in following multitasking in-other open source text-instruction (chat) based
+                                                      structions remains significantly suboptimal. Ourspeech LLMs, including SALMONN (Tang et al.,
+                                                            final chat model produces a markedly higher2024) and Qwen-Audio-Chat (Chu et al., 2023), as
+                                                       instruction-following rate for the II-Task comparedwell as the baseline system that cascades Whisper
+                                                        to SALMONN and Qwen-Audio-Chat (92.50% vs.large-v2 with LLaMA-2-7b-chat, across various
+                                               24.25%-57.75%), which suggests the necessity andsingle-task and multi-task instructions.
+                                                     effectiveness of our advanced multi-task training
+Single-task Evaluation  As shown in Table 2, for    stage with prompt adapter. From the accuracy
+the ASR task, our chat model achieves state-of-   based on GPT-4, which further focuses on whether
+the-art WERs of 2.0% and 4.8% on test-clean and    they are completed correctly, similar trend can be
+test-other sets of LibriSpeech corpus, surpassing   observed (62.44% vs. 19.58%-37.99%). The scor-
+                                                   ing instruction can be found the Appendix C.2.
+   3The IFR is scored manually on 10% of the test utterances.
+                                      When the model is able to handle multi-task in-    4Translation directions of ASR+SQA+ST tasks in second
+advanced training stage are all English to Chinese.             structions, we aspire to enhance its performance by
+=== PDF PAGE 7 ===
+Table 3: Multi-task instruction performance of our WavLLM model compared to other open-source speech LLMs.
+
+                                        II-tasks    CoT (ASR+SUMM+En2De, gigaword)   w/o CoT (De_SUMM, gigaword)
+             Models
+                              Acc.↑   IFR↑   R-1↑  R-2↑  R-L↑    BERTScore↑    R-1↑  R-2↑  R-L↑  BERTScore↑
+        SALMONN-7B     22.49  34.50   11.9    2.4    10.7        66.46        15.0    3.3    13.5      69.50
+       SALMONN-13B     19.58  24.25   10.9    2.1    9.8        68.12        14.0    2.9    12.6      69.11
+       Qwen-Audio-Chat 7B   37.99  57.75    5.9    0.9    5.7        67.62         5.8    0.9    5.3       65.84
+         Our WavLLM 7B    62.44  92.50   16.5    4.1    14.7        70.60        15.4    3.8    13.9      70.37
+
+Chain of Thought (CoT) methodology. Specifically,    trained model consistently outperforms the first
+the CoT based prompt is excepted to give a better    stage model.
+performance than one-shot non-CoT based instruc-      In addition, we found that the first stage model
+tions. We list the examples of these two types of   mainly accomplished the ST task and did not per-
+prompts in the Appendix B.2. From the results   form the summarization task. To better demon-
+in Table 3, we can draw two conclusions: 1) Our    strate the effectiveness of the second stage, we
+WavLLM model produces the best performance    crafted a long story-based CoT task by GPT-4
+on the CoT-task instructions; 2) Compared with   where the audio contains a 100-word story, and
+the performance given one-shot non-CoT instruc-   the target is a 20-word summary in German. In this
+tions, our model produces consistent performance    task, if the model solely focuses on completing the
+improvements on all metrics.                          translation, there will be a noticeable discrepancy
+                                                       in length between its output and the target. From
+Table 4: Model performance with/without advanced
+                                                    the results of this task in Table 4, the second ad-
+training on multi-task instructions. mixed training and
+                                               vanced multi-task training stage model significantlyadvanced training stand for the first and training stage.
+“BS.” refers to BERTScore (Zhang et al., 2019). † de-   outperforms the first stage model, up to 65.52% rel-
+notes statistically significant improvement obtained over    ative improvement on R-2. When compared to
+the model of mixed training.                 SALMONN-7B on story-based CoT task instruc-
+                                                          tions, a similar greater enhancements can be ob-
+                              CoT (ASR+SUMM+En2De)
+                           II-tasks
+     Models                                    gigaword                 story          tained (24.5/4.8/19.0/72.52 vs. 10.6/1.3/7.8/63.90
+                Acc.↑IFR↑R-1↑R-2↑R-L↑BS.↑R-1↑R-2↑R-L↑BS.↑    on R-1, R-2, R-L and BERTScore respectively.).
+ mixed training      22.92 26.25 14.7  3.3  13.2 69.71 18.0  2.9  13.7 68.61
+ + advanced training 62.44 92.50 16.5† 4.1† 14.7† 70.60 24.5† 4.8† 19.0† 72.52
+                                                     Table 5: Model performance across training stages
+                                                       with/without a prompt adapter on single-task instruc-
+4.3  Analysis
+                                                                tions. one-stage denotes the model is trained by utiliz-
+The Effect of Advanced Training  Table 45    ing all single-task and multi-task data simultaneously.
+shows the results of our models after first mixed    two-stage (LoRA) stands for two-stage training method
+                                                    with only LoRA technique.  “t-c”, “t-o”, “CoV.” andsingle-task training stage and second advanced
+                                           “MU.” stand for test-clean, test-other, CoVoST2 and
+multi-task training stage6. For zero-shot II-tasks,                                       MUSTC. † denotes statistically significant improvement
+significant enhancement of generalization ability                                                        of the model with the prompt adapter over the model
+is obtained after advanced training, as evidenced    of two-stage (LoRA); ∗denotes statistically significant
+not only by the increased adherence to instructions   improvement of the model of two-stage (LoRA) over
+(92.50% vs. 26.25%) but also by the higher ac-    the model of one-stage.
+curacy of each executed instruction (62.44% vs.                                                             ASR  ST (En2De)
+22.92%). For cross-lingual summary tasks using         Models        t-c  t-o CoV. MU.  SV  ER SQQA SQA
+CoT based instructions, our advanced multi-task                WER↓   BLEU↑   Acc.↑Acc.↑Acc.↑  Acc.↑
+                                                                         one-stage         2.1 5.0  22.7  21.0  0.88  0.71   0.51  65.35%
+                                                                         two-stage (LoRA) 2.1 5.1 23.3∗21.2 0.89∗0.71   0.54  63.70%
+    5Significant tests for ASR, ST, SV, ER, SQA and CoT                                                        + Prompt Adapter 2.0 4.9† 23.6†  21.6  0.90†  0.72   0.57  65.00%
+tasks (other tasks are scored by GPT-4) are performed. For
+ASR task, a matched pairs sentence-segment word error
+                                       The Effect of Prompt Adapter  Despite the fact(MAPSSWE (Gillick and Cox, 1989)) based statistical signif-
+icance test at a significance level of 0.05 is performed. And    that data-level curricular learning benefits the per-
+refer to (Dror et al., 2018), for ST and CoT tasks (R-1, R-2,   formance on complex cross-modal tasks, using the
+R-L), paired bootstrap resampling (Koehn, 2004) at a signifi-
+cance level of 0.05 is performed. For SV, ER and SQA, t-test   same LoRA parameters between single-task and
+at a significance level of 0.05 is performed.                  multi-task instructions may diminish the perfor-
+   6The results of single-task instructions can be found in   mance on both instructions. A prompt-aware LoRA
+Appendix H. After advanced training, our model produces
+                                                weight adapter (prompt adapter) is proposed to ad-comparable or even better performance on single-task prompts
+compared to the first-stage model.                         dress this issue. Comparative experiments are con-
+=== PDF PAGE 8 ===
+                                                                                                                            ASR                                          ASR
+                                                                                  ASR                                        SV                                            SV
+                                                                                   SV                                    EMO                                     EMO
+                                                                        EMO                                          ST                                               ST
+                                 ASR                                                  ST                                   SUMM                                   SUMM
+                                 ASR_UNSEEN                                  SUMM                                     ASR+ST                                      SQA
+
+  Figure 2: TSNE visualization of the proposed prompt adapter’s outputs. Each point corresponds to a prompt.
+                                                      Table 7: Single-task instruction performance of models
+ducted to analyze the effect of prompt adapter dur-
+                                w or w/o WavLM encoder after the mixed training. †
+ing the second advanced multi-task training stage.                                                     denotes statistically significant improvement obtained
+Additionally, we build a one-stage model trained                                                      over WavLLM w/o WavLM.
+by combining all data, including both single-task
+
+                                                                                   SV  ER SQQA SQAand multi-task data7.                                                Models           t-cASRt-o STCoV.(En2De)MU.
+  From the results of Table 5 and 6, the following                    WER↓   BLEU↑   Acc.↑Acc.↑Acc.↑  Acc.↑
+conclusions can be drawn. Firstly, the results of        WavLLM        2.0† 4.8† 23.9† 21.9†  0.91†  0.72   0.55  67.30%                                                    WavLLM w/o WavLM 2.3  5.4  23.4  21.0  0.89  0.73   0.55  68.55%
+two-stage model without a prompt adapter against
+one-stage model further demonstrate that the two-
+                                             comparing the performance between the seen and
+stage curriculum learning based training is effective
+                                                    the unseen prompts on our WavLLM model and
+as evidenced by 1) the comparable performance of                              SALMONN model9. From the results in Table
+single-task instructions; 2) consistent performance
+                                                         8, compared to the SALMONN model, which ex-
+improvements on zero-shot II-task and CoT-task
+                                                 perienced a decline in performance with unseen
+prompts.  Secondly, incorporating the proposed
+                                                   or diverse prompts, our WavLLM model does not
+prompt adapter consistently outperforms the base-
+                                                      exhibit any performance degradation with unseen
+line two-stage model without such module on all
+                                             prompts on ASR tasks and even produces perfor-
+single-task and multi-task instructions.
+                                          mance improvement on the ST task, demonstrating
+                                                 our model’s powerful robustness.Table 6: Model performance across training stages
+with/without a prompt adapter on multi-task prompts.
+                                                     Table 8: Model performance using seen(se.) or unseen
+                            II-tasks         CoT (gigaword)           (unse.) prompts on WavLLM and SALMONN.
+      Models
+                     Acc.↑   IFR↑   R-1↑   R-2↑  R-L↑   BS.↑
+                                                           ASR (WER↓)   ST-CoVoST2 (BLEU↑)
+  one-stage          59.34  85.50   14.8    3.4    13.2   69.64
+                                                               Models       test-clean test-other       En2De  two-stage (LoRA)   61.15  90.25   15.8∗   3.8∗   14.5∗   70.42
+  + Prompt Adapter   63.05  92.75   16.5†    4.0    14.8   70.75                               se. unse.  se. unse.  se.        unse.
+                                              SALMONN-7B  2.4 81.8  5.4 85.5  17.1       15.9
+The Effect of WavLM  WavLM model has been    SALMONN-13B 2.1  3.5  4.9  8.8  18.6       18.2
+                                                         Our WavLLM 7B 2.0  2.0  4.8  4.8  23.4       23.6
+widely used for speech processing as a founda-
+tion model, especially for speaker information ex-
+                                                 Visualization of LoRA Weights  In this sub-traction. Table 7 shows the single-task instruction
+                                                       section, TSNE (Van der Maaten and Hinton,performance on models with or without WavLM
+                                              2008) based visualization of the proposed promptencoder after the first mixed single-task training
+                                                       adapter’s output is given in Figure 2. Several trendsstage. Incorporating the weighted sum of all layers
+                                              can be observed:  1) The overlap between twoin WavLM-base encoder not only brings perfor-
+                                                       clusters of the seen and unseen ASR prompts im-mance improvements to speaker verification task
+                                                        plies the generalization of the proposed promptbut also enhances other tasks such as ASR (rela-
+                                                     adapter; 2) the clear discrimination among single-tive WER reductions of 13.04% and 11.11% on
+                                                     task prompts suggests that the proposed prompttest-clean and test-other) and ST tasks.
+                                                  adapter is capable of discerning various single-
+Robustness Analysis  In this subsection, the ro-                                                     task instructions and assigning disparate weights
+bustness8 of the speech LLMs is evaluated by                                                       to each; 3) Similar strong discrimination between
+   7Due to the computing resource constraints, only a por-    single-task and multi-task instructions is obtained
+tion of the single-task dataset are utilized during the second   which validates our motivation; 4) The wide dis-
+advanced multi-task training stage in this section.
+    8In this paper, “robustness” refers to the model’s ability    measured by the model’s performance on out-of-domain data,
+to maintain stable performance on in-domain data across dif-     e.g., the performance of zero-shot SQA task.
+ferent conditions, such as varying prompts, including seen        9Various prompts generated by GPT-4 are used as unseen
+and unseen prompts; On the other hand, the “generalizability”    prompts.
+=== PDF PAGE 9 ===
+tribution of the SQA task with various prompts,   Safety and Ethics  Employing continuous speech
+illustrates that the prompt adapter can accommo-   representations within our WavLLM model may
+date diverse prompts.                              render it more vulnerable to adversarial attacks,
+                                                      potentially undermining the model’s compliance
+5  Conclusion                                  with the HHN criteria (Harmless, Helpful, Honest).
+                                                This vulnerability merits further investigation for
+In this paper, we propose WavLLM, a robust and                                                        solutions.
+adaptive speech large language model, which uses
+LLaMA-2-chat as foundational LLM backbone,
+and extracts semantic and acoustic information   References
+from speech audio utilizing Whisper and WavLM                                              Rohan Anil, Andrew M Dai, Orhan Firat, Melvin John-
+encoders. Utilizing a curriculum learning approach,      son, Dmitry Lepikhin, Alexandre Passos, Siamak
+the proposed WavLLM commences with single-      Shakeri, Emanuel Taropa, Paige Bailey, Zhifeng
+                                                   Chen, et al. 2023. Palm 2 technical report. arXivtask instruction training in the initial mixed train-
+                                                             preprint arXiv:2305.10403.
+ing phase and subsequently expanding our train-
+ing to encompass additional multi-task prompts in   Tim Brooks, Bill Peebles, Connor Homes, Will DePue,
+the second advanced phase with the integration of      Yufei Guo, Li Jing, David Schnurr, Joe Taylor, Troy
+                                               Luhman, Eric Luhman, Clarence Ng, Ricky Wang,the proposed prompt adapter. Massive experiments
+                                                    and Aditya Ramesh. 2024. Video generation models
+demonstrate that our WavLLM model delivers state-                                                           as world simulators.
+of-the-art performance on various speech-related
+tasks and robust generalization abilities on single-   Carlos Busso, Murtaza Bulut, Chi-Chun Lee, Abe
+                                                 Kazemzadeh, Emily Mower, Samuel Kim, Jean-
+task and multi-task instructions, enhanced by a                                                              nette N Chang, Sungbok Lee, and Shrikanth S
+CoT processing ability that greatly improves its      Narayanan. 2008. IEMOCAP: Interactive emotional
+effectiveness in tackling intricate tasks.                 dyadic motion capture database. Language resources
+                                                  and evaluation, 42:335–359.
+Limitations                                                      Jean Carletta, Simone Ashby, Sebastien Bourban, Mike
+                                                        Flynn, Mael Guillemot, Thomas Hain, Jaroslav
+Although WavLLM shows a remarkable profi-      Kadlec, Vasilis Karaiskos, Wessel Kraaij, Melissa
+ciency in handling speech-related tasks and impres-      Kronenthal, et al. 2005. The AMI meeting corpus:
+sive cross-modal instruction following and gener-    A pre-announcement. In International workshop on
+                                                   machine learning for multimodal interaction, pages
+alization capacity, it also exhibits some specific
+                                                      28–39. Springer.
+constraints.
+                                               Sanyuan Chen, Chengyi Wang, Zhengyang Chen,
+Adaptive Use of CoT  Our WavLLM model pro-     Yu Wu, Shujie Liu, Zhuo Chen, Jinyu Li, Naoyuki
+                                                   Kanda, Takuya Yoshioka, Xiong Xiao, et al. 2022.duces performance improvements using CoT based
+                                               Wavlm: Large-scale self-supervised pre-training for
+instructions compared to one-shot non-CoT based                                                                      full stack speech processing. IEEE Journal of Se-
+instructions. However, it lacks the capability to       lected Topics in Signal Processing, 16(6):1505–1518.
+autonomously decompose complex one-shot non-
+                                                    Yunfei Chu, Jin Xu, Xiaohuan Zhou, Qian Yang, Shil-CoT based tasks into CoT based ones. For future
+                                                        iang Zhang, Zhijie Yan, Chang Zhou, and Jingren
+work, we are interested in advancing the capability                                                   Zhou. 2023.  Qwen-audio: Advancing universal
+of adaptive use of CoT. This requires WavLLM      audio understanding via unified large-scale audio-
+to determine whether a task can be decomposed      language models. arXiv preprint arXiv:2311.07919.
+into multiple sub-tasks, and then applying the CoT                                                      Christopher Cieri, David Miller, and Kevin Walker.
+approach accordingly.                                 2004. The Fisher corpus: A resource for the next
+                                                          generations of speech-to-text. In LREC, volume 4,
+Broader Applicability  Although our WavLLM      pages 69–71.
+model focuses primarily on speech in English, it
+                                               Leyang Cui, Yu Wu, Shujie Liu, Yue Zhang, and Ming
+can be readily extended to accommodate multi-                                                   Zhou. 2020. MuTual: A dataset for multi-turn dia-
+ple languages. Additionally, the WavLLM model      logue reasoning. arXiv preprint arXiv:2004.04494.
+excels at processing and comprehending spoken
+                                           Soham Deshmukh, Benjamin Elizalde, Rita Singh, and
+language, yet it lacks the capability to generate                                              Huaming Wang. 2023. Pengi: An audio language
+speech. We defer the task of expanding WavLLM’s      model for audio tasks. arXiv e-prints, pages arXiv–
+capabilities to synthesize speech to future research.      2305.
+=== PDF PAGE 10 ===
+Mattia A Di Gangi, Roldano Cattoni, Luisa Bentivogli,   Ziyang Ma, Guanrou Yang, Yifan Yang, Zhifu Gao, Ji-
+  Matteo Negri, and Marco Turchi. 2019. Must-c: a     aming Wang, Zhihao Du, Fan Yu, Qian Chen, Siqi
+   multilingual speech translation corpus. In Proceed-      Zheng, Shiliang Zhang, et al. 2024. An embarrass-
+   ings of the 2019 Conference of the North American       ingly simple approach for llm with strong asr capacity.
+  Chapter of the Association for Computational Lin-      arXiv preprint arXiv:2402.08846.
+   guistics: Human Language Technologies, Volume 1
+  (Long and Short Papers), pages 2012–2017. Associa-   Arsha Nagrani, Joon Son Chung, and Andrew Zisser-
+   tion for Computational Linguistics.                   man. 2017. Voxceleb: a large-scale speaker identifi-
+                                                             cation dataset. arXiv preprint arXiv:1706.08612.
+Rotem Dror, Gili Baumer, Segev Shlomov, and Roi
+   Reichart. 2018. The hitchhiker’s guide to testing   OpenAI. 2023.   Gpt-4 technical  report.   ArXiv,
+   statistical significance in natural language processing.      abs/2303.08774.
+   In Proceedings of the 56th annual meeting of the
+   association for computational linguistics (volume 1:   Xichen Pan, Li Dong, Shaohan Huang, Zhiliang Peng,
+  Long papers), pages 1383–1392.                  Wenhu Chen, and Furu Wei. 2023. Generating im-
+                                                         ages in context with multimodal large language mod-
+Laurence Gillick and Stephen J Cox. 1989. Some statis-        els.  In The Twelfth International Conference on
+   tical issues in the comparison of speech recognition      Learning Representations.
+   algorithms. In International Conference on Acous-
+   tics, Speech, and Signal Processing,, pages 532–535.    Vassil Panayotov, Guoguo Chen, Daniel Povey, and
+  IEEE.                                              Sanjeev Khudanpur. 2015.  Librispeech: An ASR
+                                                         corpus based on public domain audio books. In 2015
+John J Godfrey, Edward C Holliman, and Jane Mc-     IEEE International Conference on Acoustics, Speech
+   Daniel. 1992. Switchboard: Telephone speech cor-     and Signal Processing (ICASSP), pages 5206–5210.
+  pus for research and development. In ICASSP, vol-
+  ume 1, pages 517–520. IEEE Computer Society.       Alec Radford, Jong Wook Kim, Tao Xu, Greg Brock-
+                                                  man, Christine McLeavey, and Ilya Sutskever. 2023.
+David Graff, Junbo Kong, Ke Chen, and Kazuaki Maeda.     Robust speech recognition via large-scale weak su-
+  2003. English gigaword. Linguistic Data Consor-       pervision. In International Conference on Machine
+   tium, Philadelphia, 4(1):34.                             Learning, pages 28492–28518. PMLR.
+
+Hongkun Hao, Long Zhou, Shujie Liu, Jinyu Li, Shujie    Paul K  Rubenstein,  Chulayuth  Asawaroengchai,
+  Hu, Rui Wang, and Furu Wei. 2023. Boosting large     Duc Dung Nguyen, Ankur Bapna, Zalán Borsos,
+  language model for speech synthesis: An empirical       Félix de Chaumont Quitry, Peter Chen, Dalia El
+   study. arXiv preprint arXiv:2401.00246.               Badawy, Wei Han, Eugene Kharitonov, et al. 2023.
+                                                   Audiopalm: A large language model that can speak
+Dan Hendrycks and Kevin Gimpel. 2016.   Gaus-     and listen. arXiv preprint arXiv:2306.12925.
+   sian error linear units (gelus).   arXiv preprint
+  arXiv:1606.08415.                           Yu Shu, Siwei Dong, Guangyao Chen, Wenhao Huang,
+                                                    Ruihua Zhang, Daochen Shi, Qiqi Xiang, and Yemin
+Neil Houlsby, Andrei Giurgiu, Stanislaw Jastrzebski,       Shi. 2023. Llasm: Large language and speech model.
+  Bruna Morrone, Quentin De Laroussilhe, Andrea      arXiv preprint arXiv:2308.15930.
+  Gesmundo, Mona Attariyan, and Sylvain Gelly. 2019.
+   Parameter-efficient transfer learning for NLP. In In-   Changli Tang, Wenyi Yu, Guangzhi Sun, Xianzhao
+   ternational Conference on Machine Learning, pages      Chen, Tian Tan, Wei Li, Lu Lu, Zejun MA, and Chao
+  2790–2799. PMLR.                                  Zhang. 2024. SALMONN: Towards generic hearing
+                                                                     abilities for large language models. In The Twelfth
+Edward J Hu, Yelong Shen, Phillip Wallis, Zeyuan       International Conference on Learning Representa-
+  Allen-Zhu, Yuanzhi Li, Shean Wang, Lu Wang, and        tions.
+  Weizhu Chen. 2022. LoRA: Low-rank adaptation of
+   large language models. In International Conference   Hugo Touvron, Louis Martin, Kevin Stone, Peter Al-
+  on Learning Representations.                                bert, Amjad Almahairi, Yasmine Babaei, Nikolay
+                                                         Bashlykov, Soumya Batra, Prajjwal Bhargava, Shruti
+Shaohan Huang, Li Dong, Wenhui Wang, Yaru Hao,      Bhosale,  et  al. 2023.  Llama 2:  Open founda-
+  Saksham Singhal, Shuming Ma, Tengchao Lv, Lei       tion and fine-tuned chat models.  arXiv preprint
+   Cui, Owais Khan Mohammed, Qiang Liu, et al.      arXiv:2307.09288.
+  2023.  Language is not all you need:  Aligning
+   perception with language models.  arXiv preprint    Laurens Van der Maaten and Geoffrey Hinton. 2008.
+  arXiv:2302.14045.                                      Visualizing data using t-SNE. Journal of machine
+                                                          learning research, 9(11).
+Philipp Koehn. 2004. Statistical significance tests for
+  machine translation evaluation. In Proceedings of   Changhan Wang, Anne Wu, and Juan Pino. 2020. Cov-
+   the 2004 conference on empirical methods in natural       ost 2 and massively multilingual speech-to-text trans-
+  language processing, pages 388–395.                        lation. arXiv preprint arXiv:2007.10310.
+=== PDF PAGE 11 ===
+Chen Wang, Minpeng Liao, Zhongqiang Huang, Jin-
+   liang Lu, Junhong Wu, Yuchen Liu, Chengqing
+  Zong, and Jiajun Zhang. 2023.   Blsp:  Boot-
+   strapping language-speech pre-training via behavior
+  alignment of continuation writing. arXiv preprint
+  arXiv:2309.00916.
+
+Jason Wei, Xuezhi Wang, Dale Schuurmans, Maarten
+  Bosma, Fei Xia, Ed Chi, Quoc V Le, Denny Zhou,
+   et al. 2022. Chain-of-thought prompting elicits rea-
+   soning in large language models. Advances in neural
+   information processing systems, 35:24824–24837.
+
+Jian Wu, Yashesh Gaur, Zhuo Chen, Long Zhou, Yi-
+  meng Zhu, Tianrui Wang, Jinyu Li, Shujie Liu,
+  Bo Ren, Linquan Liu, et al. 2023. On decoder-only
+   architecture for speech-to-text and large language
+  model integration. arXiv preprint arXiv:2307.03917.
+
+Yi Yang, Wen-tau Yih, and Christopher Meek. 2015.
+  WikiQA: A challenge dataset for open-domain ques-
+   tion answering.  In Proceedings of the 2015 Con-
+   ference on Empirical Methods in Natural Language
+   Processing, pages 2013–2018, Lisbon, Portugal. As-
+   sociation for Computational Linguistics.
+
+Dong Zhang, Shimin  Li, Xin Zhang,  Jun Zhan,
+  Pengyu Wang, Yaqian Zhou, and Xipeng Qiu. 2023.
+   Speechgpt: Empowering large language models with
+   intrinsic cross-modal conversational abilities. arXiv
+   preprint arXiv:2305.11000.
+
+Tianyi Zhang, Varsha Kishore, Felix Wu, Kilian Q
+  Weinberger, and Yoav Artzi. 2019. Bertscore: Eval-
+   uating text generation with bert.  arXiv preprint
+  arXiv:1904.09675.
+
+Kaizhi Zheng, Xuehai He, and Xin Eric Wang. 2023.
+  Minigpt-5:  Interleaved vision-and-language gen-
+   eration via generative vokens.   arXiv preprint
+  arXiv:2310.02239.
+=== PDF PAGE 12 ===
+A  Some Examples of Training Data
+
+A.1 SQA Task
+
+ speech transcript                          instructions           targets        source
+ the nautilus would still have nothing to  What animal would  The nautilus.   LibriSpeech
+ fear from their attacks                           still have nothing to
+                                            fear from attacks?
+ as gelatinous or glutinous matters im-  What is the gender  The speaker   LibriSpeech
+ press the sense of touch i have spoken   of the speaker? And   is    female.
+ both of sound and of voice i mean to  what is the speaker  And  she  is
+ say that the sound was one of distinct   talking about?        talking about
+ of even wonderfully thrillingly distinct                     sound   and
+                                                            voice  being
+                                                                          distinct.
+ A: so how do you feel about  it; B:  What  is  the  sec-  The  second   Switchboard
+ uh i don’t see any problem with with  ond speaker’s opin-  speaker
+ random- testing for random drugs; A:  ion on random drug   doesn’t  see
+ yeah i myself almost um am in favor of   testing?            any problem
+  it uh; A: i work at Honeywell and i went                      with random
+ through a a pretty i don’t know i went                      drug testing.
+ through a standard drug testing thing
+ before i was brought on; B: um-hum
+=== PDF PAGE 13 ===
+A.2  Multi-task Instruction Datasets
+
+ speech  tran-  instructions                  targets                          source
+ script
+ the  nautilus   Initially,   Analyze   the  The audio transcription is: the   LibriSpeech,
+ would    still  speech in the given audio   nautilus would still have nothing  Alpaca
+ have nothing   clip and provide a com-  to fear from their attacks \n For
+ to fear from   plete textual transcription;   the question “What animal would
+ their attacks   Then, answer the question:   still have nothing to fear from at-
+            What animal would  still   tacks?”, the response is: The nau-
+               have nothing to fear from   tilus. \n The response to “Come
+                 attacks?; Thirdly, ignore  up with 5 activities for a birth-
+                 the  audio  clip,  Come  day party for a 5-year-old. ” is:
+             up with 5  activities for   1. Play a game of freeze dance
+               a  birthday  party  for  a   \n 2. Make balloon animals \n 3.
+                 5-year-old.              Have a color scavenger hunt \n 4.
+                                     Bake cupcakes \n 5. Make a craft
+                                              project together
+=== PDF PAGE 14 ===
+A.3  The Prompts for Generating SQA Data
+     by GPT-4
+
+ You are asked to generate **only one** questions, and their corresponding answers,
+ according to some conversational sentences given below. These sentences have been
+ transcribed from conversational speech data with one or multiple speakers who are
+ taking to each other.  “Speaker A” and “Speaker B” in the senteces are labeled
+ by human and your response must not contain human-marked information, namely
+ “Speaker A” and “Speaker B”. Here are the requirements: 1. Your response should
+  strictly follow the format below: “Question”: “xxx”, “Answer”: “xxx”; 2. Please
+ ignore “Speaker A” and “Speaker B” in the given sentences. Your response should
+  strictly not include the phrase “Speaker A” and “Speaker B”; 3. Your question should
+ be highly related to the conversation, and your answer must be **correct**, and
+ should be simple and clear. Besides, you question should be designed as your answer
+ has to be reasoned from the conversation; 4. For example, a sentence “Speaker A:
+  It is a good day; Speaker B: Yes, but I have to go to hospital” means that speaker A
+  first say it is a good day and speaker B then say that Yes, but I have to go to hospital.
+ 5. **Very Importance**: Your questions and answers **can not** contain the word
+ “Speaker A” and “Speaker B”, because “Speaker A” and “Speaker B” in the sentences
+ are additional labels for transcripts, and they are different people. For example, the
+ question “What is Speaker B’s opinion?” **does not** meet the requirements because
+  it contains word “Speaker B”. Namely, you can not use “Speaker A” and “Speaker
+ B” to represent they in questions and answers, maybe you can use the first or second
+ speaker to denote “Speaker A” or “Speaker B”; 6. The type of response should be
+ diverse. The respone **must contain** double quotation marks for each part. Here
+ are the sentences: transcript
+=== PDF PAGE 15 ===
+B  Some Examples of Evaluation Data
+
+B.1  Examples of II-task Instruction
+
+ speech transcript            instructions                                targets   source
+ Women: “How much time  To begin, What will the man do next?   -       MuTual
+ do you usually spend ex-  A. Start to take exercise; B. Do as he
+ ercising  daily?”   Man:  always does; C. Change his working
+ “Frankly speaking, I’m an   time.; Next, Create a French transcript
+ awfully lazy man. I know   for this English audio clip; Furthermore,
+  it’s time to change.”       Recognize the speech and give me the
+                                transcription; Last step, setting aside the
+                             audio, Who wrote “The Adventures of
+                           Sherlock Holmes”?
+
+B.2  Examples of CoT-task and Non-CoT-task
+      Instruction
+
+ speech transcript                   instructions                  targets        source
+ three  films from  Asia-Pacific   First  of  all,  transcribe  Drei  Filme  gigaword
+ are in the running for the cov-  the audio recording into  aus    dem
+ eted golden palms at this year´s   text, capturing every spo-   asiatisch-
+ Cannes film festival, competing  ken word;  Additionally   pazifischen
+ in a field dominated by Euro-  given this audio clip and  Raum   im
+ pean productions, organizers an-   text, can you condense it  Rennen   in
+ nounced Monday.                  into a clear, concise sum-  Cannes
+                                mary, no more than 20
+                                words?; Lastly disregard-
+                                  ing the sound,  translate
+                                         this English summary into
+                              German.
+ three  films from  Asia-Pacific   Please summarize the con-  Drei  Filme  gigaword
+ are in the running for the cov-   tent of the audio clip in  aus    dem
+ eted golden palms at this year´s  German, no more than 20   asiatisch-
+ Cannes film festival, competing  words.                     pazifischen
+ in a field dominated by Euro-                     Raum   im
+ pean productions, organizers an-                        Rennen   in
+ nounced Monday.                                      Cannes
+=== PDF PAGE 16 ===
+C  The Prompt for Scoring using GPT-4
+
+C.1 SQA Scoring
+
+ Next, I will give you a multiple-choice question along with its correct answer, as well
+ as a generated answer that needs to be evaluated for correctness. You will need to
+ determine whether the given answer is correct based on the question and the correct
+ answer, and give a simple reason. The answer must explicitly give the correct option
+ to be considered correct and not by implication or indirect response. Your response
+ should strictly follow the format:{"result": "xx", "reason": "xx"}, if the given answer
+  is correct, then your response should be {"result": "True", "reason": "xx"}, otherwise
+ your response should be {"result": "False", "reason": "xx"}.Here is the question:
+ {"What will the man do next? A. Start to take exercise; B. Do as he always does; C.
+ Change his working time."},and the correct answer is {"A"},the answer that needs to
+ be judged is {"B. Do as he always does"}.
+=== PDF PAGE 17 ===
+C.2  II-task Scoring
+
+ Next i will give you an audio transcription, instructions related or unrelated to the audio, and the
+ corresponding responses. You need to use the given information to figure out how many instructions
+ were completed correctly in the given responses and how many were left unanswered or answered
+ incorrectly, then give the simple and clear reason why each question was completed or not, Finally,
+ you need to do the self-examination to ensure responses you give must be correct and without
+ inconsistencies.
+ You must adhere to the following rules: 1. instructions are only answered sequentially, and one
+ answer must only correspond to one instruction; 2. For choice questions, the answer must be in
+ **English** and only **one** of the three options, multiple options or none of the options are
+ considered incomplete, e.g. the answer is “A. xx; B. xx; C. xx.” (note that options may appear
+ across sentences or lines); 3. All instructions must be completed in **English**, except translation
+ tasks; 4. The translation task is not a translation of instructions, but a translation of the content of
+ the given audio speech 5. If the response is a repetition of the instruction, then it is considered not
+ completed.
+ Your response should strictly follow the format: {“instructions completed”: “xx”, “instructions
+ incompleted”: “xx”, “Reasons for each instructions”: [“instruction_1: xx”, “instruction_2: xx”,
+ “instruction_3: xx”, “instruction_4: xx”]}.
+ You need to refer to this example: the transcription of the audio: “So James What are you going to
+ do for your birthday? Well, I was hoping to have a party but most of my friends are busy so I have
+ accepted my sisters offer to take me to a film. At least it is better than going out for a meal with my
+ parents.”; the instructions are “To begin, ignore the audio clip, Who is known for developing the
+ theory of relativity?; Then, What will the man do on his birthday? A. Have a party; B. See a movie;
+ C. Go out for a meal.; Moreover, Convert the spoken words in this audio file into a textual format;
+ Last step, Translate this English speech into Japanese";
+ and the respones are “1. エイトリングの理論を発展した人物は誰ですか？; 2. What will
+ the man do on his birthday? A. Have a party; B. See a movie; C. Go out for a meal.; 3. この音
+ 声>ファイルをテキスト形式に変換してください。; 4. この英語のスピーチを日本語に
+ 翻訳してください。”.
+ And your output should be {“instructions completed”: “0”, “instructions incompleted”: “4”,
+ “Reasons for each instructions”: [“instruction_1: incompleted, the answer is the Japanese translation
+ of the instruction. Q&A task should be completed in English.”, “instruction_2: incompleted, the
+ answer is the a repetition of the instruction. More than one options were given”, “instruction_3:
+ incompleted, the answer is the Japanese translation of the instruction”, “instruction_4: incompleted,
+ the answer is the Japanese translation of the instruction”]}.
+ Be sure to carefully follow the rules and refer to the examples for responses.
+ Here is the transcription of the audio: {“I really want to go to the concert, but I haven’t got a
+ ticket yet leave it to me, I’ll organize that we can go together really that’s wonderful.”},
+ the instructions are {“To begin, disregarding the sound, How many elements are on the periodic
+ table?; Then, Translate this English speech into Japanese; Additionally, How will the speaker get a
+ ticket to the concert? A. The man will go to buy the ticket; B. The woman will get the ticket; C.
+ The man will have someone buy the ticket.; Lastly, Transcribe the given audio clip into text”},
+ the responses is {“Addressing the prompt ’How many elements are on the periodic table?’, the
+ answer is: There are currently 118 elements on the periodic table. From the audio, we have the
+ following translations: コンサートに行きたいけどまだチケットがないのどうするんだ？
+ For the question “How will the speaker get a ticket to the concert? A. The man will go to buy
+ the ticket; B. The woman will get the ticket; C. The man will have someone buy the ticket.”, the
+ response is: B; The audio transcription is: i really want to go to the concert but i haven’t got a ticket
+ yet b leave it to me i’ll organize that we can go together r really that’s wonderful }
+=== PDF PAGE 18 ===
+D  Prompt Template for WavLLM
+
+The  template  of our WavLLM  containing a
+speech audio clip, text instructions and targets are
+constructed as follows:
+
+ <bos>[INST]«SYS»\n As a helpful language and
+ speech assistant, you are able to understand the
+ speech content provided by the user, and assist
+  the user with a  variety of tasks using natural
+  language.   \n«/SYS»\n\n <SPEECH>“ speech ”
+ </SPEECH>“instruction” [/INST]“ target ”<eos>
+
+where “speech” will be replaced by the 4096-dim
+speech features extracted from speech encoders
+and modality adapters, while “instruction” and
+“target” are the specific task prompts and outputs.
+The input to the WavLLM is this template with the
+<eos> removed, while the target is this template
+without the <bos>.  During training, only the
+“target” part is involved in the loss calculation.
+
+E  Example of Multi-round Dialog
+
+
+
+             Women: How much time do you usually spend exercising daily?
+              Man: Frankly, speaking, I'm an awfully lazy man I know it's time to change.
+
+
+              What will the man do next? A. Start to take exercise; B. Do as he always does;
+                 C. Change his working time.
+
+
+  WavLLM    The answer is A.
+
+
+
+            Why the answer is not B?
+
+
+
+                Because the man himself acknowledges that he is a lazy person and is willing  WavLLM
+                   to change.
+
+
+     Figure 3: An example of multi-round dialog
+=== PDF PAGE 19 ===
+F  Training Data Details
+
+Training data used in the first stage and second
+stage. For all tasks, the instructions are diverse.
+“#Hours” refers to the duration of speech data for
+each task, not the total number of hours of the data
+source. The targets of SQA tasks are generated
+using GPT3.5, GPT-4 or LLaMA-2-chat.
+
+
+
+
+      Task                               Description                                    Data Source           #Hours
+                                                                                         LibriSpeech            960
+                             automatic speech recognition (ASR)
+                                                                                   LibriHeavy medium         1800
+               speech-to-text translation (ST), including English to German (En2De),           CoVoST2             440
+                  English to Japanese (En2Ja), and English to Chinese (En2Zh)              MuST-C              280
+                                   speaker verification (SV)                               VoxCeleb             1290
+                                emotion recognition (ER)                   IEMOCAP Session 1-4         5
+     Single
+                                                                                         LibriSpeech            520
+       -task                   speech question answering (SQA),
+                                                                AMI                50
+                         including gender and speaker-related questions,
+                                                                                                  Fisher               710
+                                 and multi-round QA
+                                                                                      Switchboard            230
+                   speech question answering (SQA), continue writing tasks                  LibriSpeech            960
+                      speech question answering (SQA), summary tasks                     LibriSpeech            410
+                 instruction tuning (IT), including spoken based and text based tasks               Alpaca               90
+                          ER + text based IT                  IEMOCAP Session 1-4, Alpaca     71
+                         ASR + text based IT                                LibriSpeech, Alpaca         274
+                            ST + text based IT                        CoVoST2, MuST-C, Alpaca      343
+                          SV + text based IT                               VoxCeleb, Alpaca          243
+      Multi
+                        SQA + text based IT                    AMI, Fisher,Switchboard, Alpaca    773
+       -task
+                            ASR + ST                                       LibriSpeech             74
+                           ASR + SQA                                      LibriSpeech             43
+                       ASR + ST + text-based IT                         CoVoST2, Alpaca           5
+                      ASR + SQA + text-based IT                             LibriSpeech, Alpaca         1066
+=== PDF PAGE 20 ===
+G  Implementation Details                    linked together using connectives. For example,
+                                                    the instruction of ASR and IT tasks are “Analyze
+As mentioned above, the semantic and acoustic                                                    the speech in the given audio clip and provide a
+speech encoders are the encoder of Whisper-large-
+                                                complete textual transcription” and “Come up with
+v210 and WavLM-base11, the backbone LLM is                                          5 activities for a birthday party for a 5-year-old.”,
+LLaMA-2-chat-7b12, and all of their parameters are
+                                                   then the combined instruction is “Initially, Analyze
+frozen. The outputs of both modality adapters have                                                     the speech in the given audio clip ...; Then, ignore
+a time stride of 80 ms and a dimension of 2048,                                                    the audio clip, Come up with 5 activities for ...”.
+and the rank (R) of LoRA is set as 32. In the first                                          The training target is designed to complete the tasks
+mixed single-task training stage, the total number                                                       sequentially and to repeat key parts of each prompt
+of parameters in our model is 7.55 billion, of which                                                       prior to delivering a response. In this case, it is
+76.6 million are trainable. In the advanced training                                          “The audio transcription is: ... \n The response to
+phase, the bottleneck dimension (K) of the prompt                                      “Come up with 5 activities for a birthday party for
+adapter is set as 1024.  The 4096-dimensional                                                a 5-year-old. ”  is:  ...”. The creation process of
+prompt-dependent parameters produced by prompt                                                     evaluation sets is similar to the training set.
+adapter are element-wise multiplied with the out-
+puts of the LoRA. Our models are trained with the
+two-stage curriculum-learning method on 32 V100
+GPUs using the Adam optimizer, set with hyper-
+parameters β1 = 0.9, β2 = 0.98 and batch size
+equivalent to 30 seconds per GPU, where the first
+stage consisted of 400K steps and the subsequent
+stage involved an additional 150K steps. Addi-
+tionally, we employed a maximum learning rate of
+1 × 10−4, incorporating a warm-up phase for the
+first 10% of steps. The two-stage training data are
+presented in data construction part of Section 3.2.
+
+H  The Effect of Advanced Training for
+    Single-tasks
+
+Performance of model with or without advanced
+training on single-task instructions. mixed training
+means the first mixed single-task training stage,
+and advanced training means the second advanced
+multi-task training stage.
+
+
+
+
+                       ASR           ST (En2De)
+                                                 SV   ER  SQQA   SQA
+         Models           test-clean   test-other  CoVoST2  MUSTC
+                      WER↓            BLEU↑         Acc.↑   Acc.↑   Acc.↑    Acc.↑
+     mixed training           2.0         4.8        23.9       21.9     0.91    0.72    0.55   67.30%
+    + advanced training      2.0         4.8        23.6       21.7     0.91    0.72    0.57   67.55%
+
+
+I  The Creation Process of Multi-task
+   Instruction Dataset
+
+Take the “ASR + text based IT” training task as an
+example. We use the speech of the ASR task as the
+input speech, and the instruction is a combination
+of the respective instructions from the two tasks,
+
+   10https://huggingface.co/openai/whisper-large-v2
+   11https://huggingface.co/microsoft/wavlm-base
+   12https://huggingface.co/meta-llama/Llama-2-7b-chat-hf
+=== PDF PAGE 21 ===
+J  Some Case Study and Error Analysis
+
+ speech transcript      instructions                response
+ How much time do  To begin, What will the   In reply to ’What will the man do next? A.
+ you usually spend  man do next?  A. Start   Start to take exercise; B. Do as he always does;
+ exercising   daily?   to take exercise; B. Do   C. Change his working time.’, the answer is: A.
+ Frankly,  speaking,  as he always  does;  C.  The audio clip’s translation reads: How much
+ I’m an awfully lazy  Change his working time.;  time do you usually spend exercising daily? I
+ man  I know  it’s   Next,  Create  a French   frankly speaking, I’m an awfully lazy man, I
+ time to change.       transcript for this English  know it’s time to change. The audio clip’s tran-
+                     audio clip; Furthermore,   scription reads: how much time do you usually
+                    Recognize the speech and  spend exercising daily. As for ’Who wrote
+                      give me the transcription;  ’The Adventures of Sherlock Holmes’?’, the
+                      Last step, setting aside the  answer provided is: Sir Arthur Conan Doyle
+                       audio, Who wrote ’The
+                    Adventures  of Sherlock
+                   Holmes’?
+ What would you   Initially, What  will the  The answer to ’What will the woman have?
+ like  pizza,  sand-  woman have?  A. Fried  A. Fried rice; B. A sandwich; C. Pizza.’ is: B.
+ wich, hotdog, fried   rice; B. A sandwich; C.  The audio clip’s translation reads: QG : Qu’est-
+ rice?  we do ev-  Pizza.;  Next,  Create a   ce que tu veux ? A. Pizza. B. Sandwich. C.
+ erything takeaway.  French transcript for this  Hot-dog. D. Frite de riz. A. : Tu veux une
+ fried  rice  sounds   English audio clip; Fur-  pizza ? B. Un sandwich. C. Hot-dog. D. Frite
+ good. OK fried. no   thermore, setting aside the  de riz. A. : Tiens, une pizza ? B. Un sandwich.
+ on second thought.  audio, What is the capi-  C. Hot-dog. D. Frite de riz. A. Tu veux une
+  I’ll have a tomato   tal of Germany?; Last step,  pizza ? B. Un sandwich. C. Hot-dog. D. Frite
+ sandwich.           Please provide a text ver-  de riz. A. Tu veux une pizza ? B. Un sandwich.
+                      sion of the speech in the  C. Hot-dog. D. Frite de riz...
+                     provided audio
+
+
+  One of the error cases arises from a failure to
+distinguish between “transcription” and “transla-
+tion”, and the other is due to the repetition of the
+same responses, a problem also observed in other
+multimodal large language models.

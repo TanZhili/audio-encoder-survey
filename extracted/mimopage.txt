@@ -1,0 +1,377 @@
+XiaomiMiMo
+/
+MiMo-V2.5
+Like
+434
+Follow
+Xiaomi MiMo
+5.42k
+Text Generation
+Transformers
+Safetensors
+English
+Chinese
+mimo_v2
+multimodal
+vision-language
+audio
+agent
+video-understanding
+long-context
+conversational
+custom_code
+Eval Results
+fp8
+License:
+mit
+Model card
+Files
+Files and versions
+xet
+Community
+25
+More actions
+Deploy
+Copy to bucket
+Use this model
+|
+🤗 HuggingFace
+|
+📰 Blog
+|
+🎨 Xiaomi MiMo API Platform
+|
+🗨️ Xiaomi MiMo Studio
+|
+Community
+WeChat Group
+|
+Discord
+|
+Telegram
+|
+Reddit
+⚠️ Important: Config Update Notice
+The
+config.json
+and
+tokenizer_config.json
+files in this repository have been updated since the initial release. If you downloaded MiMo-V2.5 before this
+commit (4da2748)
+, please re-pull or manually update these two files to ensure correct model behavior. Using the outdated config may lead to degraded model performance. We apologize for any inconvenience.
+Quick fix:
+hf download XiaomiMiMo/MiMo-V2.5 config.json tokenizer_config.json --local-dir ./MiMo-V2.5
+MiMo-V2.5
+1. Introduction
+MiMo-V2.5 is a native omnimodal model with strong agentic capabilities, supporting text, image, video, and audio understanding within a unified architecture. Built upon the MiMo-V2-Flash backbone and extended with dedicated vision and audio encoders, it delivers robust performance across multimodal perception, long-context reasoning, and agentic workflows. Key features include:
+Hybrid Attention Architecture
+: Inherits the hybrid design from MiMo-V2-Flash, interleaving Sliding Window Attention (SWA) and Global Attention (GA) with a 5:1 ratio and 128 sliding window. This reduces KV-cache storage by nearly 6× while maintaining long-context performance via learnable attention sink bias.
+Native Omnimodal Encoders
+: Equipped with a 729M-param Vision Transformer (ViT) featuring hybrid window attention and a dedicated audio encoder initialized from the weights of MiMo-Audio, enabling high-quality image, video, and audio understanding.
+Multi-Token Prediction (MTP)
+: Three lightweight MTP modules with dense FFNs accelerate inference via speculative decoding and improve RL training efficiency.
+Efficient Pre-Training
+: Trained on a total of ~48T tokens using FP8 mixed precision. The context window supports up to 1M tokens.
+Agentic Capabilities
+: Post-training incorporates SFT, large-scale agentic RL, and Multi-Teacher On-Policy Distillation (MOPD), achieving strong performance on agentic tasks and multimodal understanding benchmarks.
+Model Summary
+Architecture
+: Sparse MoE (Mixture of Experts), 310B total / 15B activated parameters
+Context Length
+: Up to 1M tokens
+Modalities
+: Text, Image, Video, Audio
+Vision Encoder
+: 729M-param ViT (28 layers: 24 SWA + 4 Full)
+Audio Encoder
+: 261M-param Audio Transformer (24 layers: 12 SWA + 12 Full)
+Multi-Token Prediction (MTP)
+: 329M parameters, 3 layers
+2. Downloads
+Model
+Context Length
+Download
+|END_ROW|
+MiMo-V2.5-Base
+256K
+🤗 HuggingFace
+🤖 ModelScope
+|END_ROW|
+MiMo-V2.5
+1M
+🤗 HuggingFace
+🤖 ModelScope
+|END_ROW|
+3. Evaluation Results
+Multimodal Benchmarks
+Coding & Agent Benchmarks
+Long Context Benchmarks
+4. Model Architecture
+LLM Backbone
+MiMo-V2.5's core language backbone inherits from the
+MiMo-V2-Flash
+architecture, a sparse MoE model with hybrid sliding window attention.
+Component
+MiMo-V2.5-Pro
+MiMo-V2.5
+|END_ROW|
+Total Parameters
+1.02T
+310B
+|END_ROW|
+Activated Parameters
+42B
+15B
+|END_ROW|
+Hidden Size
+6144
+4096
+|END_ROW|
+Num Layers
+70 (1 dense + 69 MoE)
+48 (1 dense + 47 MoE)
+|END_ROW|
+Full Attention Layers
+10
+9
+|END_ROW|
+SWA Layers
+60
+39
+|END_ROW|
+Num Attention Heads
+128
+64
+|END_ROW|
+Num KV Heads
+8 (GQA)
+8 (GA) / 4 (SWA)
+|END_ROW|
+Head Dim (QK / V)
+192 / 128
+192 / 128
+|END_ROW|
+Routed Experts
+384
+256
+|END_ROW|
+Experts per Token
+8
+8
+|END_ROW|
+MoE Intermediate Size
+2048
+2048
+|END_ROW|
+Dense Intermediate Size
+16384 (layer 0 only)
+16384 (layer 0 only)
+|END_ROW|
+SWA Window Size
+128
+128
+|END_ROW|
+Max Context Length
+1M
+1M
+|END_ROW|
+MTP Layers
+3
+3
+|END_ROW|
+Vision Encoder
+We train a dedicated MiMo ViT that adopts sliding-window attention to enable efficient visual encoding.
+Configuration
+Value
+|END_ROW|
+Total Layers
+28
+|END_ROW|
+SWA Layers
+24
+|END_ROW|
+Full Attention Layers
+4
+|END_ROW|
+Window-Attention Pattern
+[-1] + [0,0,0,0,1,1,1,1,-1] × 3
+|END_ROW|
+Attention Heads (Q / KV)
+32 / 8
+|END_ROW|
+Head Dimensions (QK / V)
+64 / 64
+|END_ROW|
+Sliding Window Size (L / R)
+64 / 64
+|END_ROW|
+Window pattern notation:
+-1
+= full attention,
+0
+= 1-D row window,
+1
+= 1-D column window.
+Audio Encoder
+Our audio encoder is initialized from the weights of
+MiMo-Audio-Tokenizer
+and further finetuned to support high-quality audio understanding.
+Configuration
+Value
+|END_ROW|
+Total Layers
+24
+|END_ROW|
+SWA Layers
+12
+|END_ROW|
+Full Attention Layers
+12
+|END_ROW|
+Sliding Window Size
+128
+|END_ROW|
+Attention Heads (Q / KV)
+16 / 16
+|END_ROW|
+Head Dimensions (QK / V)
+64 / 64
+|END_ROW|
+5. Training Process
+MiMo-V2.5 is trained on a total of ~48T tokens.
+Text Pre-training
+: We collect diverse text data for pre-training the LLM backbone.
+Projector Warmup
+: Short-duration warmup of multimodal projectors (audio and visual MLP projectors).
+Multimodal Pre-training
+: High-quality multimodal data collected for large-scale pretraining.
+SFT & Agentic Post Training
+: Supervised fine-tuning with diverse agentic data. During this stage, the context window is progressively extended from 32K → 256K → 1M.
+RL & MOPD Training
+: Reinforcement learning for improving perception, reasoning, and agentic capabilities.
+6. Deployment
+Since inference engines are continuously being updated and optimized, this guide only provides deployment examples for reference. For the best performance, we strongly recommend following our referenced approach to get the latest best practices and optimal performance.
+SGLang Deployment
+For the best performance, we strongly recommend deploying using this approach, which is officially supported by the SGLang community. Please refer to
+SGLang MiMo-V2.5 Cookbook
+for the latest deployment guide.
+The following is an example of running the model with SGLang, referenced from
+sgl-project/sglang#23811
+:
+python3 -m sglang.launch_server \ --model-path XiaomiMiMo/MiMo-V2.5 \ --served-model-name mimo-v2.5 \ --log-level-http warning \ --enable-cache-report \ --pp-size 1 \ --dp-size 2 \ --tp-size 8 \ --enable-dp-attention \ --moe-a2a-backend deepep \ --deepep-mode auto \ --decode-log-interval 1 \ --page-size 1 \ --host 0.0.0.0 \ --port 9001 \ --trust-remote-code \ --watchdog-timeout 1000000 \ --mem-fraction-static 0.65 \ --chunked-prefill-size 16384 \ --reasoning-parser qwen3 \ --tool-call-parser mimo \ --context-length 262144 \ --collect-tokens-histogram \ --enable-metrics \ --load-balance-method round_robin \ --allow-auto-truncate \ --enable-metrics-for-all-schedulers \ --quantization fp8 \ --skip-server-warmup \ --moe-dense-tp-size 1 \ --enable-dp-lm-head \ --disable-tokenizer-batch-decode \ --mm-enable-dp-encoder \ --attention-backend fa3 \ --mm-attention-backend fa3
+vLLM Deployment
+For the best performance, we strongly recommend deploying using this approach, which is officially supported by the vLLM community. Please refer to
+vLLM MiMo-V2-Flash Cookbook
+for the latest deployment guide.
+For local deployment, we recommend setting the sampling parameters to
+temperature=1.0
+,
+top_p=0.95
+.
+Citation
+@misc{mimov25, title={MiMo-V2.5}, year={2026}, howpublished={\url{https://huggingface.co/collections/XiaomiMiMo/mimo-v25}}, }
+Contact
+For questions or feedback, reach us at
+mimo@xiaomi.com
+or join our community:
+WeChat Group
+Discord
+Telegram
+Reddit
+Use Restrictions
+You are solely responsible for your use of XiaomiMiMo/MiMo-V2.5 and any outputs, actions, or consequences arising therefrom, and you agree not to use the XiaomiMiMo/MiMo-V2.5 or any derivatives thereof:
+For any unlawful, fraudulent, or malicious purpose, or in any manner that violates any applicable laws or regulations；
+To infringe upon the intellectual property rights, privacy rights, publicity rights, or other lawful rights or interests of any third party;
+To exploit, harm, harass, defame, unlawfully discriminate against, or otherwise adversely affect any individual or group, including minors or vulnerable persons;
+For any military purpose or application;
+To engage in or facilitate malicious cyber activities, including but not limited to malware, ransomware, phishing, credential theft, or unauthorized access, or any activity intended to compromise or unlawfully control computer systems, networks, or encryption systems;
+To access, collect, process, disclose, or disseminate personal data or other protected information without appropriate authorization or lawful basis; or to access, interact with, scrape, or automate any third-party platform or service in violation of any applicable laws, policies, or authorization requirements;
+To use the XiaomiMiMo/MiMo-V2.5 in a manner that autonomously executes high-risk actions without appropriate human oversight or authorization.
+This notice is an informational reminder only and does not amend the applicable model licence or impose additional licence conditions. The permissions granted under that licence remain unaffected. Nothing in this notice restricts uses permitted by applicable law, including applicable exceptions and limitations.
+Usage enquiries and complaints
+mimo-legal@xiaomi.com
+. For information on submitting a complaint, please visit the
+https://mimo.xiaomi.com
+.
+Downloads last month
+43,085
+Safetensors
+Model size
+311B params
+Tensor type
+F32
+·
+BF16
+·
+F8_E4M3
+·
+Chat template
+Files info
+Inference Providers
+NEW
+Text Generation
+This model isn't deployed by any Inference Provider.
+🙋
+15
+Ask for provider support
+Model tree for
+XiaomiMiMo/MiMo-V2.5
+Adapters
+1 model
+Quantizations
+29 models
+Spaces using
+XiaomiMiMo/MiMo-V2.5
+5
+Collection including
+XiaomiMiMo/MiMo-V2.5
+MiMo-V2.5
+Collection
+4 items
+•
+Updated
+Apr 27
+•
+92
+Evaluation results
+VCLab-PolyU/OmniCompass
+leaderboard
+OmniCompass VL
+View evaluation results
+source
+OmniCompass-VL; Overall CS on a 0-100 scale, higher is better. 64 video frames; paired Text and Text+Image; TG, SG and QA. Imported from the benchmark authors' published results, rounded to one decimal. Evaluation settings and model-specific limits follow the cited source. This submission does not claim HF verified status.
+25.5
+*
+OmniCompass AV
+View evaluation results
+source
+OmniCompass-AV; Overall CS on a 0-100 scale, higher is better. 64 video frames; paired Text and Text+Image; TG, SG and QA. Imported from the benchmark authors' published results, rounded to one decimal. Evaluation settings and model-specific limits follow the cited source. This submission does not claim HF verified status.
+24.6
+*
+InternScience/ResearchClawBench
+·
+Overall
+View evaluation results
+16.91
+*
+claw-eval/Claw-Eval
+leaderboard
+General
+View evaluation results
+source
+Pass³% | N=3 | 161 tasks
+62.1
+*
+Multimodal
+View evaluation results
+source
+Pass³% | N=3 | 101 tasks
+23.8
+*
+Multi Turn
+View evaluation results
+source
+Pass³% | N=3 | 38 tasks
+63.2
+*
+Expand 2 benchmarks
