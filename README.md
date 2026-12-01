@@ -1,6 +1,10 @@
 # 音频与语音输入编码器：独立调研档案
 
-**交付物**：`audio-encoder-survey.html`。在普通浏览器直接打开，不需服务器、外部字体、CDN、图片服务或在线绘图。附表依据作者资料，不含自行训练的基准分数。主报告末尾可另存旧 PDF，并导出结构化账本（JSON / CSV）。旧 `../encoder-free` 项目不作修改。
+**三页决策简报**：`audio-encoder-three-routes.pptx`（华为浅色 16:9 模板；首张为合并路线图，第二张为阶段资源表，第三张为自研方案；均为原生可编辑对象）。同一图、表和方案也在 `audio-encoder-survey.html` 正文最前，可从「三页决策简报」直接进入。早期 `audio-encoder-roadmap.pptx` 是六阶段长版，不是本次三页稿。
+
+重建三页稿：在本文档的 Python 环境额外安装 `python-pptx`，运行 `python scripts/build_three_routes_ppt.py`；`python scripts/build.py` 会将同源简报写入完整 HTML。事实与表文来自 `scripts/three_routes_content.py`，两种格式共用 `scripts/three_routes_graph.py` 定义的分叉；图中同类不等于同权重。旧 HTML 与旧 PPTX 快照位于 `archive/before-three-routes/`。
+
+**完整调研档案**：`audio-encoder-survey.html`。在普通浏览器直接打开，不需服务器、外部字体、CDN、图片服务或在线绘图。附表依据作者资料，不含自行训练的基准分数。主报告末尾可另存旧 PDF，并导出结构化账本（JSON / CSV）。旧 `../encoder-free` 项目不作修改。
 
 ## 归档结构
 

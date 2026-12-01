@@ -1,0 +1,65 @@
+{
+  "pptx": "audio-encoder-three-routes.pptx",
+  "html": "audio-encoder-survey.html",
+  "sha256": {
+    "audio-encoder-three-routes.pptx": "e4d99cbce410d5031bcd47eea95caaf5472b2876af1a722f94966919cb40be8b",
+    "audio-encoder-survey.html": "ddd08ef864cff0bb658c96f0b61a37bf8e24085ac7d41cb4d0fbab569aadabb2",
+    "audio-encoder-three-routes.pdf": "baa7d6dbce3c0c2f96b0c130546eb257beb2ac2a124e4231906d3e0e08848a57"
+  },
+  "render_engine": "LibreOffice Impress 26.2.7.3",
+  "slide_checks": [
+    {
+      "native_nodes": 22,
+      "native_table_cells": 0,
+      "all_text_boxes_cells": 35,
+      "visible_characters": 744,
+      "roadmap_min_horizontal_ink_padding_pt": 5.44,
+      "slide": 1,
+      "connectors": 37
+    },
+    {
+      "native_nodes": 0,
+      "native_table_cells": 72,
+      "all_text_boxes_cells": 83,
+      "visible_characters": 1272,
+      "roadmap_min_horizontal_ink_padding_pt": null,
+      "slide": 2,
+      "connectors": 0
+    },
+    {
+      "native_nodes": 0,
+      "native_table_cells": 0,
+      "all_text_boxes_cells": 26,
+      "visible_characters": 1088,
+      "roadmap_min_horizontal_ink_padding_pt": null,
+      "slide": 3,
+      "connectors": 0
+    }
+  ],
+  "native_edits": "no slide-level raster pictures; native nodes/connectors, native table and text boxes",
+  "browser_offline": [
+    {
+      "viewport_px": 1380,
+      "network_requests": 0,
+      "route_svg_labels_fit": true,
+      "section_navigation_and_source_details": true
+    },
+    {
+      "viewport_px": 390,
+      "network_requests": 0,
+      "route_svg_labels_fit": true,
+      "section_navigation_and_source_details": true
+    }
+  ],
+  "pptx_download_matches_on_disk": true,
+  "verified_html_vs_pptx": {
+    "graph_nodes": 22,
+    "resource_rows": 11,
+    "native_table_dimensions": [
+      12,
+      6
+    ],
+    "project_routes": 3
+  },
+  "source_status": "Archived public facts / bounded estimates / undisclosed / internal plans distinguished."
+}
