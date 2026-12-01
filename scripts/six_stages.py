@@ -12,7 +12,7 @@ KINDS = {'input':'输入', 'train':'训练', 'reuse':'继承', 'side':'旁路', 
 COLORS = {'input':('#f2f5f5','#657b80'), 'train':('#e0f1ea','#176452'), 'reuse':('#edf3fb','#396589'),
           'side':('#fcf2df','#966019'), 'plan':('#fff1eb','#b44225'), 'via':('#f3edf7','#724e78')}
 W, LEFT, COL, BOX, BH, PITCH = 1388, 218, 193, 166, 68, 100
-HEAD, PAD = 112, 13
+HEAD, PAD = 132, 13
 UNITS = {'orig':'作者原设备', 'H200':'H200 SXM 情景', '910B2':'910B2 情景'}
 
 def load_transitions(folder):
@@ -131,27 +131,27 @@ def graph(g, resources):
     routes=g['routes']; header=[]; defs=[]
     for key,col in [('main','#3f7565'),('side','#9c743e'),('plan','#b44225')]:
         defs.append(f'<marker id="six-arr-{key}" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="5.8" markerHeight="5.8" orient="auto"><path d="M0 0 L10 4 L0 8Z" fill="{col}"/></marker>')
-    header.append(t(14,27,'音频编码器与多模态 LLM：六阶段训练路线图（含自研路线）',19.5,'#163d35',700))
-    # Unified visual legend inside the SVG header so both web view and exported SVG carry all visual encodings.
+    header.append(t(14,26,'音频编码器与多模态 LLM：六阶段训练路线图（含三条自研路线）',19.5,'#163d35',700))
+    # Unified visual legend on its own sub-row so title and swatches never collide.
     swatches=[
-        (518,'#e0f1ea','#176452','','训练本步'),
-        (602,'#edf3fb','#396589','','继承权重'),
-        (686,'#f2f5f5','#657b80','','输入前端'),
-        (770,'#f3edf7','#724e78','3 2','中间造塔'),
-        (854,'#fff1eb','#b44225','4 2','自研规划'),
-        (938,'#fcf2df','#966019','4 2','旁路分支'),
+        (14,'#e0f1ea','#176452','','训练本步'),
+        (106,'#edf3fb','#396589','','继承权重'),
+        (198,'#f2f5f5','#657b80','','输入前端'),
+        (290,'#f3edf7','#724e78','3 2','紫框＝中间造塔'),
+        (416,'#fff1eb','#b44225','4 2','红虚框＝自研规划'),
+        (556,'#fcf2df','#966019','4 2','棕虚框＝旁路分支'),
     ]
     for sx,bg,bd,dsh,lab in swatches:
         da=f' stroke-dasharray="{dsh}"' if dsh else ''
-        header.append(f'<rect x="{sx}" y="13" width="13" height="13" rx="3" fill="{bg}" stroke="{bd}" stroke-width="1.4"{da}/>')
-        header.append(t(sx+17,24,lab,12,'#355249',600))
-    header.append(t(1022,24,'箭头跨过空白列 ≠ 做过该阶段；AND＝双路汇入',11.8,'#4b665d',500))
-    header.append(t(14,77,'路线 / 版本（按路线家族排序）',14.5,'#35554a',700))
+        header.append(f'<rect x="{sx}" y="37" width="13" height="13" rx="3" fill="{bg}" stroke="{bd}" stroke-width="1.4"{da}/>')
+        header.append(t(sx+18,48,lab,12.2,'#355249',600))
+    header.append(t(706,48,'提示：箭头跨过空白列 ≠ 做过该阶段；AND＝多路并行汇入；点击节点查看详情',12,'#4b665d',500))
+    header.append(t(14,97,'路线 / 版本（按路线家族排序）',14.5,'#35554a',700))
     for i,c in enumerate(g['columns']):
         x=LEFT+COL*i
-        header += [f'<rect x="{x}" y="42" width="{COL-5}" height="57" rx="6" fill="#eaf2ed" stroke="#cfe0d6" stroke-width="1"/>',
-                   t(x+8,64,f'{CIRC[i]} '+c['title'],14.8,'#1f483e',700,COL-20),
-                   t(x+8,86,c['sub'],12,'#46665b',450,COL-20)]
+        header += [f'<rect x="{x}" y="62" width="{COL-5}" height="57" rx="6" fill="#eaf2ed" stroke="#cfe0d6" stroke-width="1"/>',
+                   t(x+8,84,f'{CIRC[i]} '+c['title'],14.8,'#1f483e',700,COL-20),
+                   t(x+8,106,c['sub'],12,'#46665b',450,COL-20)]
     groups=[]; y=HEAD
     for idx,r in enumerate(routes):
         nodes={n['id']:n for n in r['stops']}; max_tr=max(n['track'] for n in nodes.values())
@@ -201,20 +201,27 @@ def graph(g, resources):
                 if abs(nodes[b]['col'] - nodes[a]['col']) > 1:
                     row.append(f'<path d="{p}" stroke="{("#fbfcfa" if idx%2==0 else "#f4f7f4")}" stroke-width="5.2" fill="none" stroke-linejoin="round"/>')
             row.append(f'<path data-six-from="{a}" data-six-to="{b}" d="{p}" stroke="{color}" stroke-width="2.3" fill="none" stroke-linejoin="round" marker-end="url(#six-arr-{style})"{dash}/>')
-        # Add an explicit AND pill before dual-input merge targets
-        for b, srcs in in_h.items():
+        # Add an explicit AND pill for any dual-input merge target (horizontal OR vertical+horizontal)
+        in_all = defaultdict(list)
+        for a,b in r['edges']:
+            in_all[b].append(a)
+        for b, srcs in in_all.items():
             if len(srcs) > 1 and r['join']=='AND':
                 X,Y=coords[b]
-                row.append(f'<rect x="{X-34}" y="{Y+BH/2-9:g}" width="26" height="18" rx="4" fill="#e6f2ec" stroke="#4d8574" stroke-width="1"/>')
-                row.append(t(X-21,Y+BH/2+4,'AND',9.8,'#1d5948',700,0,'text-anchor="middle"'))
+                px = X - 38
+                py = Y + BH/2 - 8.5 if len(in_h[b]) > 1 else Y + BH + 4
+                if len(in_h[b]) <= 1:
+                    px = X + BOX/2 + 6
+                row.append(f'<rect x="{px:g}" y="{py:g}" width="26" height="17" rx="4" fill="#e6f2ec" stroke="#4d8574" stroke-width="1"/>')
+                row.append(t(px+13,py+12.2,'AND',9.5,'#1d5948',700,0,'text-anchor="middle"'))
         for tr in r['transitions']:
             x1,y1=coords[tr['fr']]; x2,_=coords[tr['to']]; xx=(x1+BOX+x2)/2; box_y=y1-10
-            row.append(f'<a href="{node_href(r,tr)}" data-six-via="{tr["id"]}" aria-label="{E(tr["name"],quote=True)}"><title>{E(tr["name"]+"："+tr["method"])}</title><rect x="{xx-95}" y="{box_y}" width="190" height="54" rx="6" fill="#f5eff9" stroke="#8a6399" stroke-width="1.3" stroke-dasharray="4 2"/>')
-            row+= [t(xx,box_y+16,'中间造塔：'+tr['name'],12.2,'#583866',700,178,'text-anchor="middle"'),
-                   t(xx,box_y+33,tr['data'],11.8,'#3d2947',450,178,'text-anchor="middle"')]
+            row.append(f'<a href="{node_href(r,tr)}" data-six-via="{tr["id"]}" aria-label="{E(tr["name"],quote=True)}"><title>{E(tr["name"]+"："+tr["method"])}</title><rect x="{xx-102}" y="{box_y}" width="204" height="54" rx="6" fill="#f5eff9" stroke="#8a6399" stroke-width="1.3" stroke-dasharray="4 2"/>')
+            row+= [t(xx,box_y+16,'中间造塔：'+tr['name'],11.8,'#583866',700,190,'text-anchor="middle"'),
+                   t(xx,box_y+33,tr['data'],11.5,'#3d2947',450,190,'text-anchor="middle"')]
             for u,label in short_cost(tr,resources).items():
                 attr=f'text-anchor="middle" data-six-unit="{u}"'+(' display="none"' if u!='orig' else '')
-                row.append(t(xx,box_y+48,label,11.4,'#5e4568',550,178,attr))
+                row.append(t(xx,box_y+48,label,11.2,'#5e4568',550,190,attr))
             row.append('</a>')
         for key,n in nodes.items():
             x,yy=coords[key]; bg,border=COLORS[n['kind']]; dash=' stroke-dasharray="5 3"' if n['kind'] in ('side','plan') else ''

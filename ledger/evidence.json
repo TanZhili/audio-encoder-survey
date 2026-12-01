@@ -4429,7 +4429,7 @@
         "id": "q30",
         "group": "自监督路线",
         "name": "Qwen-Audio-3.0-ASR",
-        "sub": "②→③→④ 完整串行四站",
+        "sub": "①→②→③→④ 串行四站",
         "chains": [
           [
             "in",
@@ -5959,7 +5959,7 @@
             "track": 1,
             "kind": "train",
             "name": "Qwen2 / 2.5 多模态课程",
-            "data": "52 万 h（2.0）→ 400B token（2.5）",
+            "data": "52 万 h → 400B token",
             "cost": "nd",
             "cards": [
               "q12-2",
@@ -6688,7 +6688,7 @@
             "track": 1,
             "kind": "reuse",
             "name": "MiDashengLM 语义支",
-            "data": "32 层单声道（1.92 万卡时）",
+            "data": "32 层单声道（19,200 卡时）",
             "cost": "up",
             "cards": [
               "midalm-3"

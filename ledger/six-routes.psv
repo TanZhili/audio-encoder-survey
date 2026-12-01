@@ -35,7 +35,7 @@ in|1|input|log-Mel 滤波器组|16 kHz · 按帧提取|na|-|seed@5|提取 Mel-FB
 s|2|train|LUISE 掩码 SSL|770 万 h 无标（CN）|nd|seed-1|seed@18|两轮掩码预测（首轮随机投影码、次轮前轮中间层聚类码）；有标 CTC 仅作选层探针，不训主塔。
 l|4|train|冻 LLM 训塔与桥|56.2 万 h 配对转写|nd|seed-2 seed-3|seed@20|4 帧拼接至 6.25 Hz（160 ms/位置），冻结文本 LLM 更新 2B Conformer 与 converter，后接上下文 SFT 与 MWER 优化。
 
-@q30|自监督路线|Qwen-Audio-3.0-ASR|②→③→④ 完整串行四站|in s a l|1|实证了“②掩码自监督 → ③监督 AED → ④接 MoE LLM 转写”完整串联链路。报告将②与③语料合写为“数千万 h”，不可拆成两份数千万 h 重复记账；仅末段 GRPO 报 32×A100 ≤1 天。
+@q30|自监督路线|Qwen-Audio-3.0-ASR|①→②→③→④ 串行四站|in s a l|1|实证了“②掩码自监督 → ③监督 AED → ④接 MoE LLM 转写”完整串联链路。报告将②与③语料合写为“数千万 h”，不可拆成两份数千万 h 重复记账；仅末段 GRPO 报 32×A100 ≤1 天。
 in|1|input|log-Mel（含文本初值）|部分层取 Qwen3 权重|na|-|newq@4|声学前端新建，形状兼容的编码器层由 Qwen3 文本权重初始化并改为双向注意力。
 s|2|train|BEST-RQ 掩码 SSL|与③合计数千万 h|nd|q30-1|newq@4|多域无标注音频经固定随机投影与固定码本量化，遮帧预测离散码。
 a|3|train|多教师监督 AED|与②合并统计未拆分|nd|q30-1|newq@5|Paraformer-V2/Whisper/SenseVoice 多教师伪标＋VAD/ITN 清洗训 AED，训完弃用临时解码器。
@@ -94,7 +94,7 @@ u|5|train|AF-Next 四段课程|全库约 100 万 h / 1.08 亿条|afn128|afnext-2
 
 @q2|通用理解路线|Qwen2-Audio / 2.5-Omni|Whisper-v3 直连 ⑤（免二次造塔）|w u|1|合并展示阿里两代“继承 Whisper-v3 直奔⑤”演进：省去 AF-Whisper 512 卡中间造塔，Qwen2-Audio 用 52 万任务 h 直连 7B 主干；Qwen2.5-Omni 改为 2 s 分块注意力＋TMRoPE 后在 S2 灌入 300B 音频＋100B 音视 token 全参联训。
 w|3|reuse|Whisper large-v3|25 Hz（2.5 改 2 s 分块）|up|af3-1|qwen2@3 omni25@4 omni25@5|取 Whisper-v3 encoder 池化至 25 Hz（40 ms/帧）；Qwen2.5-Omni 将全序列注意力改为 2 s 分块支持流式预填充。
-u|5|train|Qwen2 / 2.5 多模态课程|52 万 h（2.0）→ 400B token（2.5）|nd|q12-2 q12-3 omni25-1 omni25-2|qwen2@4 omni25@6 omni25@7|Qwen2-Audio：语音 37 万＋环境 1 万＋音乐 14 万任务 h 预训→SFT→DPO；Qwen2.5-Omni：S1 锁主干训桥再训塔 → S2 含 300B 音频＋100B 音视 token 全参 → S3 32k 长序列。
+u|5|train|Qwen2 / 2.5 多模态课程|52 万 h → 400B token|nd|q12-2 q12-3 omni25-1 omni25-2|qwen2@4 omni25@6 omni25@7|Qwen2-Audio：语音 37 万＋环境 1 万＋音乐 14 万任务 h 预训→SFT→DPO；Qwen2.5-Omni：S1 锁主干训桥再训塔 → S2 含 300B 音频＋100B 音视 token 全参 → S3 32k 长序列。
 
 @omni|通用理解路线|Qwen3-Omni · AuT|从零自训多任务塔 → ⑤|in a u|1|彻底告别 Whisper 权重：从零用 2,000 万 h 监督音频训练 650M 多任务 AED（AuT，造塔即混入 10% 通用音频理解），再经 S1–S3 全模态课程接入 30B-A3B Thinker。
 in|1|input|128 维 log-Mel|16 kHz · 10 ms 帧移|na|-|qwen#S2.SS3|8× 卷积降采样至 12.5 Hz，支持 1–8 s 动态注意力窗口。
@@ -129,7 +129,7 @@ l|4|train|单遍长语音富转写|上下文 65k · 合成 SFT 0.6 万 h|nd|vvas
 
 # ==================== 6. ⑥ 空间音频路线 ====================
 @spatial-mi|空间音频路线|MiDashengLM-Spatial|⑤语义＋②MAE空间双支 AND|u f;s t f|1|双耳空间理解的典型双支架构：上支复用⑤单声道 MiDashengLM 注入四层事件语义，下支从② Dasheng-Base 另训 12 层双耳 SELD 空间塔（1.3 万 h 合成双耳库），最后用 600 万空间 QA＋单声道回放联合微调。
-u|5|reuse|MiDashengLM 语义支|32 层单声道（1.92 万卡时）|up|midalm-3|midasp@5|复用单声道语义编码器与主干，每隔 8 层通过 merge adapter 向空间支注入语义；上游算力另计。
+u|5|reuse|MiDashengLM 语义支|32 层单声道（19,200 卡时）|up|midalm-3|midasp@5|复用单声道语义编码器与主干，每隔 8 层通过 merge adapter 向空间支注入语义；上游算力另计。
 s|2.2|reuse|Dasheng-Base 初始化|12 层 MAE 权重|up|midalm-1|midasp@5|以单声道 MAE 预训的 Base 档初始化空间塔（与语义支 0.6B 非同一检查点）。
 t|6.2|train|I · 双耳 SELD 空间塔|1.3 万 h（100 万双耳段）|nd|midsp-1|midasp@6 midasp@7|CNN 融合双通道特征，置换不变损失回归最多 3 个重叠声源的活动、方位与距离。
 f|6|train|II 对齐 → III 空间 QA|600 万 QA＋单声道回放|nd|midsp-2 midsp-3|midasp@6 midasp@7|先场景/事件描述对齐融合 adapter，再在 600 万空间 QA（每段 6 问）与单声道回放上联调。

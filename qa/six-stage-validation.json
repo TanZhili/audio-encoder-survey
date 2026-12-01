@@ -1,7 +1,7 @@
 {
   "featured_poster_px": [
     1388,
-    1806
+    1826
   ],
   "1400": "offline; choices, resource units, glyphs, branch-bound links and layout checked",
   "390": "offline; choices, resource units, glyphs, branch-bound links and layout checked",
@@ -12,7 +12,7 @@
   "network": [],
   "errors": [],
   "offline_no_js": true,
-  "html_sha256": "f10e19314facb6a1389d8a3890fd096bed1d9a2e74a4b5337c32f4488f735842",
-  "svg_sha256": "963d4ee743b18ec3cde61f09f7bd8d530df1013217d3d8503bed8b545f909b40",
-  "png_sha256": "cf7d8e1f70afc4436cc30b5acac31ff68192012a77aa468cf4fd4a04d5c1f8bd"
+  "html_sha256": "b6147cbd712e8c52a158e0066947bf72c2f340a83a59744f6ef4dcb2055070bc",
+  "svg_sha256": "1a236b773d01e51e783e42cbd33ca280c92e126cd46a023e7ebdc1faf8556df1",
+  "png_sha256": "4ab19c225a1b5f532cedd751a1c58912520cc35d2d52339d29c764f1de90be97"
 }
