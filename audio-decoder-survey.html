@@ -1,0 +1,164 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="语音与通用音频生成里，自回归主干直接预测 Mel 或连续 VAE latent 的方案、逐步生成头，以及仍保留独立声学解码器的系统。数字来自原论文。"><title>语音与音频合成的 decoder-free：自回归主干直接预测 Mel 与 VAE latent</title><style>
+:root{font:17px/1.72 system-ui,-apple-system,"Noto Sans CJK SC","WenQuanYi Zen Hei",sans-serif;color:#192e35;background:#f4f6f5;--teal:#126966;--line:#cbd9d8;--ink:#174d53;color-scheme:light}*{box-sizing:border-box}body{margin:0}.wrap{max-width:1080px;margin:0 auto;background:white;padding:36px clamp(18px,5vw,65px) 52px}header{border-top:6px solid var(--teal);padding:18px 0 6px}.kicker{margin:0 0 8px;font:700 .78rem/1.5 system-ui,sans-serif;color:var(--teal);letter-spacing:.12em}h1{font-size:clamp(1.65rem,4vw,2.45rem);line-height:1.28;margin:.22em 0 .25em;letter-spacing:-.03em}h2{font-size:clamp(1.28rem,3vw,1.68rem);margin:2.1em 0 .45em;padding-top:.6em;border-top:2px solid var(--line);line-height:1.36;scroll-margin-top:12px}h3{font-size:1.12rem;margin:1.65em 0 .35em;color:#194e54;line-height:1.5}p{margin:.7em 0}.scope{font-size:.91rem;color:#4a6267}.conclusion{background:#eaf5f1;border-left:4px solid var(--teal);padding:13px 18px;border-radius:3px}.conclusion strong{color:#174b46}ul,ol{padding-left:1.45em}li+li{margin-top:.48em}a{color:#075e6b;text-underline-offset:3px;text-decoration-thickness:1px;overflow-wrap:anywhere}a:hover{color:#a4481c}.table-scroll{overflow-x:auto;margin:1em 0;max-width:100%}table{border-collapse:collapse;width:100%;font-size:.9rem;line-height:1.48;font-variant-numeric:tabular-nums}th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}thead th{color:#fff;background:var(--ink)}tbody tr:nth-child(even){background:#f1f6f5}code{font-size:.92em;background:#edf2f2;border-radius:3px;padding:1px 4px;overflow-wrap:anywhere}nav{display:flex;flex-wrap:wrap;gap:5px 16px;border-bottom:1px solid var(--line);padding:8px 0 12px;margin-bottom:12px}nav a{font-size:.82rem}footer{border-top:1px solid var(--line);color:#4a6267;font-size:.81rem;padding-top:12px;margin-top:2.3em}.paths{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:1.1em 0}.path{border:1px solid var(--line);border-radius:6px;padding:12px 14px;background:#f8fbfa}.path b{display:block;color:var(--ink);margin-bottom:.35em}.path ol{margin:.4em 0 0;padding-left:1.2em;font-size:.88rem}.path li+li{margin-top:.25em}.tag{display:inline-block;font:700 .72rem/1.4 system-ui,sans-serif;letter-spacing:.04em;color:#174b46;background:#e7f3ee;border-radius:99px;padding:1px 8px;margin-bottom:6px}@media(max-width:860px){.paths{grid-template-columns:1fr}}@media(max-width:640px){:root{font-size:16px}.wrap{padding:16px 16px 32px}nav{display:grid;gap:2px}td,th{padding:7px 8px}table{font-size:.84rem}.table-scroll table{min-width:520px}}@media print{@page{size:A4;margin:14mm}body,.wrap{background:white}.wrap{max-width:none;padding:0}nav,footer .back{display:none}:root{font-size:10pt}.table-scroll{overflow:visible}tr,.path{break-inside:avoid}h2,h3{break-after:avoid}thead{display:table-header-group}a{color:inherit}th,td{padding:5px 8px}header{border-top-width:3px}.paths{grid-template-columns:1fr}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body><main class="wrap" id="top"><header><p class="kicker">研究笔记 · SPEECH &amp; AUDIO GENERATION</p><h1>语音与音频合成的 decoder-free：自回归主干直接预测 Mel 与 VAE latent</h1></header><nav aria-label="章节"><a href="#def">1　三种 decoder</a><a href="#map">2　三条推理路径</a><a href="#direct">3　一次预测出分布</a><a href="#head">4　逐步生成头</a><a href="#same-table">5　同一张表里的对照</a><a href="#keep">6　独立声学解码器仍在</a><a href="#audio">7　音乐与通用音频</a><a href="#choose">8　选型</a></nav>
+<p class="scope">核验截至 <strong>2026-12-14</strong>。与同目录的 <a href="audio-encoder-survey.html">音频编码器调研</a> 共用证据纪律：架构披露、整机横评、受控对照分开读；数字来自原作者或该文明确标注的转引，不是本次重跑。输入端去掉独立编码器的 ASR 账本仍以那份档案为准。本页只处理<strong>生成端</strong>：自回归语言主干怎样发出声音。</p>
+<p class="conclusion"><strong>严格的一次预测只有三条公开主线：微软 MELLE 与 Mel-LLM 的 TTS 支路直接出 Mel，KALL-E 用线性头预测 Flow-VAE 的下一帧分布。</strong> CLEAR、DiTAR、VibeVoice、VoxCPM、VoxMel、Kyutai CALM / Pocket TTS、AudioCALM 也在连续空间里自回归，但每一步仍有 flow、diffusion 或 consistency 头，VoxMel 还有不回写历史的非自回归残差层。Qwen3-TTS、CosyVoice、VALL-E 与 StepAudio 3 Music 的语言模型预测的是离散码，波形前面另有解码器。所有连续方案的最后一跳仍是冻结声码器或 VAE 解码器。</p>
+
+<h2 id="def">1　先把三种 decoder 拆开</h2>
+<p>论文里的 decoder 至少指三件不同的模块。混用之后，“去掉解码器”会同时变成三句互相矛盾的话。</p>
+<ul>
+<li><strong>因果语言主干。</strong> decoder-only Transformer 本身就是自回归生成器。MELLE、KALL-E、CLEAR 都保留它。本页要考察的是它的输出头，不是把主干换成编码器。</li>
+<li><strong>声学目标头。</strong> 主干隐状态 <code>h_t</code> 要变成下一帧声音。一次完成的头输出高斯的均值和方差，或用 KL 对齐下一帧分布，采样一次就得到 Mel 或 VAE latent。多步完成的头是 rectified flow、diffusion 或 consistency 网络，每个隐状态要积分若干次。后一种头仍是生成器，只是不再先吐出一串离散码。</li>
+<li><strong>波形重建器。</strong> HiFi-GAN、BigVGAN、Vocos，以及 VAE / codec 的解码器，把已经生成的连续表征变成波形。它不读文本、不做下一帧规划。保留它，和保留 CosyVoice 的 flow matching 声学模型，是两笔账。若重建器在推理时还以离散码、说话人向量和参考 Mel 为条件做流匹配，它就是声学解码器。</li>
+</ul>
+<p>因此本页的 <strong>decoder-free</strong> 只覆盖第一类头：推理时，自回归主干直接发出连续声学目标，中间没有第二段生成模型把离散语音码画成声学，也没有对同一帧做多步去噪。逐步生成头单列。冻结重建器在两类里都要写明。</p>
+<p>读数字时固定四件事。WER、CER 的识别器（HuBERT、Conformer-Transducer、Whisper、Paraformer）不同，不能相减。SIM 有的对提示语音，CLEAR 论文写的 SIM-o 对的是目标语音。训练小时、参数量和测试子集（LibriSpeech test-clean 的 NaturalSpeech 3 子集 A、F5-TTS 子集 B、Seed-TTS-eval）要同表。厂商把别的论文的分数抄进自己的总表，只说明抄录，不构成新的对照实验。</p>
+
+<h2 id="map">2　三条推理路径</h2>
+<div class="paths">
+<article class="path"><span class="tag">路径 A · 离散码</span><b>语言模型预测码，另一座网络画波形</b><ol><li>文本与提示进入自回归主干</li><li>主干输出语义码或 codec 码</li><li>flow / DiT / RVQ 解码器生成 Mel 或波形</li><li>必要时再接声码器</li></ol><p>Qwen3-TTS、CosyVoice、VALL-E、Llasa、StepAudio 3 Music 的 detokenizer。</p></article>
+<article class="path"><span class="tag">路径 B · 一次采样</span><b>隐状态直接参数化下一帧分布</b><ol><li>文本与已生成的连续帧进入主干</li><li>线性头给出均值、方差，或 KL 的目标分布</li><li>采样一次，得到 Mel 或 VAE latent</li><li>冻结声码器或 VAE 解码器出波形</li></ol><p>MELLE、Mel-LLM 的 TTS 支路、KALL-E。</p></article>
+<article class="path"><span class="tag">路径 C · 逐步生成头</span><b>主干只给出条件，小网络去噪下一帧或下一块</b><ol><li>主干产生条件向量，或聚合后的 patch 嵌入</li><li>MLP、LocDiT 或 consistency 头积分若干步</li><li>得到连续 latent、粗 Mel 或 VAE 特征</li><li>冻结重建器出波形；有的系统再补非自回归残差</li></ol><p>CLEAR、DiTAR、VibeVoice、VoxCPM、VoxMel、CALM、AudioCALM。</p></article>
+</div>
+<p>路径 B 和路径 C 的共同点是：训练目标在连续空间，量化码本不出现在语言模型的词表里。分界在采样次数。路径 B 每个自回归步采样一次；路径 C 每个步还要解一段 ODE 或 SDE。VoxCPM 自称 tokenizer-free，它的 LocDiT 仍是局部扩散解码器，归在路径 C。</p>
+
+<div class="table-scroll" role="region" tabindex="0" aria-label="架构总表"><table>
+<thead><tr><th>系统</th><th>路径</th><th>自回归目标</th><th>头</th><th>波形</th></tr></thead>
+<tbody>
+<tr><td><a href="https://arxiv.org/html/2407.08551v2">MELLE</a>（微软，ACL 2025）</td><td>B</td><td>80 维 log-Mel，16 kHz，窗 1024、移 256，62.5 Hz</td><td>高斯重参数化 + 3 层残差 MLP + 5 层卷积 post-net。reduction factor <code>r</code> 可一次预测多帧</td><td>冻结 HiFi-GAN（LibriTTS 上的 SpeechT5 声码器）</td></tr>
+<tr><td><a href="https://arxiv.org/html/2606.10231v2">Mel-LLM</a> TTS 支路</td><td>B</td><td>80 维 log-Mel，<code>r=2</code></td><td>VAE 式 Mel 头：线性层拆出均值和对数方差，3 层残差 MLP，5 层 Conv1D post-net</td><td>HiFi-GAN</td></tr>
+<tr><td><a href="https://arxiv.org/abs/2412.16846">KALL-E</a></td><td>B</td><td>Flow-VAE，512 维，12.5 Hz</td><td>线性层预测下一帧均值和方差，损失是 KL。无扩散模块</td><td>Flow-VAE 解码器（BigVGAN 式上采样）</td></tr>
+<tr><td><a href="https://arxiv.org/html/2508.19098">CLEAR</a></td><td>C</td><td>16 kHz 波形，下采样 2048，约 7.8 Hz 的连续 latent</td><td>6 层 1D ResBlock 的 MLP rectified-flow 头，逐隐状态独立</td><td>带捷径的因果 VAE 解码器</td></tr>
+<tr><td><a href="https://arxiv.org/html/2502.03930v4">DiTAR</a></td><td>C</td><td>24 kHz → 40 Hz × 64 维 VAE；patch 为 4，主干等效 10 Hz</td><td>双向 LocDiT，论文称 diffusion decoder。推理 NFE=10</td><td>BigVGAN 结构的 VAE 解码器</td></tr>
+<tr><td><a href="https://arxiv.org/html/2508.19205">VibeVoice</a>（ICLR 2026）</td><td>C</td><td>σ-VAE 声学特征，24 kHz / 3200 = 7.5 Hz</td><td>4 层 diffusion head，DPM-Solver++，10 步，CFG 1.3</td><td>声学 tokenizer 解码器，编、解码各约 340M</td></tr>
+<tr><td><a href="https://arxiv.org/html/2509.24650">VoxCPM</a></td><td>C</td><td>AudioVAE latent patch</td><td>TSLM（MiniCPM-4-0.5B）经 FSQ，加 6 层 RALM，再交 4 层 LocDiT 做条件流匹配</td><td>AudioVAE 解码器</td></tr>
+<tr><td><a href="https://arxiv.org/abs/2611.20254">VoxMel</a>（2026-11）</td><td>C</td><td>固定 Haar 分解后的 Coarse-Mel，无学习型声学编码器</td><td>flow-matching 头。教师 32 NFE，可蒸馏到每帧 2 或 4 次</td><td>两级非自回归残差补全全带 Mel，再接声码器。残差不回写自回归历史</td></tr>
+<tr><td><a href="https://arxiv.org/html/2509.06926">CALM / Pocket TTS</a>（Kyutai）</td><td>C</td><td>因果 VAE-GAN。语音 24 kHz、12.5 Hz、32 维；音乐 32 kHz、25 Hz、128 维</td><td>MLP consistency 头，语音 TTS 主结果为 1 步</td><td>VAE 解码器。Pocket TTS 把解码器算进 100M</td></tr>
+<tr><td><a href="https://arxiv.org/html/2606.23080v1">AudioCALM</a></td><td>C</td><td>44.1 kHz 立体声 VAE，约 10.75 Hz</td><td>薄 flow-matching 头。块长 1.0 秒（11 个 latent），每块 24 步</td><td>VAE 解码器末端是 iSTFT，hop 2048、<code>n_fft</code> 8192</td></tr>
+</tbody></table></div>
+
+<h2 id="direct">3　一次预测出分布</h2>
+<h3>MELLE：单次高斯采样出 Mel，不再预测多层 codec</h3>
+<p><a href="https://arxiv.org/html/2407.08551v2">MELLE</a> 把零样本 TTS 写成自回归 Mel 语言模型。12 层 Transformer，宽 1024、16 头、前馈 4096。文本用 4k BPE。提示文本、目标文本和提示 Mel 拼在一起，每步从预测的对角高斯里采样 latent，经残差 MLP 映回频谱，整段结束后过 post-net。作者写明：Mel 已经带齐声学细节，所以不再需要神经 codec 语言模型那种多层码的非自回归第二模型。声码器仍在，而且是在 585 小时 LibriTTS 上训练的公开 HiFi-GAN，不是在 6 万小时上重训的私有声码器。</p>
+<p>主模型在 Libriheavy 约 5 万小时上训练，评测 LibriSpeech test-clean 上 4–10 秒的句子。续写用前 3 秒做提示；跨句用另一句的文本和语音做提示。WER-C 来自 Conformer-Transducer，WER-H 来自 HuBERT-Large，SIM 是提示与生成语音的 WavLM-TDNN 余弦。下表是该文表 1 的同协议行，百分数已按原表的百分数理解（原文写作 1.47 这种数）。</p>
+<div class="table-scroll" role="region" tabindex="0"><table>
+<thead><tr><th>系统</th><th>数据</th><th>续写 WER-C / WER-H / SIM</th><th>跨句 WER-C / WER-H / SIM</th></tr></thead>
+<tbody>
+<tr><td>真值</td><td>—</td><td>1.61 / 2.15 / 0.668</td><td>1.61 / 2.15 / 0.779</td></tr>
+<tr><td>真值经 Mel 重建</td><td>—</td><td>1.64 / 2.24 / 0.617</td><td>1.64 / 2.24 / 0.732</td></tr>
+<tr><td>真值经 EnCodec 8 码本</td><td>—</td><td>1.65 / 2.33 / 0.593</td><td>1.65 / 2.33 / 0.710</td></tr>
+<tr><td>VALL-E</td><td>60k h</td><td>— / 3.8 / 0.508</td><td>— / 5.9 / 0.580</td></tr>
+<tr><td>VALL-E 2（†）</td><td>50k h</td><td>1.6 / 2.32 / 0.504</td><td>1.5 / 2.44 / 0.643</td></tr>
+<tr><td>Voicebox</td><td>60k h</td><td>— / 2.0 / 0.593</td><td>— / 1.9 / 0.662</td></tr>
+<tr><td><strong>MELLE</strong></td><td>50k h</td><td><strong>1.47 / 1.98 / 0.508</strong></td><td><strong>1.47 / 2.10 / 0.625</strong></td></tr>
+<tr><td>MELLE，<code>r=5</code></td><td>50k h</td><td>1.66 / 2.25 / 0.410</td><td>1.96 / 2.72 / 0.506</td></tr>
+<tr><td>MELLE-limited</td><td>LibriSpeech 960 h，音素</td><td>1.53 / 2.22 / 0.480</td><td>2.21 / 2.80 / 0.591</td></tr>
+</tbody></table></div>
+<p>† 表示 VALL-E 2 原文未报告的指标，由 MELLE 作者在对方提供的音频上补测。续写上 MELLE 的 WER-H 为 1.98、VALL-E 2 为 2.32、VALL-E 为 3.8；跨句 SIM 是 VALL-E 2 的 0.643 高于 MELLE 的 0.625。Voicebox 的 SIM 更高，它是整段流匹配，还要音素和时长，声码器语料也更大。Mel 重建的真值 SIM（续写 0.617）高于 8 码本 EnCodec 重建（0.593），这是表征上限的对照，不是生成模型的胜负。</p>
+<p>主观评测是跨句、40 个说话人各一条、16 kHz 真值。MOS / SMOS / CMOS：真值 4.29±0.16 / 3.94±0.25 / 0；VALL-E 2 为 4.08±0.18 / 3.88±0.25 / −0.085；MELLE 为 4.20±0.20 / 4.40±0.22 / −0.032。CMOS 相对真值的 t 检验 <code>p&gt;0.1</code>。样本只有 40 条。</p>
+<p><code>r</code> 从 1 增到 5，WER 仍靠近真值，续写 SIM 从 0.508 降到 0.410。五次采样再按指标取最好的表 2，是上界，不能当成一次推理的成绩。作者把 VAE latent 留作后续工作，MELLE 本身没有预测 VAE。</p>
+
+<h3>Mel-LLM：同一套 VAE Mel 头接到已对齐的语音语言模型上，目前还是初步结果</h3>
+<p><a href="https://arxiv.org/html/2606.10231v2">Mel-LLM</a> 的正文主体是去掉语音编码器的 ASR，那部分数字见编码器档案。TTS 在 v2 的第 5.3 节：沿用 MELLE，在 Phi-4-MM 上自回归生成连续 Mel，Libriheavy 5 万小时扫 5 个 epoch，输入和输出 dropout 0.5，KL 权重 0.05，频谱通量损失 0.5。LibriSpeech test-clean 的零样本 TTS 用 Whisper-large-v3 算 WER。</p>
+<div class="table-scroll" role="region" tabindex="0"><table>
+<thead><tr><th>配置（该文表 5）</th><th>WER ↓</th><th>UTMOS ↑</th></tr></thead>
+<tbody>
+<tr><td>LLM 随机初始化</td><td colspan="2">损失下降，输出不可听</td></tr>
+<tr><td>Phi-4-MM 初始化，Mel 不做归一化</td><td>11.03</td><td>3.10</td></tr>
+<tr><td>加上 CMVN</td><td>14.75</td><td>3.25</td></tr>
+<tr><td>dropout 降到 0.1</td><td>85.51</td><td>1.38</td></tr>
+<tr><td>σ-VAE，均值固定为 0</td><td>18.07</td><td>3.29</td></tr>
+</tbody></table></div>
+<p>作者把这组结果标为初步。11.03 的 WER 与 MELLE 的约 2% 不能相减：识别器一个是 Whisper-large-v3，一个是 HuBERT 与 Conformer-Transducer，而且 Mel-LLM 只训练了 TTS 头一侧的配方。能从这张表读出的是暴露偏差和初始化。dropout 0.1 时 WER 到 85.51；没有 Phi-4-MM 的语音–文本对齐初始化时，模型收敛但没有可听语音。σ-VAE 没有稳定超过普通高斯头。作者也写明 ASR 与 TTS 是分开训的，联合训练尚未做。</p>
+
+<h3>KALL-E：线性头预测 Flow-VAE 的下一分布</h3>
+<p><a href="https://arxiv.org/abs/2412.16846">KALL-E</a> 用 Llama-3.2-1B-Instruct 做因果主干。Flow-VAE 先把波形压成连续分布：编码器与 Glow 式 flow 来自 Glow-WaveGAN，解码器按 BigVGAN。主实验选 512 维、12.5 Hz。每个时刻，主干隐状态经线性层得到 <code>μ_t</code>、<code>σ_t</code>，再参数化采样，损失是与 Flow-VAE 后验的 KL，另加终点分布项。说话人侧是联合训练的 ECAPA-TDNN，随机取 3 秒。Flow-VAE 与语言模型都在 8 张 A100 上训练；语言模型用 Emilia 中英约 96.7k 小时，再用约 3,000 小时清洗数据做第二阶段。论文写明这条路径去掉了扩散组件。</p>
+<p>重建与生成要分开看。LibriSpeech test-clean 上，512 维 / 12.5 Hz 的 Flow-VAE：STOI 0.96，PESQ-WB 3.26，说话人相似度 0.92，UTMOS 3.97。同为 12.5 Hz 的 Mimi：PESQ-WB 2.25，UTMOS 3.56。64 维 / 12.5 Hz 时，Stable Audio VAE 的 PESQ-WB 是 3.11，Flow-VAE 只有 2.01；作者把差距归因于 Flow-VAE 的 KL 权重为 32，而对照 VAE 的高斯约束近乎为零。重建更好的潜空间，接到语言模型上可以更差。小规模消融里，Flow-VAE 512 维 / 12.5 Hz 的 CER / SIM 为 2.79 / 0.495，同设置的 Stable Audio VAE 64 维为 40.09 / 0.117；把 Flow-VAE 加到 1024 维，CER 又回到 19.69。</p>
+<p>Seed 测试集上，作者重评了若干系统，并声明训练数据不必相同。最接近的参照是同样从 Llama-3.2-1B-Instruct 出发的 Llasa-1B-160k。中文 CER / SIM，英文 WER / SIM：</p>
+<div class="table-scroll" role="region" tabindex="0"><table>
+<thead><tr><th>系统</th><th>test-zh CER / SIM</th><th>test-en WER / SIM</th></tr></thead>
+<tbody>
+<tr><td>真人</td><td>1.26 / 0.755</td><td>2.14 / 0.734</td></tr>
+<tr><td>Seed-TTS</td><td>1.12 / 0.796</td><td>2.25 / 0.762</td></tr>
+<tr><td>CosyVoice 2</td><td>1.45 / 0.748</td><td>2.57 / 0.652</td></tr>
+<tr><td>Llasa-1B-160k</td><td>2.22 / 0.658</td><td>3.60 / 0.563</td></tr>
+<tr><td><strong>KALL-E</strong></td><td><strong>0.96 / 0.646</strong></td><td><strong>1.94 / 0.568</strong></td></tr>
+<tr><td>KALL-E + 测试时训练</td><td>1.02 / 0.698</td><td>1.90 / 0.611</td></tr>
+</tbody></table></div>
+<p>客观 SIM 低于 Seed-TTS 和 CosyVoice 2。作者的解释是：离散系统在把码解码成波形时仍以目标说话人的参考音频为条件。他们的主观测试有 15 名母语者：MOS / SMOS，KALL-E 为 4.17±0.08 / 3.93±0.15，Llasa-1B 为 3.92±0.12 / 3.85±0.08，CosyVoice 2 为 4.03±0.16 / 3.92±0.08。SMOS 的间隔重叠，自然度分拉开。合成 10 秒语音的计算量，论文以 GFLOPs 计：KALL-E 7,947，CosyVoice 2 12,095，F5-TTS 11,547，Llasa-1B（50 Hz）122,170。低帧率是这组计算量的主要来源。</p>
+
+<h2 id="head">4　自回归主干仍带着逐步生成头</h2>
+<p>这一栏的系统都让语言模型待在连续声学序列上。多出来的是每步或每块的生成头。头越小、步数越少，越接近路径 B；头本身是一层 DiT 时，它就是局部声学解码器。</p>
+
+<h3>CLEAR：高压缩 VAE 加逐帧 MLP 流</h3>
+<p><a href="https://arxiv.org/html/2508.19098">CLEAR</a> 在 16 kHz 上把波形用带捷径的卷积 VAE 压 2048 倍，自回归速率约 7.8 Hz。10 秒语音对应 78 步。VAE 在 LibriTTS 585 小时上训练，语言模型在 Libriheavy 约 5 万小时上训练，文本走音素，词表 203。Base 为 24 层、宽 1024，论文记 439M；Large 宽 1280，记 686M。流头是 6 个宽 1024 的 1D 残差块，与主干单阶段联合训练。Base 用 6 张 RTX 4090 训练 118 小时，Large 用 2 张 H20 96GB 训练 112 小时。</p>
+<p>LibriSpeech-PC test-clean 上，SIM-o 是生成语音与<strong>目标</strong>语音的相似度，不是与提示的相似度。Subset A（NaturalSpeech 3，40 条）CLEAR-Large 的 WER / SIM-o / UTMOS 为 1.74 / 0.56 / 4.26；Subset B（F5-TTS，1127 条）为 <strong>1.88 / 0.59 / 4.22</strong>。同文引用的 DiTAR 在 Subset B 的 WER 是 2.39。非流式 RTF：Base 0.18，Large 0.29。流式表测的是 Base：块长 4、重叠 1 的首帧延迟为 <strong>96 ms</strong>，Subset B 的 WER / SIM-o / UTMOS 为 2.34 / 0.57 / 4.27；同表非流式 Base 为 2.21 / 0.59 / 4.26。块长 16、重叠 4 时首帧 383 ms，WER 2.18。主观上 Subset B 的 N-MOS / Q-MOS / S-MOS / CMOS：CLEAR-Base 4.09 / 4.14 / 4.02 / +0.04，CosyVoice 2 为 3.90 / 4.10 / 3.76 / +0.25，F5-TTS 为 3.75 / 3.45 / 4.03 / −0.17，真值 4.01 / 4.00 / 3.68 / 0。CMOS 的符号方向以该表为准。</p>
+
+<h3>DiTAR 与 ARDiT：块内双向去噪</h3>
+<p><a href="https://arxiv.org/html/2406.05551">ARDiT</a> 先用自编码器把 log-Mel 压成 16 维、每秒 23.5 个连续 token，解码器本身是条件 flow-matching DiT。生成器按块做半自回归流匹配，Transformer 同时承担去噪。DiTAR 与 CLEAR 都把这种“整网参数都去噪”写成计算量过大的前身。</p>
+<p><a href="https://arxiv.org/html/2502.03930v4">DiTAR</a> 把连续帧打成 patch。聚合编码器把一块收成一个向量，因果语言模型只在块间走，LocDiT 在块内用双向注意力生成下一块，并看历史块，任务被写成 outpainting。0.6B、patch=4、LocDiT 的 NFE=10。VAE 为 24 kHz、40 Hz、64 维。Librilight 约 60k 小时的模型在子集 A 上 WER / SIM / UTMOS / TFLOPs 为 <strong>1.78 / 0.64 / 4.15 / ~2.75</strong>；同表的 NaturalSpeech 3（离散 NAR，0.5B）为 1.81 / 0.67 / 4.30 / ~8.92，VALL-E 为 6.11 / 0.47 / 3.68 / ~2.99。Emilia 模型在子集 B 上为 <strong>2.39 / 0.67 / 4.22 / ~2.75</strong>，同表 F5-TTS（NFE=32，0.3B）为 2.42 / 0.66 / 3.88 / ~37.36。子集 B 主观 N-MOS / Q-MOS / S-MOS：DiTAR 3.69 / 3.87 / 3.55，F5-TTS 3.36 / 3.58 / 3.33。FLOPs 是作者按附录方法估算的。LocDiT 在论文图注里就叫 diffusion decoder。</p>
+
+<h3>VibeVoice：7.5 Hz 的 σ-VAE，每 token 一个 4 层扩散头</h3>
+<p><a href="https://arxiv.org/html/2508.19205">VibeVoice</a> 用 Qwen2.5 1.5B 与 7B。声学 tokenizer 是 σ-VAE：编码器只预测均值，方差来自预先指定的分布，用来避开自回归训练里的方差崩溃。24 kHz 输入经 3200 倍下采样，得到 7.5 Hz；编、解码器各约 340M，训练时冻结。语义编码器把已经生成的波形再编一次，与声学 latent 线性相加后送回主干。被预测的量仍是下一帧声学 VAE 特征。扩散头 4 层，10 步去噪，引导尺度 1.3。序列课程从 4,096 加到 65,536。论文的长对话目标是最多约 90 分钟、4 个说话人。</p>
+<p>SEED 短句表只完整列出 1.5B：中文 CER / SIM 为 <strong>1.16 / 0.744</strong>，英文 WER / SIM 为 <strong>3.04 / 0.689</strong>，帧率 7.5。同表 CosyVoice 2 为 1.45 / 0.748 与 2.57 / 0.652，Spark-TTS 为 1.20 / 0.672 与 1.98 / 0.584。英文 WER 高于同表的 CosyVoice 2。重建上，7.5 Hz 声学 tokenizer 在 LibriTTS test-clean 的 PESQ 3.068、UTMOS 4.181，test-other 为 2.848 与 3.724。长对话的 24 人主观听测没有逐格抄进本页，避免和短句表混成一张榜。</p>
+
+<h3>VoxCPM：没有离散 tokenizer，仍有局部扩散解码器</h3>
+<p><a href="https://arxiv.org/html/2509.24650">VoxCPM-0.5B</a> 的生成式是分层的。LocEnc 压缩历史 VAE patch；MiniCPM-4-0.5B 初始化的 24 层 TSLM 产出语义–韵律计划，经 256 维、9 级的 FSQ；6 层 RALM 补残差；4 层 LocDiT 用条件流匹配写出当前 latent patch。论文把 LocDiT 称为 local diffusion-based decoder。FSQ 使计划部分成为半离散骨架，梯度用 straight-through。全量模型用内部中英约 <strong>180 万小时</strong>，40 张 H100、50 万次迭代；公开 Emilia 版为 24 张 H100、20 万次迭代。作者报告 RTX 4090 上 RTF 低至 0.17。</p>
+<p>SEED-TTS-eval 上，全量模型英语 WER 1.85%、SIM 72.9%，中文 CER 0.93%、SIM 77.2%。只在 Emilia 上训练的版本为英语 WER 2.34%、中文 CER 1.11%。CV3-EVAL 上中文 CER 3.40%、英语 WER 4.04%，Hard 英语 WER 7.89%。这些是作者相对 IndexTTS2、CosyVoice 2 等的同表比较；180 万小时与公开数据系统不是等数据对照。tokenizer-free 描述的是中间表示不经预训练离散码本，LocDiT 仍在每个 patch 上做扩散。</p>
+
+<h3>VoxMel：固定 Haar 分解，自回归只生成粗 Mel</h3>
+<p><a href="https://arxiv.org/abs/2611.20254">VoxMel</a>（arXiv:2611.20254，2026-11-15）认为学习型 VAE 的重建上限会封顶生成质量，而全带 Mel 的相邻帧相关又太高：LibriSpeech test-clean 上 2,000 句的滞后一自相关为 0.944。它用固定、可逆的两轴 Haar 变换，先沿频率再沿时间，得到 Coarse-Mel 与两路残差。0.6B 主干加 flow 头只自回归 Coarse-Mel；时间残差和频率残差由非自回归头预测，并且不进入自回归历史。Emilia 100k 小时。声码器仍负责 Mel 到波形，可以单独更换。</p>
+<p>该文自己的零样本克隆结果：LibriSpeech test-clean 上 WER / SIM 为 1.98 / 0.721；Seed-TTS test-en 为 <strong>1.51 / 0.738</strong>；test-zh 的 CER / SIM 为 <strong>1.29 / 0.755</strong>。冻结流头做 GRPO 之后为 1.95 / 0.736、1.15 / 0.753、1.17 / 0.776。教师头每粗帧 32 次函数评估，蒸馏后的学生为 2 步或 4 步；4 步学生的 WER/CER 接近监督模型。该文总表还转印了 MELLE、DiTAR、Qwen3-TTS、CosyVoice 3 等分数。转印行的数据量和协议并不统一，本页不把它们当成一次新实验。MELLE 在原论文里的跨句 WER-H / SIM 是 2.10 / 0.625，与 VoxMel 表中的转印一致，但 VoxMel 的 1.98 是它自己的 LibriSpeech 协议。</p>
+
+<h3>CALM 与 Pocket TTS：一致性头把每帧采样压到 1 步</h3>
+<p><a href="https://arxiv.org/html/2509.06926">Continuous Audio Language Models</a> 用因果 Transformer 产生条件，再用 MLP 一致性模型采样下一帧 VAE latent。语音 VAE 为 24 kHz、12.5 Hz、32 维；音乐 VAE 为 32 kHz、25 Hz、128 维，结构从 Mimi 改来。长上下文在训练时加噪，另有一个看最近约 0.4 秒干净 latent 的短上下文 Transformer，用来补回被噪声抹掉的细节。TTS 教师是约 300M 的主干加约 10M 的采样头（表中 313M），公开语音合计 88k 小时。Pocket TTS 把 24 层主干蒸馏成 6 层，模型 90M，VAE 20M，合计按 100M 报告，并给出 <a href="https://kyutai.org/pocket-tts-technical-report">技术说明</a>。</p>
+<p>按 F5-TTS 协议在 LibriSpeech test-clean 上，CALM 1 步 LSD、文本 CFG 1.5：WER 1.81、CER 0.57、SIM <strong>0.52</strong>、声学质量 MUSHRA 61.1±2.3、说话人 ELO 1966±23。同表真值 WER 2.23、SIM 0.69、MUSHRA 61.8±2.4；真值过一遍 VAE 后的 SIM 是 0.57。F5-TTS（NFE=32）WER 2.42、SIM 0.66、MUSHRA 54.7、说话人 ELO 2032。DSM（16 层 RVQ）WER 1.95、SIM 0.67、ELO 2112。表中 DiTAR 的 2.39 / 0.67 是引用原论文，因为权重未公开。客观说话人分低于 VAE 往返的 0.57，也低于 F5-TTS 的人工 ELO。声学 MUSHRA 接近真值、高于 F5-TTS。</p>
+<p>Pocket TTS 的表把所有系统的提示都先用 Adobe Enhance 提升到 24 kHz，因此整列都离开了未增强的 F5 协议。增强集上的 WER：Pocket TTS 与 DSM 都是 1.84，F5-TTS 2.21，Kokoro 1.93，Chatterbox Turbo 3.24。音质 ELO：Chatterbox 2055、Pocket 2016、DSM 1959、F5-TTS 1949。说话人 ELO：DSM 2037、Chatterbox 2012、F5-TTS 1946、Pocket 1898。CPU 实时一列里，Pocket TTS 与不做声音克隆的 Kokoro 被标为快于实时。1.84 的 WER 与增强前主表的 1.81 不是同一次测试。</p>
+
+<h3>AudioCALM：语音、音效、音乐共用一个流头</h3>
+<p><a href="https://arxiv.org/html/2606.23080v1">AudioCALM</a> 从 Qwen3-1.7B 初始化。冻结的 44.1 kHz VAE 提供约 10.75 Hz 的连续 latent。块因果注意力在块间因果、块内双向；薄流头预测 rectified-flow 速度。推理块长 1.0 秒，合 11 个 latent，每块 24 步。语音条件前加一个冻结说话人嵌入。音效和音乐的短标注会先经 Gemini 3 Pro 写成长描述，这是数据接口，不是听感指标的一部分。训练 30 万步、8 张 A800。语音数据为 LibriTTS 加 Emilia 英语；音效为 VGGSound、AudioCaps、WavCaps；音乐为 FMA 与 MTG-Jamendo。</p>
+<p>表 1 的 WER 以比例印刷。LibriTTS test-clean：AudioCALM 的 WER / SIM / MOS 为 <strong>0.020 / 0.668 / 4.02±0.06</strong>，即 WER 2.0%。同表 F5-TTS 为 0.033 / 0.616 / 3.85±0.08，CosyVoice 3.0 为 0.022 / 0.697 / 3.96±0.07。SeedTTS-eval 英语：AudioCALM 0.011 / 0.672 / 3.95±0.07，CosyVoice 3.0 为 0.015 / 0.695 / 3.88±0.08。说话人分只落后同表的 CosyVoice 3.0。表 2 的分布距离：AudioCaps 上 AudioCALM 的 FAD / CLAP 为 1.95 / 0.37，TangoFlux 为 2.70 / 0.36，AudioLDM 2-Large 为 5.36 / 0.22。Song-Describer 上 AudioCALM 为 2.02 / 0.36，Stable Audio Open 为 2.23 / 0.32，MusicGen-Large 为 5.28 / 0.19。这是一张多任务表，CosyVoice 3.0 的语音数据规模与 AudioCALM 的统一语料不同。</p>
+
+<h2 id="same-table">5　只在同一张表里成立的判断</h2>
+<div class="table-scroll" role="region" tabindex="0"><table>
+<thead><tr><th>问题与控制</th><th>同表读数</th><th>可以带走的判断</th></tr></thead>
+<tbody>
+<tr><td>直接回归 Mel 时，采样和通量损失各管什么？<br>MELLE 表 4，同一模型，跨句 WER-C ↓</td><td>两者都关：23.21。只开潜变量采样：10.36。只开通量损失：5.31。采样只在训练时打开：2.10。训练和推理都采样且开通量损失：<strong>1.47</strong>。</td><td>单次高斯头会塌成重复。通量损失和推理期采样都在起作用。这是配方消融，不是与 VALL-E 的对照。</td></tr>
+<tr><td>5 万小时上，Mel 自回归和 codec 语言模型谁更稳？<br>MELLE 表 1 续写，WER-H ↓ / SIM ↑</td><td>MELLE 1.98 / 0.508；VALL-E 2（补测）2.32 / 0.504；VALL-E 3.8 / 0.508。跨句 SIM 为 0.625 对 VALL-E 2 的 0.643。</td><td>同量级有声书数据下，续写错误率偏向 Mel 自回归，跨句客观相似度没有一起占优。VALL-E 2 有一项是补测。</td></tr>
+<tr><td>VAE 重建分高，就适合当自回归目标吗？<br>KALL-E 表 5，小数据</td><td>Flow-VAE 512 维 / 12.5 Hz：CER 2.79、SIM 0.495。Stable Audio VAE 64 维 / 12.5 Hz：CER 40.09、SIM 0.117。</td><td>KL 很弱的 VAE 可以赢 PESQ，接到下一分布预测上会散掉。潜空间的形状和重建指标是两列。</td></tr>
+<tr><td>同一 Llama-3.2-1B 初始化，连续分布和离散 codec 谁的字更清楚？<br>KALL-E 表 2</td><td>KALL-E 中文 CER 0.96、英文 WER 1.94；Llasa-1B-160k 为 2.22 与 3.60。英文 SIM 为 0.568 对 0.563；中文 SIM 为 0.646 对 0.658。</td><td>错误率偏向无扩散头的连续模型。客观相似度基本打平，而且两边小时数并未被作者宣称为锁定。</td></tr>
+<tr><td>把 DiT 缩成逐帧 MLP 之后，延迟和错误率怎样？<br>CLEAR 表 1–2 与表 4，Subset B</td><td>CLEAR-Large：WER 1.88，RTF 0.29，10 秒 78 步。流式数字属于 Base：块长 4 的 WER 2.34、首帧 96 ms，同表非流式 Base 为 2.21。同文列出的 DiTAR WER 为 2.39。</td><td>高压缩 latent 加轻量流头，把自回归步数降到每秒约 8 次，并能按块出声。SIM-o 对的是目标语音，不能和提示相似度直接横比。</td></tr>
+<tr><td>局部扩散头的计算量相对整段流匹配？<br>DiTAR 表 1，Emilia，子集 B</td><td>DiTAR NFE=10：WER 2.39，SIM 0.67，UTMOS 4.22，约 2.75 TFLOPs。F5-TTS NFE=32：2.42 / 0.66 / 3.88 / 约 37.36。F5 的分数来自 F5 作者。</td><td>字错率接近时，作者估算的运算量差一个数量级。这是结构对比，训练步数和文本前端（音素或字符）并未锁死。</td></tr>
+<tr><td>1 步一致性头的说话人分停在哪里？<br>CALM 表 3</td><td>CALM：WER 1.81，SIM 0.52，MUSHRA 61.1。真值过 VAE：SIM 0.57。F5-TTS：WER 2.42，SIM 0.66，说话人 ELO 2032；CALM 的 ELO 为 1966。</td><td>可懂度和音质可以靠近真值，客观说话人分停在 VAE 往返附近，人工偏好仍低于同表的 F5-TTS 与 DSM。</td></tr>
+<tr><td>已对齐的语音 LLM 换上 Mel 头，dropout 有多敏感？<br>Mel-LLM 表 5</td><td>dropout 0.5：WER 11.03，UTMOS 3.10。dropout 0.1：85.51 / 1.38。随机初始化：不可听。</td><td>教师强制下的连续 Mel 头会记住真值前缀。这组 TTS 还没有走到 MELLE 的错误率区间，识别器也不同。</td></tr>
+</tbody></table></div>
+
+<h2 id="keep">6　离散码后面仍有独立声学解码器的系统</h2>
+<p>下面这些系统在 2025–2026 的公开材料里把语言模型和波形拆成两段。它们可以很强，只是不落在本页的 decoder-free 定义里。</p>
+<ul>
+<li><strong><a href="https://arxiv.org/html/2601.15621">Qwen3-TTS</a></strong>（技术报告 2026-01-22）用 Qwen3 语言模型预测语音码。25 Hz 单码本的 detokenizer 是流匹配 DiT，先出 Mel，再经修改过的 BigVGAN；DiT 只看当前块、回看 3 块、前看 1 块。12.5 Hz 版本在表 4 里是 16 层量化器、码本 2048；正文把其中的声学路写成 15 层 RVQ，上面还有 WavLM 引导的语义层。解码器是因果卷积网络，摘要给出的首包约 97 ms。两条路径的语言模型输出都是整数码。</li>
+<li><strong>CosyVoice 系列</strong>在 CLEAR、KALL-E、VibeVoice 的同表描述里都是离散语音码加连续声学模型。<a href="https://arxiv.org/abs/2412.10117">CosyVoice 2</a> 的公开结构是语言模型预测监督语义 token，分块流匹配生成 Mel，再接声码器。KALL-E 测得的 10 秒计算量也把它和 F5-TTS、Llasa 放在有第二段生成或高帧率 codec 的一侧。</li>
+<li><strong>VALL-E 与 Llasa</strong>预测神经 codec 的离散码，波形由 codec 解码器重建。MELLE 用 VALL-E / VALL-E 2 做同数据量级参照；KALL-E 用 Llasa 做同一 Llama 初始化的参照。codec 解码器是路径 A 的重建器，而且多码本时前面往往还有一层预测残差码的小 Transformer。</li>
+<li><strong>F5-TTS、E2-TTS、Voicebox、NaturalSpeech 2</strong>直接建模连续 Mel 或 VAE latent，生成器是整段非自回归流匹配或扩散，没有“上一帧 Mel 喂回语言模型”的链。DiTAR 表 1 把它们标成 Cont. NAR。它们去掉了离散码，也去掉了自回归主干。</li>
+<li><strong><a href="https://arxiv.org/html/2609.16034">StepAudio 3 Music</a></strong>的语言模型侧是 50 Hz、词表 65536 的单码本。Detokenizer 才是 DiT：它根据这些码生成 50 Hz、64 维的 VAE latent，冻结 VAE 解码器再变成 48 kHz 波形。这里的 VAE latent 是解码器的输出，不是语言模型的预测目标。</li>
+<li><strong>未披露到能判定的原生音频模型。</strong> 与编码器档案对 GPT-4o 的处理相同：公开发布没有给出“隐状态直接参数化 Mel / VAE”或“中间仍有 codec / flow”的可核验细节。Gemini 的原生音频输出同样不能凭产品描述归入路径 B 或路径 C。</li>
+</ul>
+<p>Thinking Machines 的<a href="https://thinkingmachines.ai/blog/interaction-models/">交互原型</a>在公开博文中用 dMel 输入、flow head 生成语音。那是路径 C 的产业形态，而且开源 Inkling-Small 的发布权重只输出文本。输入端是否还有独立编码器，以编码器档案里的版本对照为准。</p>
+
+<h2 id="audio">7　音乐与通用音频</h2>
+<p>语音上的三条路径，在音乐和音效里都有对应物，帧率和重建指标换了名字。</p>
+<p><strong>路径 C 的音乐续写。</strong> CALM 在 LAION-Disco-12M 的 40 万首、约 2 万小时、32 kHz 单声道子集上做 30 秒续写。音乐 VAE 为 25 Hz、128 维。表 4 的 FAD：32 层 RVQ 的 RQ-Transformer 基线 <strong>1.06±0.06</strong>；1 步 consistency <strong>0.83±0.04</strong>，采样头加速约 19.3 倍，采样只占整体时间的 6.6%；4 步 consistency 为 0.71±0.05；100 步 TrigFlow 为 <strong>0.64±0.04</strong>，整体速度降到基线的 0.3 倍。重建实验写明，至少 96 维才能在他们的指标上对齐 32 层 RVQ，32 维 VAE 只与 MusicGen 那套 4 层 RVQ 的重建量级相当。这是续写，不是文本生成音乐。</p>
+<p><strong>路径 C 的文本生成。</strong> AudioCALM 的一张权重同时报语音、AudioCaps 和 Song-Describer。音乐 FAD 2.02，低于同表 Stable Audio Open 的 2.23 和 MusicGen-Large 的 5.28；音效 FAD 1.95，低于 TangoFlux 的 2.70。条件文本经过长描述改写，FAD 用的是 VGGish。块长 1 秒、每块 24 步流匹配，延迟结构和 Pocket TTS 的 1 步语音头不同。</p>
+<p><strong>路径 A 仍是音乐产品的常见拆法。</strong> MusicGen 一类模型预测 EnCodec / RVQ 码，codec 解码器出波形。StepAudio 3 Music 把 VAE latent 放在码本之后的 DiT 里。Stable Audio、AudioLDM、TangoFlux 则是整段潜扩散或流匹配，对应语音里的 F5-TTS：连续空间，没有自回归语言模型按帧提交。</p>
+<p>CALM 还记录了一个音乐特有的失败：只在长上下文里加噪时，生成会在十余秒后只剩节奏并淡出。短上下文 Transformer 看干净的近邻 latent，才把细节交回一致性头。语音里 MELLE 用通量损失处理的重复问题，在音乐里表现为长时间结构塌掉。两类连续自回归都要处理“历史太像，模型不看条件”。</p>
+
+<h2 id="choose">8　怎样用于选型</h2>
+<ul>
+<li><strong>要删掉第二段声学模型，并且每帧只采样一次。</strong> 公开且有消融的是 MELLE 的 Mel 高斯头和 KALL-E 的 Flow-VAE 下一分布。MELLE 的跨句实验说明，关掉采样或通量损失，WER-C 会从 1.47 回到 5–23。KALL-E 的小数据实验说明，拿一个重建更好、先验更松的 VAE 替换 Flow-VAE，CER 可以从 2.79 变成 40。Mel-LLM 说明，把同一只头接到已经会听的 LLM 上，仍需要语音–文本初始化，并且 dropout 不能随意减小。</li>
+<li><strong>要低帧率和流式首包。</strong> CLEAR 把 16 kHz 压到约 7.8 Hz。Large 在子集 B 上 WER 1.88、RTF 0.29。Base 的流式块长 4 给出首帧 96 ms、WER 2.34，同表非流式 Base 为 2.21。VibeVoice 用 7.5 Hz 做长对话，1.5B 在 SEED 英语上的 WER 是 3.04，同表 25 Hz 的 CosyVoice 2 为 2.57。帧率下降之后要单看错误率，并分开报告每秒 token 数。</li>
+<li><strong>要客观说话人相似度。</strong> 路径 B 在 KALL-E 的 Seed 表上低于带参考条件的 codec / flow 系统，主观 SMOS 又打平。CALM 的 SIM 0.52 低于其 VAE 往返的 0.57。若产品指标是 WavLM 余弦，应把“解码器还能看见参考音频”当成一条独立开关，而不是把它算进自回归头的功劳。</li>
+<li><strong>算力要连重建器一起算。</strong> VibeVoice 的声学编解码器各约 340M，且推理时语义编码器还要跑在已生成的波形上。Pocket TTS 的 100M 含 20M VAE。Qwen3-TTS 的 25 Hz DiT 加 BigVGAN、12 Hz 的因果解码器，都不在语言模型参数里面。MELLE 的 HiFi-GAN 语料只有 LibriTTS 585 小时，作者自己用它解释与 Voicebox 的 SIM 差距。</li>
+<li><strong>最小可发表的对照</strong>是锁住主干、训练清单、帧率和识别器，比较三行：离散码加现有 flow/codec 解码器、一次高斯或 KL 头、固定 NFE 的逐步头。分别报告提示相似度与目标相似度、重建器单独的 PESQ 或 SIM 上限、首包延迟和每秒函数评估次数。本页没有一行数字来自这样一次新实验；上面各表只在各自论文内部比较。</li>
+</ul>
+<footer><p>独立研究笔记 · 与 <a href="audio-encoder-survey.html">audio-encoder-survey.html</a> 并列，不改该档案的账本。<a class="back" href="#top">返回顶部 ↑</a></p><p>主要原文：<a href="https://arxiv.org/html/2407.08551v2">MELLE</a> · <a href="https://arxiv.org/html/2606.10231v2">Mel-LLM v2</a> · <a href="https://arxiv.org/abs/2412.16846">KALL-E</a> · <a href="https://arxiv.org/html/2508.19098">CLEAR</a> · <a href="https://arxiv.org/html/2502.03930v4">DiTAR</a> · <a href="https://arxiv.org/html/2406.05551">ARDiT</a> · <a href="https://arxiv.org/html/2508.19205">VibeVoice</a> · <a href="https://arxiv.org/html/2509.24650">VoxCPM</a> · <a href="https://arxiv.org/abs/2611.20254">VoxMel</a> · <a href="https://arxiv.org/html/2509.06926">CALM</a> · <a href="https://arxiv.org/html/2606.23080v1">AudioCALM</a> · <a href="https://arxiv.org/html/2601.15621">Qwen3-TTS</a> · <a href="https://arxiv.org/html/2609.16034">StepAudio 3 Music</a>。</p></footer>
+</main></body></html>
