@@ -10,13 +10,19 @@ base={k:'https://arxiv.org/pdf/'+v for k,v in dict(fire2='2603.10420',fire1='250
 base.update({'af_repo':'https://raw.githubusercontent.com/NVIDIA/audio-flamingo/main/README.md','af_card':'https://huggingface.co/nvidia/audio-flamingo-3/raw/main/README.md','fire_repo':'https://raw.githubusercontent.com/FireRedTeam/FireRedASR2S/main/README.md','faed_card':'https://huggingface.co/FireRedTeam/FireRedASR2-AED/raw/main/README.md','fllm_card':'https://huggingface.co/FireRedTeam/FireRedASR2-LLM/raw/main/README.md','wh3_card':'https://huggingface.co/openai/whisper-large-v3/raw/main/README.md','q3asr_card':'https://huggingface.co/Qwen/Qwen3-ASR-1.7B/raw/main/README.md','granite_card':'https://huggingface.co/ibm-granite/granite-speech-3.3-8b/raw/main/README.md','h200':'https://www.nvidia.com/en-us/data-center/h200/','h100':'https://www.nvidia.com/en-us/data-center/h100/','a100':'https://www.nvidia.com/en-us/data-center/a100/','atlas':'https://www.hiascend.com/hardware/ai-server/train-800t-a2','v100':'https://images.nvidia.com/content/technologies/volta/pdf/volta-v100-datasheet-update-us-1165301-r5.pdf'})
 more=R/'scripts/extra.json'
 if more.exists():base.update(json.loads(more.read_text()))
-items={r['file']:r for r in json.loads((old/'sources/manifest.json').read_text())['sources']}
+original_manifest=old/'sources/manifest.json'
+legacy_manifest=R/'legacy/source-manifest.json'
+items={r['file']:r for r in json.loads((original_manifest if original_manifest.exists() else legacy_manifest).read_text())['sources']}
 legacy='gemtrv.html gemma.txt gemconfig.json ink.txt inkr.html inkconfig.json inkprocessor.json ink2site.html melv.html mspv.html dmelv.html cardv.html implv.html probev.html dota_v.html ntt.html qwen.html nemopage.html mimopage.html openai4o.html ding.html'.split()
 for name in legacy:
- r=items[name]; src=old/'sources'/name; dst=S/name; assert sha(src.read_bytes())==r['sha256']; shutil.copy2(src,dst)
+ r=items[name]; src=old/'sources'/name; dst=S/name
+ if src.is_file():
+  assert sha(src.read_bytes())==r['sha256']; shutil.copy2(src,dst)
+ assert dst.is_file() and sha(dst.read_bytes())==r['sha256'],name
 for n in ['audio-encoder-free.pdf','audio-encoder-free.md','audio-encoder-free.html','README.md']:
- shutil.copy2(old/n,R/'legacy'/n)
-shutil.copy2(old/'sources/manifest.json',R/'legacy/source-manifest.json')
+ if (old/n).is_file(): shutil.copy2(old/n,R/'legacy'/n)
+ assert (R/'legacy'/n).is_file(),n
+if original_manifest.is_file():shutil.copy2(original_manifest,legacy_manifest)
 # Text extraction: preserve tables in arXiv HTML; pdf layout via poppler if present.
 def extract(p,k):
  d=p.read_bytes(); ext=p.suffix
@@ -34,7 +40,8 @@ def extract(p,k):
   txt='\n'.join(' '.join(x.split()) for x in root.stripped_strings) if not root.select_one('.ltx_para') else '\n'.join(' '.join(el.stripped_strings) for el in root.select('h1,h2,h3,h4,h5,.ltx_para,table,figcaption') if not el.find_parent(class_='ltx_para'))
   pages=None
  else:
-  txt=d.decode();title='';pages=None
+  # Plain text / JSON are already searchable in sources/. Do not duplicate them.
+  return '',None
  (X/(k+'.txt')).write_text(txt);return title,pages
 manifestfile=S/'manifest.json'; records=json.loads(manifestfile.read_text()) if manifestfile.exists() else {}
 for n in legacy:

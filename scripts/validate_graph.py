@@ -12,7 +12,12 @@ assert not any(a=='fr-ts' for a,b in edges); assert ('afw','q2audio') not in edg
 for tid,fin in [('whisper','w3'),('af-whisper','afw'),('af3','af3base'),('af3-chat','afchat')]:
  t=traces[tid];assert t['chains']==[['audio','w3','afw','af3base','afchat'][:['audio','w3','afw','af3base','afchat'].index(fin)+1]],tid
 assert n['afw']['res']==['af512'] and n['af3base']['res']==['af128'];assert '13,246,961' in n['afw']['data'];assert '400' in n['w3']['data'] and '100' in n['w3']['data'];assert n['w3']['res']==['nd'];assert n['fr-llm']['res']==['nd'];assert '20 万' in n['fr-aed']['data'];assert '770 万' in n['luise']['data']
-full_models=set(g['scope_model_ids']);coverage={m for t in traces.values() for m in t['groups']};assert full_models=={m['id'] for m in json.loads((R/'archive/before-six-stages/evidence.json').read_text())['models']};assert coverage==full_models,(full_models-coverage,coverage-full_models)
+full_models=set(g['scope_model_ids']);coverage={m for t in traces.values() for m in t['groups']}
+# The graph covers the three original route ledgers, not routes-frontier.psv.
+expected={row[1:].split('|')[0] for name in ('core','systems','extensions')
+          for row in (R/'ledger'/f'routes-{name}.psv').read_text().splitlines() if row.startswith('@')}
+assert full_models==expected and full_models<={m['id'] for m in pkg['models']}
+assert coverage==full_models,(full_models-coverage,coverage-full_models)
 assert set(n)=={v for t in traces.values() for c in t['chains'] for v in c}; assert all(set(t['groups'])<=full_models for t in traces.values());assert edges=={(a,b)for t in traces.values() for c in t['chains'] for a,b in zip(c,c[1:])};assert len(n)==len(g['nodes']) and len(traces)==len(g['routes']);
 for t in traces.values():
  for c in t['chains']:

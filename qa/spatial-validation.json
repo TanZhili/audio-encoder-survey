@@ -1,0 +1,575 @@
+{
+  "counts": {
+    "paradigms": 4,
+    "frontends": 12,
+    "encoders": 21,
+    "datasets": 50,
+    "examples": 83,
+    "benchmarks": 38,
+    "ablations": 8,
+    "sources": 68,
+    "sections": 9,
+    "blueprints": 3,
+    "gates": 5,
+    "test_examples": 24
+  },
+  "static": {
+    "json_equal": true,
+    "unique_ids": 359,
+    "internal_links": 649,
+    "control_chars": 0,
+    "external_assets": 0,
+    "node_check": "pass",
+    "tables": 82,
+    "benchmark_rows": 250
+  },
+  "pdf": {
+    "midasp": {
+      "pages": 24,
+      "physical_pages": {
+        "7": [
+          "31.6",
+          "42.5",
+          "44.3"
+        ],
+        "9": [
+          "55.4",
+          "33.1",
+          "72.6",
+          "36.6"
+        ],
+        "10": [
+          "78.9",
+          "16.2"
+        ],
+        "19": [
+          "vehicle engine"
+        ],
+        "20": [
+          "Taylor Swift"
+        ]
+      },
+      "sha256": "fa6ed919420894118fac0bafbc469a5d01562dc01db2965b4167951a28f60640"
+    },
+    "audsp": {
+      "pages": 27,
+      "physical_pages": {
+        "7": [
+          "20,492",
+          "7,877",
+          "60.18"
+        ],
+        "8": [
+          "95.8",
+          "93.2",
+          "85.3"
+        ],
+        "9": [
+          "13.47",
+          "4.79",
+          "62.79"
+        ],
+        "17": [
+          "24.92"
+        ],
+        "22": [
+          "18.25",
+          "15.24"
+        ],
+        "23": [
+          "85.79",
+          "7.66"
+        ],
+        "27": [
+          "230.11",
+          "50.11"
+        ]
+      },
+      "sha256": "e65e5874083c685dcec9106ff76575cfaa9f104c84fafd25a0f947fdc1121b1a"
+    },
+    "aura": {
+      "pages": 29,
+      "physical_pages": {
+        "8": [
+          "278,665"
+        ],
+        "15": [
+          "64.63",
+          "48.21",
+          "80.84"
+        ],
+        "16": [
+          "44.50",
+          "34.80"
+        ],
+        "17": [
+          "1.94"
+        ],
+        "26": [
+          "55,008",
+          "278,784",
+          "514,784",
+          "872,312"
+        ],
+        "27": [
+          "tuning fork"
+        ]
+      },
+      "sha256": "e599d20d9b025697052a1fe239edb96cd31c4f272080a22b8478a0c660b3b888"
+    },
+    "mmaupro": {
+      "pages": 18,
+      "physical_pages": {
+        "2": [
+          "mic holder"
+        ],
+        "3": [
+          "EasyCom"
+        ],
+        "4": [
+          "5,305",
+          "325"
+        ],
+        "5": [
+          "binaural"
+        ],
+        "14": [
+          "EasyCom"
+        ]
+      },
+      "sha256": "dbe856c41f4a0a52af837375adcca262873f25bda9e642d5e7bc5f176921850d"
+    },
+    "starbench": {
+      "pages": 28,
+      "physical_pages": {
+        "7": [
+          "2,353",
+          "951",
+          "900",
+          "502"
+        ],
+        "19": [
+          "CircularEval"
+        ],
+        "28": [
+          "racing car"
+        ]
+      },
+      "sha256": "98c5270648e86bf9dd2e436b2b471e15411fc3ba311b30a6ffac9f8c487f17d4"
+    },
+    "mrsaudio": {
+      "pages": 33,
+      "physical_pages": {
+        "2": [
+          "484",
+          "206",
+          "129"
+        ],
+        "9": [
+          "MRSSound",
+          "13.00"
+        ],
+        "21": [
+          "3Dio Free Space XLR",
+          "UWB",
+          "Zoom H3-VR"
+        ],
+        "31": [
+          "SELD"
+        ]
+      },
+      "sha256": "1c801756905fe96e6c4ea6b11dc8c53faac90c4f1bf7f9b2a7cf7647cf20c970"
+    },
+    "easycom": {
+      "pages": 9,
+      "physical_pages": {
+        "2": [
+          "12 sessions",
+          "18 min"
+        ],
+        "3": [
+          "20 frames",
+          "48 kHz"
+        ],
+        "4": [
+          "5 and 6"
+        ]
+      },
+      "sha256": "e5965b626b3bd5de4bdb796b47021a0d774edccba14d971f2e0a5a900e3c9e52"
+    },
+    "sciphi": {
+      "pages": 9,
+      "physical_pages": {
+        "3": [
+          "4,444",
+          "10k rooms"
+        ],
+        "4": [
+          "320",
+          "A100"
+        ]
+      },
+      "sha256": "0fafa30738099a2fd641b4887e056a669fcf046baa94a2e8b0a9766df2e40e9c"
+    },
+    "staudiolm": {
+      "pages": 23,
+      "physical_pages": {
+        "5": [
+          "40 bins"
+        ],
+        "7": [
+          "62.8",
+          "13.8"
+        ],
+        "13": [
+          "768"
+        ],
+        "21": [
+          "734,402",
+          "73,465",
+          "183,834"
+        ]
+      },
+      "sha256": "7d7f3a8e20e1b68bc2420305e6ec8c0ab26acacbd59a77e68489117f1f192a66"
+    },
+    "sonicbench": {
+      "pages": 40,
+      "physical_pages": {
+        "3": [
+          "2,400",
+          "1,200"
+        ],
+        "9": [
+          "0.60",
+          "0.50"
+        ]
+      },
+      "sha256": "127d68c2ddd9af7f18745ffe48389ba28493886d6aa8b22c0ead8ecb90e897ef"
+    }
+  },
+  "release_verification": {
+    "test": 24,
+    "test_labeled": 22,
+    "development": 2,
+    "verified_files": 10,
+    "verified_items": 26
+  },
+  "png": {
+    "width": 2560,
+    "height": 2354,
+    "luminance_std": 70.028
+  },
+  "chromium": "149.0.7827.55",
+  "browsers": [
+    {
+      "viewport": [
+        1360,
+        900
+      ],
+      "javascript": true,
+      "scrollWidth": 1360,
+      "svg": {
+        "text_count": 98,
+        "errors": []
+      },
+      "offline": true,
+      "filters": {
+        "encoder": {
+          "total": 21,
+          "query": "Spatial AuT",
+          "matched": 1,
+          "empty": true,
+          "reset": true
+        },
+        "dataset": {
+          "total": 50,
+          "query": "STARSS23",
+          "matched": 6,
+          "empty": true,
+          "reset": true
+        },
+        "example": {
+          "total": 83,
+          "query": "Monster Mountain",
+          "matched": 1,
+          "empty": true,
+          "reset": true
+        }
+      },
+      "calculator": {
+        "tokens": {
+          "10": [
+            25.0,
+            125.0,
+            260.0,
+            750.0,
+            130.0
+          ],
+          "60": [
+            150.0,
+            750.0,
+            1560.0,
+            4500.0,
+            780.0
+          ],
+          "1800": [
+            4500.0,
+            22500.0,
+            46800.0,
+            135000.0,
+            23400.0
+          ]
+        },
+        "scheduling": [
+          50.0,
+          400.0,
+          75.0,
+          600.0,
+          60.0,
+          15.0,
+          315.31,
+          829.79
+        ],
+        "zero_guard": true
+      },
+      "downloads": {
+        "ledger": {
+          "name": "spatial-evidence.json",
+          "bytes": 482511
+        },
+        "encoders": {
+          "name": "spatial-encoders.csv",
+          "bytes": 21097,
+          "rows": 21,
+          "schema": [
+            "id",
+            "name",
+            "paradigm",
+            "date",
+            "channels",
+            "sample_rate_khz",
+            "architecture",
+            "parameters",
+            "initialization",
+            "token_rate",
+            "mono",
+            "stages",
+            "compute",
+            "detail",
+            "sources",
+            "locator"
+          ]
+        },
+        "datasets": {
+          "name": "spatial-datasets.csv",
+          "bytes": 25985,
+          "rows": 50,
+          "schema": [
+            "id",
+            "group",
+            "name",
+            "sources",
+            "locator",
+            "origin",
+            "channel_format",
+            "sample_rate_hz",
+            "recordings_or_clip_count",
+            "reported_duration",
+            "unique_audio_hours",
+            "rendered_or_derived_clips",
+            "dry_sources",
+            "qa_pairs",
+            "split",
+            "max_overlap",
+            "distance_labels",
+            "rooms_or_configurations",
+            "data_url",
+            "trajectory",
+            "license",
+            "note"
+          ]
+        },
+        "diagram": {
+          "name": "spatial-audio-encoder-paradigms.svg",
+          "bytes": 21607
+        }
+      },
+      "console_page_errors": [],
+      "network_requests": []
+    },
+    {
+      "viewport": [
+        1360,
+        900
+      ],
+      "javascript": false,
+      "scrollWidth": 1360,
+      "svg": {
+        "text_count": 98,
+        "errors": []
+      },
+      "offline": true,
+      "console_page_errors": [],
+      "network_requests": []
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "javascript": true,
+      "scrollWidth": 390,
+      "svg": {
+        "text_count": 98,
+        "errors": []
+      },
+      "offline": true,
+      "filters": {
+        "encoder": {
+          "total": 21,
+          "query": "Spatial AuT",
+          "matched": 1,
+          "empty": true,
+          "reset": true
+        },
+        "dataset": {
+          "total": 50,
+          "query": "STARSS23",
+          "matched": 6,
+          "empty": true,
+          "reset": true
+        },
+        "example": {
+          "total": 83,
+          "query": "Monster Mountain",
+          "matched": 1,
+          "empty": true,
+          "reset": true
+        }
+      },
+      "calculator": {
+        "tokens": {
+          "10": [
+            25.0,
+            125.0,
+            260.0,
+            750.0,
+            130.0
+          ],
+          "60": [
+            150.0,
+            750.0,
+            1560.0,
+            4500.0,
+            780.0
+          ],
+          "1800": [
+            4500.0,
+            22500.0,
+            46800.0,
+            135000.0,
+            23400.0
+          ]
+        },
+        "scheduling": [
+          50.0,
+          400.0,
+          75.0,
+          600.0,
+          60.0,
+          15.0,
+          315.31,
+          829.79
+        ],
+        "zero_guard": true
+      },
+      "downloads": {
+        "ledger": {
+          "name": "spatial-evidence.json",
+          "bytes": 482511
+        },
+        "encoders": {
+          "name": "spatial-encoders.csv",
+          "bytes": 21097,
+          "rows": 21,
+          "schema": [
+            "id",
+            "name",
+            "paradigm",
+            "date",
+            "channels",
+            "sample_rate_khz",
+            "architecture",
+            "parameters",
+            "initialization",
+            "token_rate",
+            "mono",
+            "stages",
+            "compute",
+            "detail",
+            "sources",
+            "locator"
+          ]
+        },
+        "datasets": {
+          "name": "spatial-datasets.csv",
+          "bytes": 25985,
+          "rows": 50,
+          "schema": [
+            "id",
+            "group",
+            "name",
+            "sources",
+            "locator",
+            "origin",
+            "channel_format",
+            "sample_rate_hz",
+            "recordings_or_clip_count",
+            "reported_duration",
+            "unique_audio_hours",
+            "rendered_or_derived_clips",
+            "dry_sources",
+            "qa_pairs",
+            "split",
+            "max_overlap",
+            "distance_labels",
+            "rooms_or_configurations",
+            "data_url",
+            "trajectory",
+            "license",
+            "note"
+          ]
+        },
+        "diagram": {
+          "name": "spatial-audio-encoder-paradigms.svg",
+          "bytes": 21607
+        }
+      },
+      "console_page_errors": [],
+      "network_requests": []
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "javascript": false,
+      "scrollWidth": 390,
+      "svg": {
+        "text_count": 98,
+        "errors": []
+      },
+      "offline": true,
+      "console_page_errors": [],
+      "network_requests": []
+    }
+  ],
+  "status": "PASS",
+  "errors": 0,
+  "sha256": {
+    "spatial-audio-encoder-survey.html": "d7828f0bf794013ecc6f7ba2a1432f6ea4e36567014c5a1c1d9cd93e1d2b4325",
+    "ledger/spatial-evidence.json": "77311dccd920997d48980d4a9f8edd9fffe6a2e2a58de0762b915155d997fd9b",
+    "figures/spatial-audio-encoder-paradigms.svg": "bf33501b831be3643addbec3c76582ba3a65ffdee89de3ae234edc7857b12306",
+    "figures/spatial-audio-encoder-paradigms.png": "9488e71c7e7beeb309ee81dcf9482be8ce780a18174e17b71f7ad5256c360133"
+  }
+}

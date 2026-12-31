@@ -4,7 +4,10 @@ from bs4 import BeautifulSoup
 import json
 R = Path(__file__).resolve().parents[1]
 s = BeautifulSoup((R / 'audio-encoder-survey.html').read_bytes(), 'html.parser')
-assert s.select_one('main > section:first-of-type #six-map'), 'Six-stage roadmap must be visible before the archived process diagrams'
+sections = [section.get('id') for section in s.select('main > section')]
+assert sections[:4] == ['three-brief', 'three-budget', 'three-own', 'map']
+assert s.select_one('main > section#map #six-map') and not s.select_one('details #six-map')
+assert s.find(id='six-map').find_next(id='checkpoint-atlas'), 'Six-stage roadmap must precede the archived checkpoint diagram'
 p = json.loads(s.select_one('#research-data').string)
 g = p['six_stage']; routes = {r['id']: r for r in g['routes']}
 assert [x['id'] for x in g['columns']] == ['acoustic', 'masked', 'asr', 'llmasr', 'general', 'spatial']

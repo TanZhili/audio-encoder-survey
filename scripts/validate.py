@@ -21,8 +21,12 @@ assert '512 NVIDIA A100' in page('af3final',26) and '128 NVIDIA A100' in page('a
 assert cost['af512']['count']==512 and cost['af512']['targets']['H200']['cards']==162 and cost['af128']['targets']['910B2']['cards']==107; assert all(cost[k]['card_hours'] is None for k in ['af128','af512','nd','step21']);assert [cost[k]['card_hours']for k in ['af2a','af2b','af2c']]==[12288,15360,1536];assert sum(cost[k]['card_hours']for k in ['af2a','af2b','af2c'])==29184 and cost['jp-run']['card_hours']==224
 at=pkg['af_tables'];assert len(at['caption_rows'])==32 and sum(r[1] for r in at['caption_rows'])==13246961;assert len(at['recipe_rows'])==51 and at['core_weighted_subtotals']==[11373659,14163200,17976759,0,470000];assert pkg['musicqa_counts']=={'mupre':{'records':42867,'distinct_audio_names':4763},'muft':{'records':70011,'distinct_audio_names':7779}}
 old=(R/'legacy/audio-encoder-free.pdf').read_bytes();assert base64.b64decode(s.select_one('a[download]')['href'].split(',',1)[1])==old
-for name in ['audio-encoder-free.pdf','audio-encoder-free.md','audio-encoder-free.html']:
- assert (R/'legacy'/name).read_bytes()==(R.parent/'encoder-free'/name).read_bytes()
+for entry in pkg['legacy']:
+ name=entry['file']; saved=(R/'legacy'/name).read_bytes()
+ assert len(saved)==entry['bytes'] and h(saved)==entry['sha256'],name
+ original=R.parent/'encoder-free'/name
+ if original.is_file() and name.startswith('audio-encoder-free.'):
+  assert saved==original.read_bytes(),name
 subprocess.run(['node','--check',str(R/'scripts/ui.js')],check=True)
 errors=[];network=[];layouts=[]; interactive={};
 with sync_playwright() as pw:
